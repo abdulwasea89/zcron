@@ -1,0 +1,456 @@
+[
+  {
+    "id": 1,
+    "name": "Mindbody",
+    "segment": "Fitness, wellness and studios",
+    "reach": "3M+ active consumer-app users; not business accounts",
+    "features": "Booking, appointments, payments, recurring billing, POS, inventory reporting, staff/payroll, marketing, branded app, consumer discovery, AI front desk",
+    "gap": "Acron overlaps in billing, classes, staff and messaging. Discovery distribution, retail inventory and a packaged branded app remain gaps.",
+    "sources": [
+      "https://www.mindbodyonline.com/business/fitness",
+      "https://www.mindbodyonline.com/business/reporting",
+      "https://www.mindbodyonline.com/?rd=1"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "ABC Glofox",
+    "segment": "Studios, gyms and franchises",
+    "reach": "30,000+ studios/gyms; vendor claim",
+    "features": "Classes/courses/appointments, waitlists, reminders, memberships/packs, failed-payment recovery, branded app, email/SMS/push journeys, churn prediction, kiosk/door access, staff tools, roaming memberships, royalties and location reporting",
+    "gap": "Acron has operational and retention foundations. Franchise hierarchy, roaming entitlements, integrated doors and configurable journeys are substantial gaps.",
+    "sources": [
+      "https://www.glofox.com/features/"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "PushPress",
+    "segment": "Independent class-led gyms",
+    "reach": "5,000+ fitness businesses; vendor claim",
+    "features": "Core memberships, billing, schedules, check-in, waivers and app; Grow CRM/marketing; Train workout tracking; AI assistant; branded-app add-on; assisted migration",
+    "gap": "Acron already has CRM and assistant foundations. Compare complete workflows and total bundle cost; configurable marketing, workout logging and migration depth matter more than adding another chatbot.",
+    "sources": [
+      "https://www.pushpress.com/",
+      "https://www.pushpress.com/products/grow"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Wodify",
+    "segment": "Functional fitness and martial arts",
+    "reach": "5,000+ gyms; vendor claim",
+    "features": "Billing, classes/appointments, waitlists, kiosk/mobile check-in, cancellation fees, retail, CRM, AI risk prediction, automated journeys, streaks, milestones, group messaging, report builder, payroll and multi-location; workout/door add-ons",
+    "gap": "Acron has rule-based risk, challenges, reminders and no-show follow-up. Predictive accuracy, customizable reports, exercise tracking and fee automation require separate validation/build work.",
+    "sources": [
+      "https://www.wodify.com/"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Zen Planner",
+    "segment": "Martial arts and boutique gyms",
+    "reach": "Product-level total not verified",
+    "features": "Member/family records, billing, class schedules, attendance, CRM/marketing, belt/rank progression, curriculum, member/instructor apps and reporting",
+    "gap": "Acron supports linked family memberships and core operations; martial-arts progression and curriculum are specialist gaps, not priorities for every gym.",
+    "sources": [
+      "https://www.zenplanner.com/",
+      "https://www.zenplanner.com/solutions/martial-arts"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "GymMaster",
+    "segment": "Independent and 24-hour gyms",
+    "reach": "Homepage: 90+ countries, 3M+ memberships, 180K+ weekly users; these are different units",
+    "features": "Memberships, billing integration, class booking, staff/member apps, POS, website integration and 24/7 physical door control",
+    "gap": "Acron attendance records do not establish physical access integration. Hardware reliability, offline access rules and retail checkout are separate capabilities.",
+    "sources": [
+      "https://www.gymmaster.com/",
+      "https://www.gymmaster.com/gym-software/"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "WellnessLiving",
+    "segment": "Fitness, wellness and beauty",
+    "reach": "10,000+ gyms, yoga studios and spas; vendor claim",
+    "features": "Booking, client records, staff permissions/payroll, reporting, POS, reviews, forms, rewards, staff app, marketing, AI communications and integration/API options",
+    "gap": "Acron overlaps in operations, forms, feedback and communications. Public-review workflows, generalized rewards commerce and integration breadth need work.",
+    "sources": [
+      "https://www.wellnessliving.com/home.html"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Momence",
+    "segment": "Boutique experience businesses",
+    "reach": "Thousands of fitness/wellness businesses; unquantified vendor wording",
+    "features": "Classes, courses, workshops, retreats, appointments, space rentals, on-demand content, packs/subscriptions, connected inbox, AI handling of eligible requests, behavioral marketing, reporting and branded app",
+    "gap": "Acron cannot differentiate merely by connecting CRM and messaging. Configurable journeys, digital content and breadth of bookable services are gaps; reliability and simplicity must be demonstrated.",
+    "sources": [
+      "https://www.momence.com/"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Vagaro",
+    "segment": "Beauty, wellness and fitness",
+    "reach": "300K professionals; not a gym/business count",
+    "features": "Online booking, calendar, forms, reports, branded app, website tools, memberships, marketing, inventory, payroll, customer messaging, marketplace and payment hardware",
+    "gap": "Acron has core records and finance but no comparable consumer discovery, retail stock system or site builder. Compare the fitness workflow specifically, not the entire beauty suite.",
+    "sources": [
+      "https://www.vagaro.com/pro"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "Kenko (formerly Bookee)",
+    "segment": "Boutique fitness studios",
+    "reach": "Customer count not verified; rebrand announced November 2024",
+    "features": "Booking, branded website/app, lead follow-up, local SEO, Google Business Profile management, review/reputation services; earlier product documentation describes automation building",
+    "gap": "Acron has inquiry intake and follow-up. Done-for-you acquisition services and site tooling are different offerings; do not count Bookee and Kenko as two competitors.",
+    "sources": [
+      "https://www.gokenko.com/",
+      "https://www.gokenko.com/articles/bookee-is-now-kenko"
+    ]
+  },
+  {
+    "id": 11,
+    "name": "EZFacility",
+    "segment": "Sports facilities and fitness clubs",
+    "reach": "3,000+ facilities; vendor claim",
+    "features": "Facility/resource rentals, leagues, registrations, equipment, memberships, packages, billing, POS, reports, branded app, self-service, video/Zoom, assessments, access, time clock and payroll/commission tracking",
+    "gap": "Acron has classes, visitors, lockers and staff tools. League scheduling, equipment rental and general facility conflict management go beyond its office-oriented space slots.",
+    "sources": [
+      "https://www.ezfacility.com/"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "Punchpass",
+    "segment": "Small studios and instructors",
+    "reach": "Customer count not verified; named client testimonials",
+    "features": "Classes, private sessions, multi-week series, timetable embeds, instructor substitutions, standing reservations, waitlists, VIP early booking, family booking and late-cancel/no-show rules",
+    "gap": "Acron already has class waitlists, reminders and no-show follow-up. Recurring customer reservations, VIP windows and broader course/private-session scheduling remain distinct gaps.",
+    "sources": [
+      "https://punchpass.com/features/"
+    ]
+  },
+  {
+    "id": 13,
+    "name": "Virtuagym",
+    "segment": "Gyms, coaches and chains",
+    "reach": "9,000+ fitness businesses reported in 2022; historical only",
+    "features": "Memberships, staff, access, check-in, multi-club, POS/webshop, appointments, credits, workout plans, nutrition, videos, progress/heart-rate coaching, community, challenges, payment collection and white-label app",
+    "gap": "Acron has trainer logs/credits and retention tools. A full exercise/nutrition/progress platform and hardware/equipment ecosystem are not equivalent to those records.",
+    "sources": [
+      "https://business.virtuagym.com/",
+      "https://business.virtuagym.com/news/virtuagym-study/"
+    ]
+  },
+  {
+    "id": 14,
+    "name": "Gymdesk",
+    "segment": "Small gyms and martial arts",
+    "reach": "4,500+ gyms in vendor page title",
+    "features": "Digital signup/waivers, billing, member/family management, attendance, booking, self-check-in, content library, automation editor, member app and access integration",
+    "gap": "Acron overlaps in member operations and linked family plans. Self-service household UX, content delivery and a flexible automation editor need deeper comparison.",
+    "sources": [
+      "https://gymdesk.com/software/gyms",
+      "https://gymdesk.com/features/members"
+    ]
+  },
+  {
+    "id": 15,
+    "name": "TeamUp",
+    "segment": "Independent studios and training",
+    "reach": "Customer count not verified; named studio/customer examples",
+    "features": "Fitness registration, memberships, scheduling, payments and customer-facing booking, with custom branded-app option",
+    "gap": "Acron covers the core record types. Benchmark signup, booking and family/member self-service in a scripted demo before claiming functional parity.",
+    "sources": [
+      "https://goteamup.com/",
+      "https://goteamup.com/features/custom-branded-app"
+    ]
+  },
+  {
+    "id": 16,
+    "name": "Exercise.com",
+    "segment": "Gyms, personal trainers and hybrid coaching",
+    "reach": "Customer count not verified",
+    "features": "Bookings, members, staff, multi-location, doors, waivers, automations, workout builder/logging, exercise library, progress photos, habits, leaderboards, CRM/funnels, livestream/on-demand, ecommerce, commissions, invoices and branded apps",
+    "gap": "Acron covers operations, not a complete coaching/content-commerce stack. Training programs and hybrid coaching are gaps only if chosen customers need them.",
+    "sources": [
+      "https://www.exercise.com/"
+    ]
+  },
+  {
+    "id": 17,
+    "name": "Mariana Tek",
+    "segment": "Premium boutique studios and chains",
+    "reach": "Thousands of studios; named brand logos, not audited deployment totals",
+    "features": "Class/appointment bookings, pick-a-spot floor plans, memberships, retail/rentals, branded app, tags/notes, email/SMS marketing, milestones/challenges, multi-location, analytics and integration ecosystem",
+    "gap": "Acron lacks bike/reformer selection, comparable brand packaging and branch administration. Its existing challenges are not a reason to rebuild basic gamification.",
+    "sources": [
+      "https://www.marianatek.com/"
+    ]
+  },
+  {
+    "id": 18,
+    "name": "Pike13",
+    "segment": "Studios, swim/music schools and franchises",
+    "reach": "Customer count not verified",
+    "features": "Class/appointment scheduling, attendance, recurring billing, invoicing, mobile staff/client access, financial/client/staff reports, branded client pages and automated reminders",
+    "gap": "Acron overlaps in core operations. Compare term/course and guardian workflows in demos; public overview alone does not prove parity or absence.",
+    "sources": [
+      "https://www.pike13.com/"
+    ]
+  },
+  {
+    "id": 19,
+    "name": "Vibefam",
+    "segment": "Boutique studios, North America/Asia-Pacific",
+    "reach": "700+ studios; vendor claim",
+    "features": "Classes, appointments, events, packs/memberships, retail, payments/payroll, marketing automation, AI dashboard/support agent, referrals, branded app, doors and multi-location",
+    "gap": "Acron already has referrals and several staff/marketing primitives. Branded delivery, hardware, unified scheduling and AI support execution require depth checks.",
+    "sources": [
+      "https://vibefam.com/"
+    ]
+  },
+  {
+    "id": 20,
+    "name": "Arbox",
+    "segment": "Studios and service businesses",
+    "reach": "Customer count not verified",
+    "features": "Client records, bookings, recurring events, appointments, reminders, payments/invoices/quotes, client app/feed, lead capture, SMS/email/push, discounts and rules/triggers",
+    "gap": "Acron has a fixed lead pipeline and targeted automations. Configurable workflow logic and broader scheduling are the meaningful comparison.",
+    "sources": [
+      "https://www.arboxapp.com/"
+    ]
+  },
+  {
+    "id": 21,
+    "name": "Walla",
+    "segment": "Boutique class/appointment studios",
+    "reach": "1,000+ locations across 46 US states and Canada; vendor claim",
+    "features": "Booking/waitlists/fees, memberships, payments/payroll, sales/marketing, branded app, AI retention, reporting and daily/pre-class Walla Briefing",
+    "gap": "Acron has dashboard priorities and retention cases. A daily briefing is already competitive territory; differentiate through transparent action ownership, lower setup effort and measured outcomes.",
+    "sources": [
+      "https://www.hellowalla.com/",
+      "https://www.hellowalla.com/walla-briefing"
+    ]
+  },
+  {
+    "id": 22,
+    "name": "Arketa",
+    "segment": "Fitness/wellness studios and hybrid businesses",
+    "reach": "Customer count not verified; named customer stories",
+    "features": "Classes/appointments/events, payments, payroll, waitlists, guest passes, automations, AI chat/SMS/two-way inbox, branded site/app, communities/programs and reporting-data connections",
+    "gap": "Acron has an inbox and assistant. Sell a better operational workflow, not AI branding; communities, digital programs and white-label publishing are gaps.",
+    "sources": [
+      "https://www.arketa.com/"
+    ]
+  },
+  {
+    "id": 23,
+    "name": "ClubReady",
+    "segment": "Fitness studios and franchise operators",
+    "reach": "Customer count not verified; parent-company figures excluded",
+    "features": "Lead CRM, memberships, billing, classes/1:1/staff schedules, forms/contracts, barcode access, POS, kiosk, corporate portal, reports and rules-driven automation",
+    "gap": "Acron overlaps in CRM, forms and bookings. Corporate controls, retail/kiosk, configurable automation and appointment management remain important gaps.",
+    "sources": [
+      "https://www.clubready.club/core/",
+      "https://clubready.zendesk.com/hc/en-us/articles/4403494211853-Automated-Functions"
+    ]
+  },
+  {
+    "id": 24,
+    "name": "Club OS",
+    "segment": "Gyms, clubs and chains",
+    "reach": "Thousands of fitness professionals; not a club count",
+    "features": "Gym CRM, member management, payments, scheduling, POS, mobile/branded apps, analytics and integrations",
+    "gap": "Acron has overlapping modules but lacks retail POS and branded-app distribution. Evaluate sales-team assignment and follow-up depth rather than counting menu items.",
+    "sources": [
+      "https://www.club-os.com/"
+    ]
+  },
+  {
+    "id": 25,
+    "name": "Wellyx",
+    "segment": "Gyms, studios and health clubs",
+    "reach": "Customer count not verified",
+    "features": "Memberships, access, scheduling, forms, payroll, communications, waitlist, app, gift cards, video, marketing, promo codes, rewards, dialer, automation, leads, POS and website builder",
+    "gap": "Acron has campaigns, promotions and waitlists. Gift-card commerce, phone dialer, content sales and retail are additional capabilities, not already covered by invoicing.",
+    "sources": [
+      "https://wellyx.com/"
+    ]
+  },
+  {
+    "id": 26,
+    "name": "Gym Insight",
+    "segment": "Independent gyms",
+    "reach": "Customer count not verified",
+    "features": "Membership/billing, remote access control, reporting, POS invoicing/hardware, merchandise sales, inventory/restocking and low-stock alerts",
+    "gap": "Acron cash logging is not retail POS. An integrated front desk and door controller would close a practical gap for 24-hour operators.",
+    "sources": [
+      "https://www.gyminsight.com/"
+    ]
+  },
+  {
+    "id": 27,
+    "name": "LegitFit",
+    "segment": "Independent gyms, small-group PT and studios",
+    "reach": "Customer count not verified",
+    "features": "Class/1:1/session/program timetable, configurable memberships/packages, payments and support for one or multiple gyms",
+    "gap": "Acron has classes and PT session records. Validate a full trainer availability/appointment journey and cross-site reporting before marking either comparable.",
+    "sources": [
+      "https://legitfit.com/"
+    ]
+  },
+  {
+    "id": 28,
+    "name": "Kicksite",
+    "segment": "Martial-arts schools",
+    "reach": "Customer count not verified",
+    "features": "Student/member management, billing, attendance, belt rank, lead follow-up, payments and martial-arts websites",
+    "gap": "Acron has the general operations but no reviewed belt/curriculum model. This is a vertical choice rather than a universal launch requirement.",
+    "sources": [
+      "https://kicksite.com/"
+    ]
+  },
+  {
+    "id": 29,
+    "name": "RhinoFit",
+    "segment": "Independent and 24-hour gyms",
+    "reach": "Customer count not verified; operating since 2012",
+    "features": "Billing, classes, waivers, POS, belt tracking, email/SMS; door hardware and branded app add-ons",
+    "gap": "Acron overlaps in billing/communications. Hardware, retail and martial-arts progression are gaps; advertised flat pricing raises the bar for a clear value proposition.",
+    "sources": [
+      "https://rhinofit.ca/"
+    ]
+  },
+  {
+    "id": 30,
+    "name": "bsport",
+    "segment": "Boutique fitness studios",
+    "reach": "3,500+ global users; unit is ambiguous, not asserted as studios",
+    "features": "Booking, branded app, smart waitlists, passes/subscriptions, AI front desk, churn/pricing recommendations, payroll/substitutions, campaign generation, segments, multi-location, multilingual tools and API",
+    "gap": "Acron has rule-based risk and campaign drafts. Forecasting, configurable automations and substitution workflows require separate evidence; marketing AI claims do not prove their effectiveness.",
+    "sources": [
+      "https://pro.bsport.io/"
+    ]
+  },
+  {
+    "id": 31,
+    "name": "Magicline",
+    "segment": "Gyms and multi-site clubs",
+    "reach": "8,000+ customers worldwide; vendor claim",
+    "features": "Membership/contracts, check-in, communications, feedback, analytics, leads, shifts/time tracking, courses, training tools, app, payments and partner/developer marketplace",
+    "gap": "Acron has many record types. An open integration ecosystem, commercial training tooling and chain controls are different maturity levels.",
+    "sources": [
+      "https://www.magicline.com/en/"
+    ]
+  },
+  {
+    "id": 32,
+    "name": "Clubworx",
+    "segment": "Gyms, studios and dojos",
+    "reach": "2,000+ gyms/studios/dojos; vendor claim",
+    "features": "Bookings for classes/PT/appointments, memberships, billing, reminders, email/SMS campaigns, reporting, member app, self-check-in and door-access options",
+    "gap": "Acron covers core gym records but not an equally broad self-service/hardware experience. Compare full appointment and access workflows.",
+    "sources": [
+      "https://www.clubworx.com/product",
+      "https://www.clubworx.com/business-types/gym-fitness-studios"
+    ]
+  },
+  {
+    "id": 33,
+    "name": "Perfect Gym",
+    "segment": "Clubs, chains and corporate programs",
+    "reach": "Customer count not verified",
+    "features": "Membership changes/transfers, corporate B2B portal, recurring payments/direct debit, debt collection, reports, retail products/warehouse stock, PT/courses/facilities, automation, vouchers, multi-club zones and staff permissions",
+    "gap": "Acron has company contracts and finance foundations. Office seats do not prove gym corporate-benefit parity; chain entitlements, stock and access zones remain gaps.",
+    "sources": [
+      "https://help.perfectgym.com/hc/en-001/articles/39318361479569-Perfect-Gym-Manager-Feature-Description"
+    ]
+  },
+  {
+    "id": 34,
+    "name": "Eversports Manager",
+    "segment": "European studios and sports facilities",
+    "reach": "9,000+ partners; 2.2M monthly activity bookings, vendor claims",
+    "features": "Team/customer management, class/facility booking, finance/invoicing, reporting, vouchers, consumer marketplace, payments and social invitations",
+    "gap": "Acron has public inquiry/signup but no consumer-discovery network. Marketplace distribution requires supply and demand, not just a listing screen.",
+    "sources": [
+      "https://www.eversportsmanager.com/"
+    ]
+  },
+  {
+    "id": 35,
+    "name": "ABC Ignite",
+    "segment": "Single and multi-club operators",
+    "reach": "24,000+ gyms/clubs on a landing page; documentation gives a different ABC scope, not reconciled",
+    "features": "Membership/billing and collections, sales-trigger communications, email builder, class/PT calendar, scan entry/occupancy, self-service, branded app, nutrition/progress and integrations",
+    "gap": "Acron overlaps in finance and sales records. Managed revenue recovery, group operations and coaching integrations extend beyond its current surface.",
+    "sources": [
+      "https://ignite.abcfitness.com/home/",
+      "https://help.abcfitness.com/ignite/abc_network_info.htm"
+    ]
+  },
+  {
+    "id": 36,
+    "name": "Club Automation",
+    "segment": "Athletic, multipurpose and fitness clubs",
+    "reach": "Named customer examples; parent Daxko totals excluded",
+    "features": "Memberships, scheduling, payments/billing, reports, engagement, lead nurture/AI communications, revenue recovery, websites/SEO and partner ecosystem",
+    "gap": "Acron has finance and CRM foundations. Enterprise implementation, access/resource depth and connected marketing ecosystem need more than feature-checkbox parity.",
+    "sources": [
+      "https://www.clubautomation.com/"
+    ]
+  },
+  {
+    "id": 37,
+    "name": "Hapana",
+    "segment": "Mid-box gyms, boutique studios and franchises",
+    "reach": "1,000+ fitness businesses; vendor claim",
+    "features": "Memberships, sales/schedules, multi-site/subaccounts, marketing workflows, branded app, reports, self-check-in/access, tours/appointments, spot booking and connected challenges/wearables",
+    "gap": "Acron lacks franchise hierarchy, reservable spots and wearables. Existing challenges alone do not provide those integrated member experiences.",
+    "sources": [
+      "https://www.hapana.com/"
+    ]
+  },
+  {
+    "id": 38,
+    "name": "fitDEGREE",
+    "segment": "Independent studios, gyms and clubs",
+    "reach": "300+ businesses in US/Canada; vendor claim",
+    "features": "Classes, small-group/PT programs, events/series, instructor/room availability, memberships, recurring billing, check-in, doors, payments, reports, client app and spot booking",
+    "gap": "Acron overlaps in classes/billing. Unified resource scheduling and more mature member self-service are important comparison tasks.",
+    "sources": [
+      "https://www.fitdegree.com/"
+    ]
+  },
+  {
+    "id": 39,
+    "name": "Resamania (Xplor Gym UK site)",
+    "segment": "Gyms and multi-site operators",
+    "reach": "Customer count not verified; former domain redirects to Resamania",
+    "features": "Access control, billing/payments, booking/classes, CRM/member management, marketing/retention, app, online joining, POS/inventory and analytics",
+    "gap": "Acron overlaps in core gym records. Retail and physical access remain distinct gaps; the old and current brands should not be counted separately.",
+    "sources": [
+      "https://resamania.co.uk/",
+      "https://xplorgym.co.uk/"
+    ]
+  },
+  {
+    "id": 40,
+    "name": "Daxko Operations",
+    "segment": "Nonprofit community centers and YMCAs",
+    "reach": "Product count not verified; Daxko group totals excluded",
+    "features": "Flexible memberships/trials, programs/camps, childcare rosters/authorized pickup, documents, facility capacity/rentals, tours, donations/grants/pledges, donor statements and integrations",
+    "gap": "Acron has gym operations and company/space primitives, not a verified childcare/fundraising suite. This is an adjacent segment, not the default roadmap.",
+    "sources": [
+      "https://www.daxko.com/products/daxko-operations"
+    ]
+  }
+]

@@ -4,6 +4,9 @@ FastAPI backend for the Gym Operations Platform (see `Gym_Platform_Full_Plan.pdf
 Multi-tenant (one org per gym), Stripe Connect Standard for member payments,
 platform SaaS billing, payroll, and member payment-proof review.
 
+For the implemented feature workflows, endpoint inputs/outputs, and field
+dictionary, see [FEATURE_REFERENCE.md](FEATURE_REFERENCE.md).
+
 ## Stack
 
 - **API**: FastAPI + Pydantic v2
