@@ -310,3 +310,44 @@ class MemberDetailOut(BaseModel):
     trainer_assignments: list[TrainerAssignment] = []
     family_owner: FamilyMemberOut | None = None
     family_members: list[FamilyMemberOut] = []
+
+
+# ------------------------------------------------- activity timeline + notes
+ActivityCategory = Literal["visits", "classes", "billing", "membership", "messages", "notes", "staff"]
+
+
+class MemberActivityItem(BaseModel):
+    id: str
+    category: ActivityCategory
+    at: datetime
+    title: str
+    detail: str
+    actor_name: str | None = None
+    # A web route ("/app/receipts") or an in-sheet target ("sheet:payments").
+    link: str | None = None
+
+
+class MemberActivityPage(BaseModel):
+    items: list[MemberActivityItem]
+    next_cursor: str | None = None
+    categories: list[ActivityCategory]
+
+
+class MemberNoteCreate(BaseModel):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+    @field_validator("body")
+    @classmethod
+    def no_control_characters(cls, value: str) -> str:
+        if any(ord(char) < 32 and char not in "\n\t" for char in value):
+            raise ValueError("Notes cannot contain control characters.")
+        return value
+
+
+class MemberNoteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    member_id: str
+    body: str
+    created_at: datetime

@@ -105,7 +105,7 @@ async def test_fill_missing_preserves_shared_identity_roles_and_existing_values(
     member.phone = 'keep-this'
     content = b'email,full_name,phone\nmember@example.com,Imported Name,replace\nstaff@example.com,Staff,999'
     result = await service.bulk_import_csv(session, org_id='gym', csv_bytes=content, actor_id='owner', fill_missing=True)
-    assert result == {'created': 0, 'updated': 1, 'skipped': 1, 'errors': []}
+    assert result == {'created': 0, 'updated': 1, 'skipped': 1, 'memberships': 0, 'errors': []}
     assert member.phone == 'keep-this' and member.display_name == 'Imported Name'
     assert member.member_status == MemberStatus.ACTIVE
     assert db.get(User, 'member').full_name == 'Shared account name'

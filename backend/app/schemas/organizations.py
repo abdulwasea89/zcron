@@ -186,6 +186,7 @@ class OrgNameUpdate(BaseModel):
 class BulkImportResult(BaseModel):
     created: int
     updated: int = 0
+    memberships: int = 0  # current memberships imported with the rows
     skipped: int
     errors: list[dict]
 

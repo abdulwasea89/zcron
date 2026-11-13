@@ -133,3 +133,4 @@ __all__ = [
 from app.models.member_credit import MemberCreditAccount, MemberCreditEntry
 
 from app.models.retail import RetailProduct, RetailStockMovement  # noqa: F401
+from app.models.member_note import MemberNote  # noqa: F401

@@ -13,7 +13,7 @@ from sqlmodel import select
 from app.api.deps import get_client_ip, get_session, require_capability, require_writable_org
 from app.core.constants import MemberStatus, Role
 from app.core.permissions import Capability, role_has
-from app.core.tenancy import TenantContext
+from app.core.tenancy import IDEMPOTENCY_HEADER, TenantContext
 from app.services import idempotency_service
 from app.schemas.common import Message
 from app.schemas.members import (
@@ -28,8 +28,11 @@ from app.schemas.members import (
     MembershipChangeQueueOut,
     FamilyLinkRequest,
     FamilyMemberOut,
+    MemberActivityPage,
     MemberDetailOut,
     MemberDirectoryItem,
+    MemberNoteCreate,
+    MemberNoteOut,
     MemberInvite,
     MemberInviteOut,
     MemberProfileOut,
@@ -45,16 +48,13 @@ from app.schemas.organizations import BulkImportResult
 from app.services import member_trainers_service as trainer_assign
 from app.services.audit_service import record_audit
 from app.services import members_service as members
+from app.services import member_timeline_service as timeline
 from app.services import family_service as families
 from app.services import membership_changes_service as member_changes
 from app.services import member_vault_service as member_vault
 from app.models.membership import OrganizationMember
 from app.models.organization import Organization
 from app.models.user import User
-from app.models.attendance import Attendance
-from app.models.audit_log import AuditLog
-from app.models.inbox import InboxConversation, InboxMessage
-from app.models.payment import Payment
 
 router = APIRouter()
 
@@ -360,89 +360,49 @@ async def member_detail(
     )
 
 
-@router.get("/{member_id}/activity")
+@router.get("/{member_id}/activity", response_model=MemberActivityPage)
 async def member_activity(
     member_id: str,
     request: Request,
+    types: str | None = None,
+    cursor: str | None = None,
+    limit: int = 50,
+    ctx: TenantContext = Depends(require_capability(Capability.MANAGE_MEMBERS)),
+    session: AsyncSession = Depends(get_session),
+):
+    """One newest-first stream of everything recorded about this member.
+
+    ``types`` is a comma-separated subset of the timeline categories; ``cursor``
+    is the ``next_cursor`` from the previous page.
+    """
+
+    member = await members._get_member(session, ctx.org_id, member_id)
+    page = await timeline.build_timeline(
+        session, ctx=ctx, member=member, categories=timeline.parse_categories(types),
+        cursor=timeline.Cursor.parse(cursor), limit=limit,
+    )
+    if cursor is None:
+        # One audit row per opened timeline, not per page scrolled.
+        await record_audit(
+            session, action="member.activity_viewed", organization_id=ctx.org_id,
+            actor_user_id=ctx.user_id, entity_type="member", entity_id=member.id,
+            ip_address=get_client_ip(request), user_agent=request.headers.get("user-agent"),
+        )
+    return page
+
+
+@router.post("/{member_id}/notes", response_model=MemberNoteOut, status_code=201,
+             dependencies=[Depends(require_writable_org)])
+async def add_member_note(
+    member_id: str,
+    data: MemberNoteCreate,
+    idempotency_key: str = Header(default="", alias=IDEMPOTENCY_HEADER, max_length=128),
     ctx: TenantContext = Depends(require_capability(Capability.MANAGE_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):
     member = await members._get_member(session, ctx.org_id, member_id)
-    events: list[dict] = []
-
-    visits = (await session.execute(
-        select(Attendance).where(
-            Attendance.organization_id == ctx.org_id,
-            Attendance.member_id == member.id,
-        ).order_by(Attendance.checked_in_at.desc()).limit(50)
-    )).scalars().all()
-    events.extend({
-        "id": f"visit:{row.id}", "type": "visit", "at": row.checked_in_at.isoformat(),
-        "title": "Checked in", "detail": row.method.value.replace("_", " ").title(),
-        "actor_user_id": row.checked_in_by,
-    } for row in visits)
-
-    payments = (await session.execute(
-        select(Payment).where(
-            Payment.organization_id == ctx.org_id,
-            Payment.member_id == member.id,
-        ).order_by(Payment.created_at.desc()).limit(50)
-    )).scalars().all()
-    events.extend({
-        "id": f"payment:{row.id}", "type": "payment",
-        "at": (row.paid_at or row.created_at).isoformat(), "title": "Payment",
-        "detail": f"{row.status.value.replace('_', ' ').title()} · {row.amount:.2f} {row.currency}",
-        "actor_user_id": row.logged_by,
-    } for row in payments)
-
-    if role_has(ctx.role, Capability.VIEW_INBOX):
-        messages = (await session.execute(
-            select(InboxMessage, InboxConversation.channel).join(
-                InboxConversation, InboxConversation.id == InboxMessage.conversation_id,
-            ).where(
-                InboxMessage.organization_id == ctx.org_id,
-                InboxConversation.organization_id == ctx.org_id,
-                InboxConversation.member_id == member.id,
-            ).order_by(InboxMessage.created_at.desc()).limit(50)
-        )).all()
-        events.extend({
-            "id": f"message:{message.id}", "type": "message",
-            "at": message.created_at.isoformat(),
-            "title": f"{message.direction.value.title()} message",
-            "detail": f"{channel.value.replace('_', ' ').title()} · {message.delivery_status or 'status unavailable'}",
-            "actor_user_id": message.sender_user_id,
-        } for message, channel in messages)
-
-    actions = (await session.execute(
-        select(AuditLog).where(
-            AuditLog.organization_id == ctx.org_id,
-            AuditLog.entity_type == "member",
-            AuditLog.entity_id == member.id,
-            AuditLog.action != "member.activity_viewed",
-        ).order_by(AuditLog.created_at.desc()).limit(50)
-    )).scalars().all()
-    events.extend({
-        "id": f"audit:{row.id}", "type": "staff_action",
-        "at": row.created_at.isoformat(),
-        "title": row.action.removeprefix("member.").replace("_", " ").title(),
-        "detail": "Staff action", "actor_user_id": row.actor_user_id,
-    } for row in actions)
-
-    actor_ids = {event["actor_user_id"] for event in events if event["actor_user_id"]}
-    actors = {}
-    if actor_ids:
-        actors = dict((await session.execute(
-            select(User.id, User.full_name).where(User.id.in_(actor_ids))
-        )).all())
-    for event in events:
-        event["actor_name"] = actors.get(event.pop("actor_user_id", None))
-    events.sort(key=lambda event: (event["at"], event["id"]), reverse=True)
-    await record_audit(
-        session, action="member.activity_viewed", organization_id=ctx.org_id,
-        actor_user_id=ctx.user_id, entity_type="member", entity_id=member.id,
-        ip_address=get_client_ip(request), user_agent=request.headers.get("user-agent"),
-    )
-    return events[:100]
+    return await timeline.add_note(session, org_id=ctx.org_id, member=member, author_id=ctx.user_id,
+                                   body=data.body, idempotency_key=idempotency_key or None)
 
 
 @router.put("/{member_id}/tags", response_model=MemberTagsUpdate, dependencies=[Depends(require_writable_org)])

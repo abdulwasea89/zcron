@@ -12,7 +12,8 @@ import io
 import re
 import secrets
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from urllib.parse import quote
 
 from fastapi import HTTPException
@@ -25,13 +26,15 @@ from app.core.constants import (
     MemberStatus,
     NotificationKind,
     PaymentStatus,
+    PlanBillingType,
+    PlanStatus,
     Role,
     SubscriptionStatus,
     VerificationPurpose,
 )
 from app.core.config import settings
 from app.core.industry import MoneyMode, get_industry
-from app.core.security import hash_password
+from app.core.security import hash_password, now_utc
 from app.integrations.email import EmailDeliveryError, send_email, send_email_safe
 from app.models.membership import OrganizationMember
 from app.models.freeze_request import MembershipFreezeRequest
@@ -623,6 +626,9 @@ def xlsx_as_csv(xlsx_bytes: bytes) -> bytes:
 
 
 # ------------------------------------------------------- CSV bulk import
+IMPORT_FIELDS = {"email", "full_name", "first_name", "last_name", "phone", "plan", "membership_end", "classes_remaining"}
+
+
 def _import_header_map(fieldnames: list[str | None]) -> dict[str, str]:
     aliases = {
         "email": ("email", "email address", "member email", "e-mail"),
@@ -630,6 +636,11 @@ def _import_header_map(fieldnames: list[str | None]) -> dict[str, str]:
         "first_name": ("first_name", "first name", "given name"),
         "last_name": ("last_name", "last name", "surname", "family name"),
         "phone": ("phone", "phone number", "mobile", "mobile number", "telephone", "cell phone"),
+        "plan": ("plan", "plan name", "membership plan", "membership"),
+        "membership_end": ("membership_end", "membership end", "end date", "expiry date", "expiration date",
+                           "expires", "valid until", "paid until", "membership expiry"),
+        "classes_remaining": ("classes_remaining", "classes remaining", "credits remaining", "sessions remaining",
+                              "visits remaining"),
     }
     normalized: dict[str, str] = {}
     for name in fieldnames:
@@ -639,10 +650,22 @@ def _import_header_map(fieldnames: list[str | None]) -> dict[str, str]:
     for canonical, choices in aliases.items():
         for alias in choices:
             source = normalized.get(re.sub(r"[^a-z0-9]", "", alias))
-            if source is not None:
+            if source is not None and source not in columns.values():
                 columns[canonical] = source
                 break
     return columns
+
+
+def _import_date(raw: str) -> date | None:
+    """ISO dates only: day/month order is ambiguous across the countries gyms run in.
+
+    Excel cells arrive as ``YYYY-MM-DD 00:00:00`` after ``xlsx_as_csv``.
+    """
+
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:[ T]00:00(?::00)?)?", raw)
+    if not match:
+        raise ValueError
+    return date.fromisoformat(match.group(1))
 
 
 def parse_import_csv(content: bytes, column_map: dict[str, str] | None = None, *, allow_unmapped=False):
@@ -652,10 +675,9 @@ def parse_import_csv(content: bytes, column_map: dict[str, str] | None = None, *
         if not headers or any(not name.strip() for name in headers) or len(headers) > 50 or len(set(headers)) != len(headers):
             raise HTTPException(status_code=422, detail="Use 1–50 uniquely named column headers.")
         mapping = _import_header_map(headers) if column_map is None else column_map
-        allowed = {"email", "full_name", "first_name", "last_name", "phone"}
         if allow_unmapped and column_map is None and "email" not in mapping:
             return headers, mapping, []
-        if (not isinstance(mapping, dict) or set(mapping) - allowed
+        if (not isinstance(mapping, dict) or set(mapping) - IMPORT_FIELDS
                 or any(not isinstance(source, str) or source not in headers for source in mapping.values())
                 or "email" not in mapping or len(set(mapping.values())) != len(mapping)):
             raise HTTPException(status_code=422, detail="Map email and each optional field to a different file column.")
@@ -668,6 +690,9 @@ def parse_import_csv(content: bytes, column_map: dict[str, str] | None = None, *
             email = value("email").lower()
             name = value("full_name") or " ".join(filter(None, [value("first_name"), value("last_name")]))
             phone = value("phone")
+            plan_name, end_raw, classes_raw = value("plan"), value("membership_end"), value("classes_remaining")
+            membership_end: date | None = None
+            classes_remaining: int | None = None
             error = None
             if None in source:
                 error = "row has more cells than column headers"
@@ -677,15 +702,135 @@ def parse_import_csv(content: bytes, column_map: dict[str, str] | None = None, *
                 error = "name exceeds 120 characters or phone exceeds 40 characters"
             elif email in seen:
                 error = "duplicate email in this file; keep one row"
+            elif len(plan_name) > 120:
+                error = "plan name exceeds 120 characters"
+            elif (end_raw or classes_raw) and not plan_name:
+                error = "membership end or classes remaining needs a plan in the same row"
+            if error is None and end_raw:
+                try:
+                    membership_end = _import_date(end_raw)
+                except ValueError:
+                    error = "membership end must be a date written as YYYY-MM-DD"
+            if error is None and classes_raw:
+                if not re.fullmatch(r"\d{1,5}", classes_raw):
+                    error = "classes remaining must be a whole number from 0 to 99999"
+                else:
+                    classes_remaining = int(classes_raw)
             seen.add(email)
-            rows.append({"row": number, "email": email, "full_name": name or None, "phone": phone or None, "error": error})
+            rows.append({"row": number, "email": email, "full_name": name or None, "phone": phone or None,
+                         "plan_name": plan_name or None, "membership_end": membership_end,
+                         "classes_remaining": classes_remaining, "error": error})
         return headers, mapping, rows
     except (UnicodeDecodeError, csv.Error) as exc:
         raise HTTPException(status_code=422, detail="Upload a valid UTF-8 CSV file.") from exc
 
 
+def _end_of_local_day(day: date, tz_name: str | None) -> datetime:
+    """The last second of ``day`` in the gym's time zone, as naive UTC."""
+
+    try:
+        zone = ZoneInfo(tz_name or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("UTC")
+    local = datetime.combine(day, time(23, 59, 59), tzinfo=zone)
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+async def _resolve_import_memberships(session: AsyncSession, org: Organization, rows: list[dict]) -> None:
+    """Match each row's plan and decide the imported membership, or set ``error``.
+
+    An imported membership records what the member already paid the gym's
+    previous system for; it creates no payment and is never renewed
+    automatically.
+    """
+
+    wanted = [row for row in rows if row["plan_name"] and not row["error"]]
+    if not wanted:
+        return
+    plans = (await session.execute(select(MembershipPlan).where(
+        MembershipPlan.organization_id == org.id, MembershipPlan.status != PlanStatus.ARCHIVED,
+    ))).scalars().all()
+    by_name: dict[str, list[MembershipPlan]] = {}
+    for plan in plans:
+        by_name.setdefault(plan.name.strip().casefold(), []).append(plan)
+    today = now_utc()
+    for row in wanted:
+        matches = by_name.get(row["plan_name"].casefold(), [])
+        if not matches:
+            row["error"] = f"plan “{row['plan_name']}” not found; create it before importing"
+            continue
+        if len(matches) > 1:
+            row["error"] = f"more than one active plan is named “{row['plan_name']}”; rename one first"
+            continue
+        plan = matches[0]
+        if plan.billing_type == PlanBillingType.DROP_IN:
+            row["error"] = "drop-in plans cannot be imported as a current membership"
+            continue
+        if plan.billing_type == PlanBillingType.RECURRING and row["membership_end"] is None:
+            row["error"] = "recurring plans need a membership end date"
+            continue
+        if plan.billing_type == PlanBillingType.ONE_TIME_PACK and row["classes_remaining"] is None:
+            row["error"] = "class-pack plans need classes remaining"
+            continue
+        period_end = _end_of_local_day(row["membership_end"], org.timezone) if row["membership_end"] else None
+        if plan.billing_type == PlanBillingType.ONE_TIME_PACK:
+            classes, allowance = row["classes_remaining"], plan.pack_size
+        else:
+            classes, allowance = plan.included_credits, plan.included_credits
+        expired = (period_end is not None and period_end < today) or classes == 0
+        row["membership"] = {
+            "plan_id": plan.id, "plan": plan.name, "ends": row["membership_end"].isoformat() if row["membership_end"] else None,
+            "status": "expired" if expired else "active", "classes_remaining": classes,
+            "_period_end": period_end, "_allowance": allowance, "_price": plan.price, "_currency": plan.currency,
+        }
+
+
+def _public_membership(row: dict) -> dict | None:
+    membership = row.get("membership")
+    return {k: v for k, v in membership.items() if not k.startswith("_")} if membership else None
+
+
+async def _import_subscription(session: AsyncSession, *, org_id: str, member: OrganizationMember,
+                               membership: dict, actor_id: str) -> Subscription:
+    active = membership["status"] == "active"
+    sub = Subscription(
+        organization_id=org_id, member_id=member.id, plan_id=membership["plan_id"],
+        status=SubscriptionStatus.ACTIVE if active else SubscriptionStatus.EXPIRED,
+        price_snapshot=membership["_price"], currency=membership["_currency"],
+        current_period_end=membership["_period_end"], classes_remaining=membership["classes_remaining"],
+        credits_allowance=membership["_allowance"], auto_renew=False,
+    )
+    session.add(sub)
+    await session.flush()
+    await record_audit(session, action="member.membership_imported", organization_id=org_id, actor_user_id=actor_id,
+                       entity_type="member", entity_id=member.id,
+                       metadata={"subscription_id": sub.id, "plan_id": membership["plan_id"],
+                                 "status": membership["status"], "ends": membership["ends"]})
+    return sub
+
+
+async def _subscribed_member_ids(session: AsyncSession, org_id: str, member_ids: list[str]) -> set[str]:
+    found: set[str] = set()
+    for start in range(0, len(member_ids), 500):
+        found.update((await session.execute(select(Subscription.member_id).where(
+            Subscription.organization_id == org_id, Subscription.member_id.in_(member_ids[start:start + 500]),
+        ))).scalars().all())
+    return found
+
+
+def _can_fill_membership(member: OrganizationMember, subscribed: set[str]) -> bool:
+    # Only members who have never activated or bought anything here: a live
+    # member's billing history must not be overwritten by a spreadsheet.
+    return (member.role == Role.MEMBER and member.member_status == MemberStatus.PENDING_ACTIVATION
+            and member.id not in subscribed)
+
+
 async def preview_import(session: AsyncSession, *, org_id: str, csv_bytes: bytes, column_map=None):
+    org = await session.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found.")
     headers, mapping, rows = parse_import_csv(csv_bytes, column_map, allow_unmapped=True)
+    await _resolve_import_memberships(session, org, rows)
     emails = list({row["email"] for row in rows if not row["error"]})
     existing = {}
     for start in range(0, len(emails), 500):
@@ -693,6 +838,8 @@ async def preview_import(session: AsyncSession, *, org_id: str, csv_bytes: bytes
             User, User.id == OrganizationMember.user_id,
         ).where(OrganizationMember.organization_id == org_id, User.email.in_(emails[start:start + 500])))).all()
         existing.update({email: member for member, email in matches})
+    subscribed = await _subscribed_member_ids(session, org_id, [m.id for m in existing.values()])
+    out = []
     for row in rows:
         member = existing.get(row["email"])
         fields = []
@@ -701,20 +848,27 @@ async def preview_import(session: AsyncSession, *, org_id: str, csv_bytes: bytes
                 fields.append("display_name")
             if not member.phone and row["phone"]:
                 fields.append("phone")
-        row.update(action="error" if row["error"] else "existing" if member else "add", fillable_fields=fields)
-    return {"headers": headers, "mapping": mapping, "rows": rows}
+            if row.get("membership") and _can_fill_membership(member, subscribed):
+                fields.append("membership")
+        out.append({
+            "row": row["row"], "email": row["email"], "error": row["error"],
+            "action": "error" if row["error"] else "existing" if member else "add",
+            "fillable_fields": fields, "membership": _public_membership(row),
+        })
+    return {"headers": headers, "mapping": mapping, "rows": out}
 
 
 async def bulk_import_csv(
     session: AsyncSession, *, org_id: str, csv_bytes: bytes, actor_id: str,
     column_map: dict[str, str] | None = None, fill_missing: bool = False,
 ) -> dict:
-    """Import members from a CSV (Section 9.9, web-only owner action).
+    """Import members from a CSV or Excel sheet (Section 9.9, web-only owner action).
 
-    Expected columns (header row, case-insensitive): ``email`` (required),
-    ``full_name``, ``phone``. Each row creates a shell user (if new) + a
-    ``pending_activation`` membership, then emails an activation code. Existing
-    members are skipped or have blank gym-profile fields filled when requested.
+    Each new row creates a shell user (if new) and a ``pending_activation``
+    membership, then emails an activation link. A row with a plan also gets the
+    membership the member already holds, so paid-up members do not pay again
+    when they activate. Existing members are skipped, or have blank profile
+    fields and a missing membership filled when ``fill_missing`` is set.
     """
 
     org = await session.get(Organization, org_id)
@@ -722,7 +876,8 @@ async def bulk_import_csv(
         raise HTTPException(status_code=404, detail="Organization not found.")
 
     _headers, _mapping, rows = parse_import_csv(csv_bytes, column_map)
-    created = skipped = updated = 0
+    await _resolve_import_memberships(session, org, rows)
+    created = skipped = updated = memberships = 0
     errors: list[dict] = []
     for row in rows:
         i = row["row"]
@@ -730,6 +885,7 @@ async def bulk_import_csv(
             errors.append({"row": i, "error": row["error"]})
             continue
         email, full_name, phone = row["email"], row["full_name"], row["phone"]
+        membership = row.get("membership")
 
         user = (
             await session.execute(select(User).where(User.email == email))
@@ -757,6 +913,14 @@ async def bulk_import_csv(
                         await record_audit(session, action="member.import_fields_filled", organization_id=org_id,
                                            actor_user_id=actor_id, entity_type="member", entity_id=existing.id,
                                            metadata={"fields": sorted(changes)})
+                    filled_membership = False
+                    if membership and _can_fill_membership(
+                            existing, await _subscribed_member_ids(session, org_id, [existing.id])):
+                        await _import_subscription(session, org_id=org_id, member=existing,
+                                                   membership=membership, actor_id=actor_id)
+                        memberships += 1
+                        filled_membership = True
+                    if changes or filled_membership:
                         updated += 1
                         continue
                 skipped += 1
@@ -774,9 +938,14 @@ async def bulk_import_csv(
                 )
                 session.add(member)
                 await session.flush()
+                if membership:
+                    await _import_subscription(session, org_id=org_id, member=member,
+                                               membership=membership, actor_id=actor_id)
         except IntegrityError:
             skipped += 1
             continue
+        if membership:
+            memberships += 1
         code = await verif.issue_link_token(
             session, email=email, purpose=VerificationPurpose.MEMBER_ACTIVATION,
             organization_id=org_id, user_id=user.id,
@@ -784,17 +953,26 @@ async def bulk_import_csv(
         # Best-effort per row: a bad recipient / provider reject must not abort
         # the whole import. Track undelivered rows so the caller can report them.
         delivered = await send_email_safe(
-            email, f"Activate your {org.name} membership",
-            f"Your membership at {org.name} is ready. Use this code to activate "
-            f"and set your password: {code}")
+            email, f"Activate your {org.name} membership", _activation_email(org, email, code))
         if not delivered:
             errors.append({"row": i, "error": "member created but activation email not delivered"})
         created += 1
 
     await record_audit(session, action="member.bulk_imported", organization_id=org_id, actor_user_id=actor_id,
                        entity_type="organization", entity_id=org_id,
-                       metadata={"created": created, "updated": updated, "skipped": skipped, "errors": len(errors)})
-    return {"created": created, "updated": updated, "skipped": skipped, "errors": errors}
+                       metadata={"created": created, "updated": updated, "skipped": skipped,
+                                 "memberships": memberships, "errors": len(errors)})
+    return {"created": created, "updated": updated, "skipped": skipped, "memberships": memberships, "errors": errors}
+
+
+def _activation_email(org: Organization, email: str, code: str) -> str:
+    redeem = f"{settings.frontend_url.rstrip('/')}/redeem/member"
+    return (
+        f"{org.name} has moved its memberships to a new app. Your membership is ready to activate.\n\n"
+        f"Set your password here:\n{redeem}?org_code={quote(org.org_code)}&email={quote(email)}&code={quote(code)}\n\n"
+        f"Or open the app, choose \"Redeem invite\", and enter:\n\n"
+        f"Organization code: {org.org_code}\nEmail: {email}\nCode: {code}"
+    )
 
 
 async def delete_member(

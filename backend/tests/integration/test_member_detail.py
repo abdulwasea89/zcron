@@ -212,10 +212,10 @@ async def test_activity_timeline_includes_visits_payments_messages_and_staff_act
 
     response = await client.get(f"/api/v1/members/{member_id}/activity", headers=headers)
     assert response.status_code == 200, response.text
-    events = response.json()
-    types = {event["type"] for event in events}
-    assert {"visit", "payment", "message", "staff_action"} <= types
-    assert any(event["title"] == "Tags Updated" for event in events)
+    events = response.json()["items"]
+    categories = {event["category"] for event in events}
+    assert {"visits", "billing", "messages", "staff"} <= categories
+    assert any(event["title"] == "Tags updated" for event in events)
     assert "Private message content" not in response.text
     assert "value must stay out" not in response.text
 

@@ -7,9 +7,33 @@ import { Button } from "@/components/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-type ImportResult = { created: number; updated: number; skipped: number; errors: { row: number; error: string }[] };
-type Preview = { headers: string[]; mapping: Record<string, string>; rows: { row: number; email: string; action: "add" | "existing" | "error"; fillable_fields: string[]; error: string | null }[] };
-const fields = { email: "Email (required)", full_name: "Full name", first_name: "First name", last_name: "Last name", phone: "Phone" };
+type ImportResult = { created: number; updated: number; skipped: number; memberships: number; errors: { row: number; error: string }[] };
+type ImportedMembership = { plan_id: string; plan: string; ends: string | null; status: "active" | "expired"; classes_remaining: number | null };
+type PreviewRow = { row: number; email: string; action: "add" | "existing" | "error"; fillable_fields: string[]; error: string | null; membership: ImportedMembership | null };
+type Preview = { headers: string[]; mapping: Record<string, string>; rows: PreviewRow[] };
+const fields = {
+  email: "Email (required)", full_name: "Full name", first_name: "First name", last_name: "Last name", phone: "Phone",
+  plan: "Current plan", membership_end: "Membership end (YYYY-MM-DD)", classes_remaining: "Classes remaining",
+};
+
+function membershipLabel(m: ImportedMembership) {
+  const parts = [m.plan];
+  if (m.ends) parts.push(`${m.status === "expired" ? "ended" : "until"} ${m.ends}`);
+  if (m.classes_remaining !== null) parts.push(`${m.classes_remaining} classes left`);
+  return `${parts.join(" · ")}${m.status === "expired" ? " (expired)" : ""}`;
+}
+
+function rowOutcome(row: PreviewRow, fillMissing: boolean) {
+  if (row.error) return row.error;
+  if (row.action === "add") return row.membership ? `Add with ${membershipLabel(row.membership)}` : "Add pending member, no membership";
+  if (fillMissing && row.fillable_fields.length) {
+    const profile = row.fillable_fields.filter((f) => f !== "membership");
+    const parts = profile.length ? [`fill ${profile.join(", ")}`] : [];
+    if (row.fillable_fields.includes("membership") && row.membership) parts.push(`add ${membershipLabel(row.membership)}`);
+    return parts.join("; ").replace(/^./, (c) => c.toUpperCase());
+  }
+  return "Skip existing member";
+}
 
 export function MemberImportSheet({ open, onOpenChange, onImported }: {
   open: boolean; onOpenChange: (open: boolean) => void; onImported: () => void | Promise<void>;
@@ -26,7 +50,11 @@ export function MemberImportSheet({ open, onOpenChange, onImported }: {
 
   function invalidate() { setPreview(null); setResult(null); importKey.current = ""; }
   function downloadTemplate() {
-    const url = URL.createObjectURL(new Blob(["email,full_name,phone\nmember@example.com,Alex Member,+15555550100\n"], { type: "text/csv" }));
+    const url = URL.createObjectURL(new Blob([
+      "email,full_name,phone,plan,membership_end,classes_remaining\n"
+      + "member@example.com,Alex Member,+15555550100,Monthly,2026-12-31,\n"
+      + "pack@example.com,Sam Pack,,10-pack,,4\n",
+    ], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url; link.download = "member-import-template.csv"; link.click(); URL.revokeObjectURL(url);
   }
@@ -48,7 +76,7 @@ export function MemberImportSheet({ open, onOpenChange, onImported }: {
         const imported = await api.post<ImportResult>("/members/import", form, { "Idempotency-Key": importKey.current });
         setResult(imported); setFile(null); setPreview(null);
         if (fileInput.current) fileInput.current.value = "";
-        toast.success(`Import finished: ${imported.created} added, ${imported.updated} updated.`);
+        toast.success(`Import finished: ${imported.created} added, ${imported.updated} updated, ${imported.memberships} memberships.`);
         try { await onImported(); } catch { toast.error("Import finished. Reload the member list to see the changes."); }
       } else {
         const checked = await api.post<Preview>("/members/import/preview", form);
@@ -86,23 +114,27 @@ export function MemberImportSheet({ open, onOpenChange, onImported }: {
           </div>)}
         </section>}
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={fillMissing} disabled={busy} onChange={(event) => { setFillMissing(event.target.checked); importKey.current = ""; }} />
-          Fill blank display names and phones on matching gym members. Existing values and shared account details are preserved; staff profiles are skipped.
+          Fill blank display names and phones on matching gym members, and add the membership to members who have not activated yet. Existing values, paid memberships, and shared account details are preserved; staff profiles are skipped.
         </label>
-        <p className="text-xs leading-5 text-muted-foreground">Only email, name, and phone are imported. Other columns, including goals, emergency contacts, ID references, and health notes, are not imported. New members are pending activation; an activation email is attempted. Duplicate emails need correction.</p>
+        <div className="space-y-1.5 text-xs leading-5 text-muted-foreground">
+          <p>Imports email, name, phone, and each member&apos;s current membership. Payment history, visits, goals, emergency contacts, ID references, and health notes are not imported.</p>
+          <p><strong className="font-medium text-foreground">Current membership:</strong> the plan name must match one of your plans (create it first). Recurring plans need an end date written as YYYY-MM-DD; class packs need classes remaining. No payment is recorded and the membership does not renew automatically.</p>
+          <p>New members get an activation email. When they set a password, they land straight in their membership; if it has already ended, they are asked to renew.</p>
+        </div>
         {busy && !preview && <p role="status" className="text-xs text-muted-foreground">Preparing preview…</p>}
         {file && !busy && !preview && <p className="text-xs text-muted-foreground">Preview the file before importing. If you change a column mapping, preview it again.</p>}
         {preview && <section aria-live="polite" className="space-y-3 border border-border p-4">
           <h3 className="text-sm font-semibold">Preview · {rows.length} rows</h3>
           {rows.length === 0 ? <p className="text-sm">Choose an email column, then preview again.</p> : <>
-            <p className="text-xs text-muted-foreground">{rows.filter((row) => row.action === "add").length} to add · {rows.filter((row) => row.action === "existing").length} existing · {rows.filter((row) => row.error).length} invalid</p>
+            <p className="text-xs text-muted-foreground">{rows.filter((row) => row.action === "add").length} to add · {rows.filter((row) => row.action !== "error" && row.membership).length} with a membership · {rows.filter((row) => row.action === "existing").length} existing · {rows.filter((row) => row.error).length} invalid</p>
             <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">{rows.slice(0, 100).map((row) => <li key={row.row} className="break-words border-b border-border pb-2">
-              Row {row.row} · {row.email || "No email"} — {row.error || (row.action === "add" ? "Add pending member" : fillMissing && row.fillable_fields.length ? `Fill missing ${row.fillable_fields.join(", ")}` : "Skip existing member")}
+              Row {row.row} · {row.email || "No email"} — <span className={row.error ? "text-danger" : undefined}>{rowOutcome(row, fillMissing)}</span>
             </li>)}</ul>{rows.length > 100 && <p className="text-xs text-muted-foreground">Showing the first 100 rows; all rows are validated.</p>}
           </>}
         </section>}
         {result && <section aria-live="polite" className="space-y-3 border border-border p-4">
           <h3 className="text-sm font-semibold">Import finished</h3>
-          <p className="text-sm">{result.created} added · {result.updated} updated · {result.skipped} skipped</p>
+          <p className="text-sm">{result.created} added · {result.updated} updated · {result.memberships} memberships · {result.skipped} skipped</p>
           <ul className="max-h-52 space-y-1 overflow-y-auto text-xs text-muted-foreground">{result.errors.map((error, index) => <li key={`${error.row}-${index}`}>Row {error.row}: {error.error}</li>)}</ul>
         </section>}
       </SheetBody>

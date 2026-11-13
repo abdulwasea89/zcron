@@ -308,13 +308,21 @@ async def redeem_invite(
     org = await _org_by_code(session, org_code)
     await auth_service.validate_password_or_raise(password)
 
+    # Imported members receive a MEMBER_ACTIVATION code; invited members a
+    # MEMBER_INVITE code. Both claim the same pending account.
     try:
         await verif.verify_and_consume(
             session, email=email, secret=code,
             purpose=VerificationPurpose.MEMBER_INVITE, organization_id=org.id,
         )
-    except verif.VerificationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except verif.VerificationError as invite_error:
+        try:
+            await verif.verify_and_consume(
+                session, email=email, secret=code,
+                purpose=VerificationPurpose.MEMBER_ACTIVATION, organization_id=org.id,
+            )
+        except verif.VerificationError:
+            raise HTTPException(status_code=400, detail=str(invite_error))
 
     user = (
         await session.execute(select(User).where(User.email == email.lower()))
@@ -339,11 +347,31 @@ async def redeem_invite(
             if member.joined_at is None:
                 member.joined_at = now_utc()
         else:
-            member.member_status = MemberStatus.PENDING_PAYMENT
+            member.member_status = await _status_after_activation(session, org.id, member)
+            if member.member_status == MemberStatus.ACTIVE and member.joined_at is None:
+                member.joined_at = now_utc()
         session.add(member)
     await record_audit(session, action="member.invite_redeemed", organization_id=org.id,
                        actor_user_id=user.id, entity_type="member", entity_id=member.id)
     return member
+
+
+async def _status_after_activation(session: AsyncSession, org_id: str, member: OrganizationMember) -> MemberStatus:
+    """A member imported with a current membership activates straight into it.
+
+    Only an imported (unpaid-here) subscription can exist before activation, so
+    its status decides: still running -> active, lapsed -> expired (renew),
+    none -> pick a plan and pay.
+    """
+
+    sub = (await session.execute(select(Subscription).where(
+        Subscription.organization_id == org_id, Subscription.member_id == member.id,
+    ).order_by(Subscription.started_at.desc()).limit(1))).scalar_one_or_none()
+    if sub is None:
+        return MemberStatus.PENDING_PAYMENT
+    if sub.status == SubscriptionStatus.ACTIVE and (sub.current_period_end is None or sub.current_period_end > now_utc()):
+        return MemberStatus.ACTIVE
+    return MemberStatus.EXPIRED
 
 
 # ------------------------------------------------------- step 5: list plans

@@ -29,6 +29,7 @@ import { api, ApiError } from "@/lib/api";
 import { MemberProfileCard } from "@/components/members/MemberProfileCard";
 import { MemberTagsCard } from "@/components/members/MemberTagsCard";
 import { FamilyPlanCard } from "@/components/members/FamilyPlanCard";
+import { MemberActivityTimeline, activityDate, type MemberActivityItem, type MemberActivityPage } from "@/components/members/MemberActivityTimeline";
 import { money, statusTone, titleCase } from "@/lib/format";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type { AttendanceOut, MemberDetailOut, MemberDirectoryItem, PendingPaymentItem } from "@/lib/types";
@@ -154,18 +155,6 @@ function ago(iso: string): string {
   return activityDate(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-function activityDate(iso: string) {
-  return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
-}
-
-type MemberActivityItem = {
-  id: string;
-  type: "visit" | "payment" | "message" | "staff_action";
-  at: string;
-  title: string;
-  detail: string;
-  actor_name: string | null;
-};
 
 /**
  * MemberDetailSheet — a member's full profile as an edge sheet.
@@ -202,23 +191,33 @@ export function MemberDetailSheet({
   const isOwner = currentUser?.role === "owner";
   const canManage = isOwner || currentUser?.role === "manager";
 
+  const loadActivity = useCallback(async (id: string) => {
+    try {
+      setActivity((await api.get<MemberActivityPage>(`/members/${id}/activity?limit=6`)).items);
+    } catch {
+      setActivity([]);
+    }
+  }, []);
+
   const load = useCallback(async (id: string) => {
     setError("");
     setData(null);
-    setVisits(null);
-    setActivity(null);
     try {
       setData(await api.get<MemberDetailOut>(`/members/${id}`));
     } catch (e) {
       setError((e as ApiError).message);
     }
-  }, []);
+    // Profile edits are audited, so refresh the activity summary with them.
+    void loadActivity(id);
+  }, [loadActivity]);
 
   useEffect(() => {
     if (!memberId) return;
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
+      setVisits(null);
+      setActivity(null);
       setDetailSheet(null);
       setQrOpen(false);
       setAssignOpen(false);
@@ -229,11 +228,6 @@ export function MemberDetailSheet({
         .get<AttendanceOut[]>(`/attendance/members/${memberId}/visits`)
         .then(setVisits)
         .catch(() => setVisits([]));
-    });
-    queueMicrotask(() => {
-      api.get<MemberActivityItem[]>(`/members/${memberId}/activity`)
-        .then(setActivity)
-        .catch(() => setActivity([]));
     });
     return () => { active = false; };
   }, [memberId, load]);
@@ -398,7 +392,7 @@ export function MemberDetailSheet({
                         <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-[12px]">
                           <span className="min-w-0">
                             <span className="block font-medium">{item.title}</span>
-                            <span className="block text-muted-foreground">{item.detail}{item.actor_name ? ` · ${item.actor_name}` : ""}</span>
+                            <span className="line-clamp-2 block text-muted-foreground">{item.detail}{item.actor_name ? ` · ${item.actor_name}` : ""}</span>
                           </span>
                           <time className="shrink-0 text-muted-foreground" dateTime={item.at}>{activityDate(item.at).toLocaleDateString([], { month: "short", day: "numeric" })}</time>
                         </li>
@@ -547,16 +541,18 @@ export function MemberDetailSheet({
         <SheetContent style={{ "--sheet-max-w": "560px" } as React.CSSProperties}>
           <SheetHeader>
             <SheetTitle>Member activity</SheetTitle>
-            <SheetDescription>{activity ? `${activity.length} recent events` : "Loading member activity…"}</SheetDescription>
+            <SheetDescription>{name} · visits, bookings, billing, requests, forms, messages, tasks, and notes</SheetDescription>
           </SheetHeader>
           <SheetBody className="p-0">
-            {activity === null ? <div className="p-6"><Spinner label="Loading activity…" /></div> : activity.length === 0 ? <EmptyState title="No activity yet" hint="Visits, payments, messages, and staff actions will appear here." /> : (
-              <ol className="divide-y divide-foreground/[0.07] px-5">
-                {activity.map((item) => <li key={item.id} className="flex items-start justify-between gap-4 py-3.5 text-[13px]">
-                  <span className="min-w-0"><span className="block font-medium text-foreground">{item.title}</span><span className="mt-0.5 block text-muted-foreground">{item.detail}{item.actor_name ? ` · ${item.actor_name}` : ""}</span></span>
-                  <time className="shrink-0 text-xs text-muted-foreground" dateTime={item.at}>{activityDate(item.at).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</time>
-                </li>)}
-              </ol>
+            {memberId && detailSheet === "activity" && (
+              <MemberActivityTimeline
+                memberId={memberId}
+                canWriteNotes={canManage}
+                onOpenSection={(section) => {
+                  if (section === "visits" || section === "payments") setDetailSheet(section);
+                }}
+                onChanged={() => void loadActivity(memberId)}
+              />
             )}
           </SheetBody>
         </SheetContent>
