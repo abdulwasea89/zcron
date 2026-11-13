@@ -68,6 +68,10 @@ class Settings(BaseSettings):
                 Fernet(self.mfa_encryption_key.encode())
             except (AttributeError, ValueError, TypeError) as exc:
                 raise ValueError("Production requires a valid Fernet MFA_ENCRYPTION_KEY.") from exc
+            try:
+                Fernet(self.payroll_encryption_key.encode())
+            except (AttributeError, ValueError, TypeError) as exc:
+                raise ValueError("Production requires a valid Fernet PAYROLL_ENCRYPTION_KEY.") from exc
         return self
 
     # ------------------------------------------------------------------ app
@@ -79,6 +83,8 @@ class Settings(BaseSettings):
     # --------------------------------------------------------------- security
     secret_key: str = "dev-insecure-change-me"
     mfa_encryption_key: str = os.getenv("MFA_ENCRYPTION_KEY", "")
+    # Encrypts staff bank account numbers used for payroll bank-transfer exports.
+    payroll_encryption_key: str = os.getenv("PAYROLL_ENCRYPTION_KEY", "")
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7

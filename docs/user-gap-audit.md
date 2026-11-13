@@ -35,7 +35,7 @@ Scope: static review of the web app routes and their visible API interactions. T
 | `/app/payments` | Payment list and refund action exist. | Add saved filters, settlement/refund status, export, and clear handling for pending/failed/offline transactions. |
 | `/app/cash` | Cash/offline collection and reconciliation exist. | Show opening/closing balances, variance explanation, duplicate reference warnings and immutable correction trail. |
 | `/app/receipts` | Review queue supports approve, request-info and reject. | Show matching payment/member evidence, queue age, reviewer history and a direct path to resolve mismatches. |
-| `/app/payroll` | Runs can be drafted, reviewed, finalized and adjusted. | Add period templates, validation before finalization, payout tracking and clear lock/undo policy after finalization. |
+| `/app/payroll` | Runs can be drafted, reviewed, finalized and adjusted. | Done 2026-11-14: pay stub PDFs, payout-method choice, bank-transfer file with encrypted staff bank details, and advance review. Still open: period templates and validation before finalization. |
 | `/app/invoices` | Invoice list/detail/payment recording and voiding exist. | Add overdue reminders, delivery status, partial payment balance, export and a confirmation path that preserves audit context. |
 | `/app/companies` and `/app/companies/[id]` | Company records support office billing workflows. | Add contact history, contract/seat utilization and a joined view of company invoices and payments. |
 | `/app/approvals` | Queue supports approve/reject and rejection reason. | Add queue age, applicant completeness, reviewer history and batch triage without hiding individual decisions. |

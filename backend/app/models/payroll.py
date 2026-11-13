@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Column, Numeric
+from sqlalchemy import Column, Numeric, UniqueConstraint
 
 from sqlmodel import Field
 
@@ -68,3 +68,23 @@ class PayAdvance(UUIDModel, TimestampModel, table=True):
     repaid_amount: Decimal = Field(default=Decimal("0.00"), sa_column=Column(Numeric(14, 2), nullable=False))
     approved_by: str | None = Field(default=None, foreign_key="users.id")
     note: str | None = None
+
+
+class StaffBankAccount(UUIDModel, TimestampModel, table=True):
+    """Where a staff member's bank-transfer pay goes (one per staff member).
+
+    The account number and routing code live only inside ``encrypted_details``;
+    the plain columns hold what the payroll screen may show (holder, bank,
+    last four digits). Owner-only and audited on every change and export.
+    """
+
+    __tablename__ = "staff_bank_accounts"
+    __table_args__ = (UniqueConstraint("organization_id", "staff_member_id", name="uq_staff_bank_account_member"),)
+
+    organization_id: str = Field(index=True, foreign_key="organizations.id")
+    staff_member_id: str = Field(index=True, foreign_key="organization_members.id")
+    account_holder: str = Field(max_length=120)
+    bank_name: str = Field(max_length=120)
+    account_last4: str = Field(max_length=4)
+    encrypted_details: str
+    updated_by: str | None = Field(default=None, foreign_key="users.id")

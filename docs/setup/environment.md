@@ -6,6 +6,7 @@
 | DATABASE_URL | PostgreSQL connection string | postgresql+asyncpg://localhost/gym_ops |
 | REDIS_URL | Redis connection string | redis://localhost:6379 |
 | SECRET_KEY | JWT signing secret | (required) |
+| PAYROLL_ENCRYPTION_KEY | Fernet key that encrypts staff bank account numbers for payroll bank files | (required in production; derived from SECRET_KEY in development) |
 | STRIPE_SECRET_KEY | Platform Stripe secret key | (required) |
 | STRIPE_WEBHOOK_SECRET | Platform webhook signing secret | (required) |
 | STRIPE_CONNECT_CLIENT_ID | Stripe Connect OAuth client ID | (required) |

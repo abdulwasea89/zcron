@@ -264,3 +264,111 @@ def render_receipt_pdf(
     objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
     objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content))
     return _build_pdf(objects)
+
+
+# ─── Payroll pay stub PDF ─────────────────────────────────────────────────
+
+
+def render_pay_stub_pdf(
+    *,
+    gym_name: str,
+    gym_address: str | None,
+    staff_name: str,
+    staff_email: str | None,
+    period: str,
+    stub_no: str,
+    currency: str,
+    earnings: list[tuple[str, str, float]],
+    deductions: list[tuple[str, float]],
+    gross: float,
+    total_deductions: float,
+    net: float,
+    payout_method: str,
+    payout_status: str,
+) -> bytes:
+    """Render a one-page pay stub (Section 15.5).
+
+    ``earnings`` rows are (label, quantity text, amount); ``deductions`` rows
+    are (label, amount). Amounts are positive; the stub prints the signs.
+    """
+
+    lines: list[str] = []
+    y = 740
+
+    lines.append(_text_at(72, y, gym_name, font="/F2", size=18))
+    y -= 16
+    if gym_address:
+        lines.append(_text_at(72, y, gym_address, size=9))
+        y -= 14
+
+    y -= 20
+    lines.append(_text_at(72, y, "PAY STUB", font="/F2", size=16))
+    lines.append(_right_text(y, payout_status.upper(), size=11, font="/F2"))
+    y -= 18
+    lines.append(_text_at(72, y, f"Stub #{stub_no}", size=10))
+    y -= 14
+    lines.append(_text_at(72, y, f"Pay period: {period}", size=10))
+
+    y -= 24
+    lines.append(_text_at(72, y, "Paid to", font="/F2", size=10))
+    y -= 14
+    lines.append(_text_at(72, y, staff_name, size=10))
+    if staff_email:
+        y -= 14
+        lines.append(_text_at(72, y, staff_email, size=9))
+    y -= 14
+    lines.append(_text_at(72, y, f"Payment method: {payout_method}", size=9))
+
+    y -= 26
+    lines.append(_text_at(72, y, "Earnings", font="/F2", size=10))
+    lines.append(_text_at(330, y, "Quantity", font="/F2", size=10))
+    lines.append(_right_text(y, "Amount", size=10, font="/F2"))
+    y -= 8
+    lines.append(_line(y))
+    y -= 16
+    for label, quantity, amount in earnings:
+        lines.append(_text_at(72, y, label, size=10))
+        if quantity:
+            lines.append(_text_at(330, y, quantity, size=10))
+        lines.append(_right_text(y, f"{currency} {amount:.2f}", size=10))
+        y -= 16
+    lines.append(_text_at(72, y, "Gross pay", font="/F2", size=10))
+    lines.append(_right_text(y, f"{currency} {gross:.2f}", size=10, font="/F2"))
+
+    y -= 28
+    lines.append(_text_at(72, y, "Deductions", font="/F2", size=10))
+    y -= 8
+    lines.append(_line(y))
+    y -= 16
+    if deductions:
+        for label, amount in deductions:
+            lines.append(_text_at(72, y, label, size=10))
+            lines.append(_right_text(y, f"-{currency} {amount:.2f}", size=10))
+            y -= 16
+    else:
+        lines.append(_text_at(72, y, "None", size=10))
+        y -= 16
+    lines.append(_text_at(72, y, "Total deductions", font="/F2", size=10))
+    lines.append(_right_text(y, f"-{currency} {total_deductions:.2f}", size=10, font="/F2"))
+
+    y -= 20
+    lines.append(_line(y))
+    y -= 22
+    lines.append(_text_at(72, y, "Net pay", font="/F2", size=13))
+    lines.append(_right_text(y, f"{currency} {net:.2f}", size=13, font="/F2"))
+
+    y -= 40
+    lines.append(_text_at(72, y, "This stub reflects the payroll your gym finalized. Keep it for your records.", size=8))
+
+    content = "\n".join(lines).encode("latin-1", "replace")
+    objects: list[bytes] = []
+    objects.append(b"<< /Type /Catalog /Pages 2 0 R >>")
+    objects.append(b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+    objects.append(
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>"
+    )
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
+    objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content))
+    return _build_pdf(objects)

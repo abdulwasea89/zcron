@@ -383,6 +383,28 @@ export interface MyPayStatement {
   payout_method: string;
 }
 
+export interface PayAdvance {
+  id: string;
+  staff_member_id: string;
+  staff_name: string | null;
+  amount: number;
+  status: "requested" | "approved" | "rejected" | "repaid";
+  repayment_per_period: number;
+  repaid_amount: number;
+  remaining: number;
+  reason: string | null;
+  requested_at: string;
+}
+
+/** Masked bank details: the full account number never reaches the browser. */
+export interface StaffBankAccount {
+  staff_member_id: string;
+  account_holder: string;
+  bank_name: string;
+  account_last4: string;
+  updated_at: string;
+}
+
 // --------------------------------------------------------------- receipts
 export interface ReceiptReviewItem {
   id: string;

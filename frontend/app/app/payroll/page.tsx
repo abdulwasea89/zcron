@@ -16,10 +16,20 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Alert, Badge, Button, EmptyState, Input, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, CategoryTabs, EmptyState, Input, Spinner } from "@/components/ui";
+import { PayrollAdvancesPanel } from "@/components/payroll/PayrollAdvancesPanel";
+import { PayrollBankDetailsPanel, type PayrollStaff } from "@/components/payroll/PayrollBankDetailsPanel";
 import { api, ApiError } from "@/lib/api";
 import { money, statusTone, titleCase } from "@/lib/format";
-import type { MemberDirectoryItem, PayrollEntry, PayrollRun } from "@/lib/types";
+import type { MemberDirectoryItem, OrganizationOut, PayAdvance, PayrollEntry, PayrollRun, StaffBankAccount } from "@/lib/types";
+
+const STAFF_ROLES = new Set(["manager", "trainer", "front_desk"]);
+const PAYOUT_METHODS = [
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "cash", label: "Cash" },
+  { value: "mobile_wallet", label: "Mobile wallet" },
+];
+type View = "runs" | "advances" | "bank";
 
 /* ── Payroll ──────────────────────────────────────────────────────────────
    Two levels: the runs, and the entries inside a run. The runs are a table —
@@ -36,21 +46,39 @@ export default function PayrollPage() {
   const [runSearch, setRunSearch] = useState("");
   const [runStatus, setRunStatus] = useState("all");
   const [staffMap, setStaffMap] = useState<Record<string, string>>({});
+  const [view, setView] = useState<View>("runs");
+  const [advances, setAdvances] = useState<PayAdvance[] | null>(null);
+  const [bankAccounts, setBankAccounts] = useState<StaffBankAccount[] | null>(null);
+  const [staff, setStaff] = useState<PayrollStaff[] | null>(null);
+  const [currency, setCurrency] = useState("USD");
 
   async function load() {
     setError("");
     try {
-      const [runsData, members] = await Promise.all([
+      const [runsData, members, advanceData, accountData, org] = await Promise.all([
         api.get<PayrollRun[]>("/payroll/runs"),
         api.get<MemberDirectoryItem[]>("/members"),
+        api.get<PayAdvance[]>("/payroll/advances"),
+        api.get<StaffBankAccount[]>("/payroll/bank-accounts"),
+        api.get<OrganizationOut>("/organizations/me"),
       ]);
       setRuns(runsData);
+      setAdvances(advanceData);
+      setBankAccounts(accountData);
+      setCurrency(org.default_currency || "USD");
       setStaffMap(Object.fromEntries(members.map((m) => [m.member_id, m.full_name || m.email])));
+      setStaff(members
+        .filter((m) => STAFF_ROLES.has(m.role))
+        .map((m) => ({ member_id: m.member_id, name: m.display_name || m.full_name || m.email, role: m.role }))
+        .sort((a, b) => a.name.localeCompare(b.name)));
       // Keep the open sheet in step with the data it is showing.
       setOpenRun((current) => (current ? runsData.find((r) => r.id === current.id) ?? null : null));
     } catch (e) {
       setError((e as ApiError).message);
       setRuns([]);
+      setAdvances((current) => current ?? []);
+      setBankAccounts((current) => current ?? []);
+      setStaff((current) => current ?? []);
     }
   }
 
@@ -107,6 +135,21 @@ export default function PayrollPage() {
 
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
+      <CategoryTabs<View>
+        className="mb-4"
+        variant="underline"
+        value={view}
+        onChange={setView}
+        tabs={[
+          { value: "runs", label: "Payroll runs", count: allRuns.length },
+          { value: "advances", label: "Advances", count: (advances ?? []).filter((a) => a.status === "requested").length },
+          { value: "bank", label: "Bank details" },
+        ]}
+      />
+
+      {view === "advances" && <PayrollAdvancesPanel advances={advances} currency={currency} onChanged={load} />}
+      {view === "bank" && <PayrollBankDetailsPanel staff={staff} accounts={bankAccounts} onChanged={load} />}
+
       {/* Create lives in a sheet: it is about the runs below it, so the list
           stays in view while you fill the dates in. */}
       <Sheet open={showForm} onOpenChange={setShowForm}>
@@ -126,6 +169,7 @@ export default function PayrollPage() {
         </SheetContent>
       </Sheet>
 
+      {view === "runs" && <>
       <ListToolbar
         tabs={runTabs}
         value={runStatus}
@@ -202,6 +246,7 @@ export default function PayrollPage() {
           </div>
         )}
       </div>
+      </>}
 
       {/* The run's entries: a sheet, so the run list stays visible and the
           header (totals + lifecycle action) never scrolls away from you. */}
@@ -212,6 +257,7 @@ export default function PayrollPage() {
               key={openRun.id}
               run={openRun}
               staffMap={staffMap}
+              bankAccounts={bankAccounts ?? []}
               onAction={act}
               onChanged={load}
             />
@@ -308,16 +354,21 @@ function RunForm({ onCreated }: { onCreated: () => void }) {
 function RunSheet({
   run,
   staffMap,
+  bankAccounts,
   onAction,
   onChanged,
 }: {
   run: PayrollRun;
   staffMap: Record<string, string>;
+  bankAccounts: StaffBankAccount[];
   onAction: (id: string, action: string) => void;
   onChanged: () => void;
 }) {
   const editable = run.status === "draft";
   const reconcilable = run.status === "finalized" || run.status === "paid";
+  const withBank = new Set(bankAccounts.map((a) => a.staff_member_id));
+  const transfers = run.entries.filter((e) => e.payout_method === "bank_transfer" && !e.paid_at && e.net > 0);
+  const missingBank = transfers.filter((e) => !withBank.has(e.staff_member_id));
   const lifecycle = runActions(run, () => {}, onAction).filter((a) => a.label !== "View entries");
 
   return (
@@ -345,6 +396,22 @@ function RunSheet({
       </SheetHeader>
 
       <SheetBody className="p-0">
+        {run.status === "finalized" && transfers.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3">
+            <p className="text-xs leading-5 text-muted-foreground">
+              {transfers.length} bank transfer{transfers.length === 1 ? "" : "s"} to pay.
+              {missingBank.length > 0
+                ? <span className="text-warning"> Missing bank details: {missingBank.map((e) => staffMap[e.staff_member_id] || "staff member").join(", ")}. They are flagged in the file.</span>
+                : " Map the columns to your bank's bulk-payment template, then record each payout below."}
+            </p>
+            <a
+              href={`/api/download/payroll/runs/${run.id}/bank-transfers.csv`}
+              className="inline-flex h-8 shrink-0 items-center rounded-md border border-border px-3 text-[13px] font-medium hover:bg-foreground/[0.04]"
+            >
+              Download bank file
+            </a>
+          </div>
+        )}
         {run.entries.length === 0 ? (
           <div className="px-6 py-8">
             <EmptyState title="No entries" hint="This run has no staff entries." />
@@ -363,6 +430,7 @@ function RunSheet({
                   <th className={`${TH} ${CELL}`}>Deductions</th>
                   <th className={`${TH} ${CELL_LAST} text-right`}>Net</th>
                   {reconcilable && <th className={`${TH} ${CELL_LAST} text-right`}>Payout record</th>}
+                  {reconcilable && <th className={`${TH} ${CELL_LAST} text-right`}>Stub</th>}
                   {editable && <th className={`${TH} ${CELL_LAST} text-right`}>Adjust</th>}
                 </tr>
               </thead>
@@ -423,6 +491,7 @@ function EntryRow({
   const [loading, setLoading] = useState(false);
   const [payoutReference, setPayoutReference] = useState("");
   const [paidAmount, setPaidAmount] = useState(String(entry.net));
+  const [payoutMethod, setPayoutMethod] = useState(entry.payout_method);
 
   async function save() {
     setError("");
@@ -431,6 +500,7 @@ function EntryRow({
       await api.patch(`/payroll/runs/${runId}/entries/${entry.id}`, {
         bonus: parseFloat(bonus) || 0,
         deductions: parseFloat(deductions) || 0,
+        payout_method: payoutMethod,
         note,
       });
       setOpen(false);
@@ -459,13 +529,16 @@ function EntryRow({
     }
   }
 
-  const columns = 8 + (editable ? 1 : 0) + (reconcilable ? 1 : 0);
+  const columns = 8 + (editable ? 1 : 0) + (reconcilable ? 2 : 0);
 
   return (
     <>
       <tr className={`${TR} transition-colors hover:bg-foreground/[0.02]`}>
         <td className={`${TD} ${CELL_FIRST} py-2.5 font-medium text-[var(--foreground)]`}>
           {staffMap[entry.staff_member_id] || entry.staff_member_id.slice(0, 8)}
+          <span className="block text-[11px] font-normal text-muted-foreground">
+            {PAYOUT_METHODS.find((m) => m.value === entry.payout_method)?.label ?? titleCase(entry.payout_method)}
+          </span>
         </td>
         <td className={`${TD} ${CELL} py-2.5 tabular-nums`}>{money(entry.fixed)}</td>
         <td className={`${TD} ${CELL} py-2.5 tabular-nums`}>{money(entry.hourly_amount)}</td>
@@ -489,6 +562,16 @@ function EntryRow({
             )}
           </td>
         )}
+        {reconcilable && (
+          <td className={`${TD} ${CELL_LAST} py-2.5 text-right`}>
+            <a
+              href={`/api/download/payroll/runs/${runId}/entries/${entry.id}/stub`}
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              PDF
+            </a>
+          </td>
+        )}
         {editable && (
           <td className={`${TD} ${CELL_LAST} py-2.5 text-right`}>
             <Button variant="ghost" onClick={() => setOpen((o) => !o)}>
@@ -502,9 +585,19 @@ function EntryRow({
           <td colSpan={columns} className={`${TD} ${CELL} bg-[var(--background)] p-4`}>
             {error && <div className="mb-3"><Alert>{error}</Alert></div>}
             {editable ? <>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Input label="Bonus" type="number" step="0.01" value={bonus} onChange={(e) => setBonus(e.target.value)} />
                 <Input label="Deductions" type="number" step="0.01" value={deductions} onChange={(e) => setDeductions(e.target.value)} />
+                <label className="block">
+                  <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Payout method</span>
+                  <select
+                    value={payoutMethod}
+                    onChange={(e) => setPayoutMethod(e.target.value)}
+                    className="h-9 w-full rounded-md border border-foreground/20 bg-card px-2 text-sm"
+                  >
+                    {PAYOUT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                  </select>
+                </label>
                 <Input label="Note (required)" required value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason for adjustment" />
               </div>
               <div className="mt-4"><Button loading={loading} disabled={!note} onClick={save}>Save adjustment</Button></div>

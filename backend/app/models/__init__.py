@@ -38,7 +38,7 @@ from app.models.operating_expense import OperatingExpense
 from app.models.expense_receipt import ExpenseReceipt
 from app.models.payment import Payment
 from app.models.payment_refund import PaymentRefund
-from app.models.payroll import PayAdvance, PayrollEntry, PayrollRun
+from app.models.payroll import PayAdvance, PayrollEntry, PayrollRun, StaffBankAccount
 from app.models.plan import MembershipPlan
 from app.models.promotion import Promotion
 from app.models.receipt import ReceiptUpload
@@ -107,6 +107,7 @@ __all__ = [
     "Promotion",
     "PayrollEntry",
     "PayrollRun",
+    "StaffBankAccount",
     "ReceiptUpload",
     "Referral",
     "ReferralCode",

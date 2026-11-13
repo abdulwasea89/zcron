@@ -112,6 +112,15 @@ class PayoutReconcile(BaseModel):
 class AdvanceRequest(BaseModel):
     amount: Decimal = Field(max_digits=14, decimal_places=2, gt=0)
     repayment_per_period: Decimal = Field(max_digits=14, decimal_places=2, gt=0)
+    reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _clean_reason(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        if any(ord(char) < 32 and char not in "\n\t" for char in value):
+            raise ValueError("Reason cannot contain control characters.")
+        return value or None
 
 
 class AdvanceDecision(BaseModel):
@@ -122,11 +131,61 @@ class AdvanceDecision(BaseModel):
 class AdvanceOut(BaseModel):
     id: str
     staff_member_id: str
+    staff_name: str | None = None
     amount: Decimal
     status: str
     repayment_per_period: Decimal
     repaid_amount: Decimal
+    remaining: Decimal
+    reason: str | None = None
+    requested_at: datetime
 
-    @field_serializer("amount", "repayment_per_period", "repaid_amount", when_used="json")
+    @field_serializer("amount", "repayment_per_period", "repaid_amount", "remaining", when_used="json")
     def _serialize_money(self, value: Decimal) -> float:
         return float(value)
+
+
+# ------------------------------------------------------------ bank accounts
+class StaffBankAccountIn(BaseModel):
+    account_holder: str = Field(min_length=1, max_length=120)
+    bank_name: str = Field(min_length=1, max_length=120)
+    # Account number or IBAN. Spaces and dashes are removed before storing.
+    account_number: str = Field(min_length=4, max_length=40)
+    # Routing number, sort code, IFSC, or SWIFT/BIC, depending on the country.
+    routing_code: str | None = Field(default=None, max_length=20)
+
+    @field_validator("account_holder", "bank_name")
+    @classmethod
+    def _plain_text(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value or any(ord(char) < 32 for char in value):
+            raise ValueError("Enter plain text without control characters.")
+        return value
+
+    @field_validator("account_number")
+    @classmethod
+    def _account_number(cls, value: str) -> str:
+        cleaned = "".join(value.split()).replace("-", "").upper()
+        if not (4 <= len(cleaned) <= 34) or not cleaned.isalnum() or not cleaned.isascii():
+            raise ValueError("Account number or IBAN must be 4–34 letters and digits.")
+        return cleaned
+
+    @field_validator("routing_code")
+    @classmethod
+    def _routing_code(cls, value: str | None) -> str | None:
+        cleaned = "".join((value or "").split()).replace("-", "").upper()
+        if not cleaned:
+            return None
+        if not (3 <= len(cleaned) <= 20) or not cleaned.isalnum() or not cleaned.isascii():
+            raise ValueError("Routing, sort, or SWIFT code must be 3–20 letters and digits.")
+        return cleaned
+
+
+class StaffBankAccountOut(BaseModel):
+    """What the payroll screen may show: never the full account number."""
+
+    staff_member_id: str
+    account_holder: str
+    bank_name: str
+    account_last4: str
+    updated_at: datetime
