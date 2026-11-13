@@ -1391,3 +1391,12 @@ main:has(.inbox-workspace) { max-width: none; padding-bottom: 0; }
 @media (max-width: 1023px) {
   .inbox-workspace { height: calc(100dvh - 8.125rem); }
 }
+
+/* Long-form legal and policy pages (app/privacy, app/terms, app/refund-policy). */
+.legal-prose { color: var(--muted-foreground); font-size: 15px; line-height: 1.75; }
+.legal-prose h2 { color: var(--foreground); font-size: 16px; line-height: 24px; font-weight: 600; margin: 2.25rem 0 0.5rem; }
+.legal-prose p { margin: 0 0 0.9rem; }
+.legal-prose ul { list-style: disc; padding-left: 1.25rem; margin: 0 0 0.9rem; }
+.legal-prose li { margin: 0.25rem 0; }
+.legal-prose strong { color: var(--foreground); font-weight: 600; }
+.legal-prose a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }

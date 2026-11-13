@@ -194,7 +194,7 @@ export default function RegisterPage() {
       eyebrow={`Step ${step} of ${stepLabels.length}`}
       title={titles[step - 1]}
       description={descriptions[step - 1]}
-      footer={<>Already have an account? <Link href="/login" className="auth-link">Sign in</Link></>}
+      footer={<>Already have an account? <Link href="/login" className="auth-link">Sign in</Link><span className="mt-2 block text-xs">By creating an account, you agree to the <Link href="/terms" className="auth-link">Terms of service</Link> and <Link href="/privacy" className="auth-link">Privacy policy</Link>.</span></>}
     >
       <div className="auth-form-card">
         <Steps current={step} labels={stepLabels} />

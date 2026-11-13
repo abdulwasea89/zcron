@@ -20,3 +20,5 @@
 | NEXT_PUBLIC_API_URL | Backend API URL | http://localhost:8000 |
 | NEXT_PUBLIC_WS_URL | WebSocket URL | ws://localhost:8000/ws |
 | NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY | Platform Stripe publishable key | (required) |
+| NEXT_PUBLIC_SUPPORT_EMAIL | Support address on the public site, contact page, and footer | (empty: link hidden) |
+| NEXT_PUBLIC_LEGAL_ENTITY | Legal company name used in the privacy policy and terms | Zcron |
