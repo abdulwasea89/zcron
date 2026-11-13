@@ -378,7 +378,7 @@ async def reply(
             sender_kind=SenderKind.STAFF,
             sender_user_id=user_id,
             body=body,
-            channel=conv.channel,
+            channel=Channel.SMS if _value(conv.channel) == Channel.PHONE.value else conv.channel,
             delivery_status="sending",
             idempotency_key=idempotency_key,
         )

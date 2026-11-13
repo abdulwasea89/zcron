@@ -45,20 +45,6 @@ type Lead = {
   created_at: string;
   updated_at: string;
 };
-type LeadSpeedReport = {
-  days: number;
-  leads: number;
-  contacted: number;
-  uncontacted: number;
-  response_rate: number;
-  median_minutes: number | null;
-  delivery_confirmed: number;
-  delivery_failed: number;
-  delivery_unconfirmed: number;
-  by_source: { source: string; leads: number; contacted: number; response_rate: number; median_minutes: number | null; conversions: number; conversion_rate: number }[];
-  by_staff: { staff_name: string; contacted: number; median_minutes: number; conversions: number; conversion_rate: number }[];
-};
-
 const STAGES = ["new", "contacted", "trial_booked", "visited", "joined", "lost"] as const;
 const SOURCES = [
   ["staff_entered", "Added by your team"],
@@ -98,19 +84,10 @@ function profileOf(lead: Lead) {
   return { name: lead.name, email: lead.email ?? "", phone: lead.phone ?? "", contact_handle: lead.contact_handle ?? "", source: lead.source, goal: lead.goal ?? "", budget: lead.budget ?? "", preferred_times: lead.preferred_times ?? "", preferences: lead.preferences ?? "", email_followup_consent: lead.email_followup_consent, sms_followup_consent: lead.sms_followup_consent };
 }
 
-function responseTime(minutes: number | null) {
-  if (minutes == null) return "—";
-  if (minutes < 60) return `${Math.round(minutes)} min`;
-  const hours = Math.floor(minutes / 60);
-  const remainder = Math.round(minutes % 60);
-  return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
-}
-
 export function LeadWorkspace({ untouchedOnly = false }: { untouchedOnly?: boolean }) {
   const [prioritySince] = useState(() => Date.now() - 30 * 86400000);
   const { ready } = useModuleGate("leads");
   const [leads, setLeads] = useState<Lead[] | null>(null);
-  const [speedReport, setSpeedReport] = useState<LeadSpeedReport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"active" | "joined" | "lost">("active");
@@ -160,14 +137,6 @@ export function LeadWorkspace({ untouchedOnly = false }: { untouchedOnly?: boole
       .then((org) => setOrgCode(org.org_code))
       .catch(() => setOrgCode(""));
   }, [load]);
-  useEffect(() => {
-    queueMicrotask(() => {
-      void api.get<LeadSpeedReport>("/leads/speed-report?days=30")
-        .then(setSpeedReport)
-        .catch(() => setSpeedReport(null));
-    });
-  }, []);
-
   const filtered = useMemo(() => (leads ?? []).filter((lead) =>
     (filter === "active" ? !["joined", "lost"].includes(lead.stage) : lead.stage === filter) &&
     `${lead.name} ${lead.email ?? ""} ${lead.phone ?? ""} ${lead.contact_handle ?? ""} ${lead.source}`.toLowerCase().includes(query.toLowerCase().trim()) &&
@@ -281,14 +250,6 @@ export function LeadWorkspace({ untouchedOnly = false }: { untouchedOnly?: boole
     <main className="w-full">
       <PageHeader title="Leads" subtitle="Track prospects from first contact to membership."
         action={<div className="flex flex-wrap gap-2"><Button variant="secondary" disabled={!orgCode} onClick={() => void copyInquiryLink()}>Copy inquiry form link</Button><Button onClick={() => { setShowCreate(true); setError(""); }}>+ New lead</Button></div>} />
-      {speedReport && <section aria-labelledby="lead-speed-title" className="mb-5 border border-border bg-background">
-        <div className="border-b border-border px-4 py-3"><h2 id="lead-speed-title" className="text-sm font-semibold">Speed to lead · last 30 days</h2><p className="mt-1 text-xs text-muted-foreground">Response time tracks recorded outreach attempts. SMS delivery counts require Twilio status callbacks.</p></div>
-        <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-          {[["New leads", speedReport.leads], ["Outreach logged", `${speedReport.response_rate}% · ${speedReport.contacted}`], ["Median time to outreach", responseTime(speedReport.median_minutes)], ["Delivery confirmed", speedReport.delivery_confirmed], ["Delivery failed", speedReport.delivery_failed], ["Delivery unconfirmed", speedReport.delivery_unconfirmed], ["No outreach logged", speedReport.uncontacted]].map(([label, value]) => <div key={String(label)} className="bg-background px-4 py-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">{value}</dd></div>)}
-        </dl>
-        {speedReport.by_source.length > 0 && <div className="overflow-x-auto px-4 py-3"><table className="w-full text-left text-xs"><caption className="sr-only">Lead response and joins by source</caption><thead className="text-[10px] uppercase tracking-wider text-muted-foreground"><tr><th className="py-2 pr-4 font-medium">Source</th><th className="py-2 pr-4 font-medium">Leads</th><th className="py-2 pr-4 font-medium">Contact rate</th><th className="py-2 pr-4 font-medium">Median</th><th className="py-2 pr-4 font-medium">Joins</th><th className="py-2 font-medium">Join rate</th></tr></thead><tbody className="divide-y divide-border">{speedReport.by_source.map((source) => <tr key={source.source}><th scope="row" className="py-2 pr-4 font-medium text-foreground">{SOURCES.find(([key]) => key === source.source)?.[1] ?? source.source}</th><td className="py-2 pr-4 tabular-nums text-foreground">{source.leads}</td><td className="py-2 pr-4 tabular-nums text-foreground">{source.contacted} ({source.response_rate}%)</td><td className="py-2 pr-4 tabular-nums text-foreground">{responseTime(source.median_minutes)}</td><td className="py-2 pr-4 tabular-nums text-foreground">{source.conversions}</td><td className="py-2 tabular-nums text-foreground">{source.conversion_rate}%</td></tr>)}</tbody></table></div>}
-        {speedReport.by_staff.length > 0 && <div className="overflow-x-auto border-t border-border px-4 py-3"><table className="w-full text-left text-xs"><caption className="mb-1 text-left text-xs font-semibold text-foreground">Lead follow-up by staff</caption><thead className="text-[10px] uppercase tracking-wider text-muted-foreground"><tr><th className="py-2 pr-4 font-medium">Staff member</th><th className="py-2 pr-4 font-medium">First contacts</th><th className="py-2 pr-4 font-medium">Median response</th><th className="py-2 pr-4 font-medium">Joins</th><th className="py-2 font-medium">Join rate</th></tr></thead><tbody className="divide-y divide-border">{speedReport.by_staff.map((staff, index) => <tr key={`${staff.staff_name}-${index}`}><th scope="row" className="py-2 pr-4 font-medium text-foreground">{staff.staff_name}</th><td className="py-2 pr-4 tabular-nums text-foreground">{staff.contacted}</td><td className="py-2 pr-4 tabular-nums text-foreground">{responseTime(staff.median_minutes)}</td><td className="py-2 pr-4 tabular-nums text-foreground">{staff.conversions}</td><td className="py-2 tabular-nums text-foreground">{staff.conversion_rate}%</td></tr>)}</tbody></table></div>}
-      </section>}
       {error && <Alert tone="danger">{error}</Alert>}
       {notice && <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
       {inquiryLink && <div className="mb-4"><Input label="Website inquiry link or button HTML" readOnly value={inquiryLink} onFocus={(event) => event.currentTarget.select()} /></div>}

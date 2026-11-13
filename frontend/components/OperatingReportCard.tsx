@@ -25,12 +25,12 @@ export function OperatingReportCard() {
     queueMicrotask(() => void load(today.slice(0, 7) + "-01", today));
   }, []);
   function submit(event: FormEvent) { event.preventDefault(); void load(from, through); }
-  return <Card><CardHeader title="Income and operating expenses" subtitle="Recorded receipts, refunds, expense categories, and monthly spending by currency" />
+  return <Card><CardHeader title="Income and operating expenses" subtitle="Selected dates · Recorded amounts, not settled bank balances." />
     <div className="space-y-5 p-5">
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <Input label="From" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
-        <Input label="Through" type="date" required min={from} value={through} onChange={(event) => setThrough(event.target.value)} />
-        <Button type="submit" variant="secondary" disabled={busy}>Update report</Button>
+        <Input label="From" labelVariant="sentence" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
+        <Input label="Through" labelVariant="sentence" type="date" required min={from} value={through} onChange={(event) => setThrough(event.target.value)} />
+        <Button type="submit" variant="secondary" className="h-9" disabled={busy}>Update report</Button>
       </form>
       {error && <Alert>{error}</Alert>}
       {busy && <p role="status" className="text-sm text-muted-foreground">Loading operating totals…</p>}
@@ -39,14 +39,14 @@ export function OperatingReportCard() {
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[
           ["Gross receipts", totals.gross_receipts], ["Recorded refunds", totals.refunds],
           ["Recorded expenses", totals.operating_expenses], ["Recorded operating balance", totals.operating_cash_surplus],
-        ].map(([label, amount]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{money(Number(amount), currency)}</dd></div>)}</dl>
-        <p className="text-xs text-muted-foreground">Collected tax included above: {money(Number(totals.taxes_collected), currency)}. {totals.legacy_refund_payments > 0 ? `${totals.legacy_refund_payments} historical refund record(s) use the last known refund date.` : ""}</p>
+        ].map(([label, amount]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{money(Number(amount), currency)}</dd></div>)}</dl>
+        <p className="text-sm text-muted-foreground">Collected tax included above: {money(Number(totals.taxes_collected), currency)}. {totals.legacy_refund_payments > 0 ? `${totals.legacy_refund_payments} historical refund record(s) use the last known refund date.` : ""}</p>
         <div className="grid gap-5 sm:grid-cols-2">
           <div><h4 className="mb-2 text-xs font-semibold">Expenses by category</h4><dl className="space-y-2 text-sm">{Object.entries(totals.expense_categories).map(([category, amount]) => <div key={category} className="flex justify-between gap-3"><dt>{titleCase(category)}</dt><dd className="tabular-nums">{money(Number(amount), currency)}</dd></div>)}</dl></div>
           <div><h4 className="mb-2 text-xs font-semibold">Monthly expenses</h4><dl className="space-y-2 text-sm">{Object.entries(totals.monthly_expenses).map(([month, amount]) => <div key={month} className="flex justify-between gap-3"><dt>{month}</dt><dd className="tabular-nums">{money(Number(amount), currency)}</dd></div>)}</dl></div>
         </div>
       </section>)}
       {!busy && report && Object.keys(report.by_currency).length === 0 && <p className="text-sm text-muted-foreground">No recorded activity in this date range.</p>}
-      {report && <p className="text-xs leading-5 text-muted-foreground">{report.basis}</p>}
+      {report && <details className="text-sm text-muted-foreground"><summary className="w-fit cursor-pointer font-medium text-foreground">How totals are calculated</summary><p className="mt-2 leading-6">{report.basis}</p></details>}
     </div></Card>;
 }

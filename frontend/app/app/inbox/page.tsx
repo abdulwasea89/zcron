@@ -1,18 +1,21 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { AlertCircle, Maximize2, Minimize2, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { PageHeader } from "@/components/PageHeader";
-import { ListToolbar } from "@/components/ListToolbar";
 import {
   Alert,
   Avatar,
   Badge,
   Button,
+  CategoryTabs,
   EmptyState,
+  Input,
   Spinner,
 } from "@/components/ui";
+import { Glyph } from "@/components/Glyph";
 import { LiveIndicator, useRealtimeEvent } from "@/components/Realtime";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -45,12 +48,7 @@ const CHANNELS: Record<string, { label: string; d: string }> = {
   other: { label: "Other", d: "M8 12h.01M12 12h.01M16 12h.01M4 4h16v14H8l-4 4z" },
 };
 
-const STATUS_TONE: Record<string, "success" | "warning" | "info" | "neutral"> = {
-  open: "success",
-  pending: "warning",
-  snoozed: "info",
-  resolved: "neutral",
-};
+const REPLY_CHANNELS = new Set(["web_chat", "email", "sms", "whatsapp", "telegram", "line", "instagram", "messenger", "wechat", "phone"]);
 
 function channelOf(channel: string) {
   return CHANNELS[channel] ?? CHANNELS.other;
@@ -75,11 +73,41 @@ function clockTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+function messageDate(iso: string): string {
+  const date = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(date.getTime()) ? "Unknown date" : date.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
+}
+
 function ChannelIcon({ channel, className }: { channel: string; className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={channelOf(channel).d} />
     </svg>
+  );
+}
+
+function ConversationWorkspace({ expanded, onExpandedChange, onFocusToggle, children }: {
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  onFocusToggle: () => void;
+  children: ReactNode;
+}) {
+  if (!expanded) return children;
+
+  return (
+    <DialogPrimitive.Root open onOpenChange={onExpandedChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => { event.preventDefault(); onFocusToggle(); }}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="fixed inset-0 z-[45] flex h-dvh w-screen min-w-0 flex-col overflow-hidden bg-background text-foreground outline-none"
+        >
+          <DialogPrimitive.Title className="sr-only">Expanded conversation</DialogPrimitive.Title>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
@@ -106,13 +134,35 @@ export default function InboxPage() {
   const [logHandle, setLogHandle] = useState("");
   const [logBody, setLogBody] = useState("");
   const [logBusy, setLogBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const threadPanelRef = useRef<HTMLElement>(null);
-  const queueRef = useRef<HTMLElement>(null);
+  const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const modeScrollRef = useRef(0);
+  const wasExpandedRef = useRef(false);
+  const threadTitleRef = useRef<HTMLHeadingElement>(null);
+  const queueTitleRef = useRef<HTMLHeadingElement>(null);
+  const pinnedToBottomRef = useRef(true);
+  const scrolledThreadRef = useRef<string | null>(null);
   const listRequestRef = useRef(0);
   const threadRequestRef = useRef(0);
   const myId = me?.user_id ?? null;
   const reply = activeId ? drafts[activeId] ?? "" : "";
+  const threadId = thread?.id;
+  const messageCount = thread?.messages.length;
+
+  function changeExpanded(next: boolean) {
+    modeScrollRef.current = scrollRef.current?.scrollTop ?? 0;
+    setExpanded(next);
+  }
+
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = modeScrollRef.current;
+  }, [expanded]);
+
+  useEffect(() => {
+    if (wasExpandedRef.current && !expanded) requestAnimationFrame(() => expandButtonRef.current?.focus());
+    wasExpandedRef.current = expanded;
+  }, [expanded]);
 
   const loadList = useCallback(async () => {
     const requestId = ++listRequestRef.current;
@@ -174,9 +224,6 @@ export default function InboxPage() {
       setActiveId(id);
       setThread(null);
       setThreadLoading(true);
-      if (window.innerWidth < 1024) {
-        requestAnimationFrame(() => threadPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-      }
     }
     setError("");
     try {
@@ -199,8 +246,17 @@ export default function InboxPage() {
   });
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [thread?.messages.length]);
+    const timeline = scrollRef.current;
+    if (!timeline || !threadId) return;
+    if (scrolledThreadRef.current !== threadId || pinnedToBottomRef.current) {
+      timeline.scrollTop = timeline.scrollHeight;
+    }
+    scrolledThreadRef.current = threadId;
+  }, [threadId, messageCount]);
+
+  useEffect(() => {
+    if (threadId && window.matchMedia("(max-width: 1279px)").matches) threadTitleRef.current?.focus();
+  }, [threadId]);
 
   const act = useCallback(
     async (id: string, path: string, body?: unknown): Promise<InboxThread | null> => {
@@ -289,9 +345,13 @@ export default function InboxPage() {
     [stats],
   );
 
+  useEffect(() => {
+    if (ready) window.scrollTo(0, 0);
+  }, [ready]);
+
   if (!ready) return <Spinner label="Loading inbox…" />;
 
-  const who = (c: InboxConversation) => c.member_name || c.contact_name || c.contact_handle;
+  const who = (c: InboxConversation) => c.member_name || c.contact_name || c.contact_handle || "Unknown contact";
 
   // Belt-and-suspenders: narrow the fetched page client-side too, so typing
   // always filters immediately regardless of the server round-trip.
@@ -329,6 +389,7 @@ export default function InboxPage() {
     setConversations(null);
     setThread(null);
     setActiveId(null);
+    setExpanded(false);
     setError("");
   }
 
@@ -341,20 +402,23 @@ export default function InboxPage() {
     threadRequestRef.current += 1;
     setActiveId(null);
     setThread(null);
-    requestAnimationFrame(() => queueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    setExpanded(false);
+    requestAnimationFrame(() => queueTitleRef.current?.focus());
   }
 
   return (
-    <>
-      <PageHeader
-        title="Inbox"
-        subtitle="Every member conversation, one shared queue"
-        action={<div className="flex items-center gap-3 pt-1">
+    <div className="inbox-workspace flex h-[calc(100dvh-2rem)] min-h-0 flex-col lg:h-[calc(100dvh-2.5rem)]">
+      <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3 pb-4">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-foreground sm:text-[28px]">Inbox</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Every member conversation, one shared queue</p>
+        </div>
+        <div className="flex min-h-9 items-center gap-3">
           {Boolean(stats?.unread) && <span className="text-xs font-medium text-foreground">{stats?.unread} unread</span>}
-          <Button variant="secondary" onClick={() => setLogOpen(true)}>Log interaction</Button>
           <LiveIndicator className="text-xs" />
-        </div>}
-      />
+          <Button variant="secondary" className="h-9" onClick={() => setLogOpen(true)}>Log interaction</Button>
+        </div>
+      </header>
 
       <Sheet open={logOpen} onOpenChange={setLogOpen}><SheetContent><SheetHeader><SheetTitle>Log an interaction</SheetTitle><SheetDescription>Record a phone call or an in-person visit in the shared inbox.</SheetDescription></SheetHeader><SheetBody>
         <form onSubmit={(event) => void createInteractionLog(event)}>
@@ -374,19 +438,24 @@ export default function InboxPage() {
         </div>
       )}
 
-      <ListToolbar
-        tabs={tabs}
-        value={filter}
-        onChange={changeFilter}
-        search={query}
-        onSearch={changeQuery}
-        searchPlaceholder="Search conversations…"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border pb-2">
+        <CategoryTabs variant="underline" tabs={tabs} value={filter} onChange={changeFilter} />
+        <div className="w-full sm:w-auto">
+          <Input
+            aria-label="Search conversations"
+            placeholder="Search conversations…"
+            value={query}
+            onChange={(event) => changeQuery(event.target.value)}
+            prefix={<Glyph className="h-3.5 w-3.5"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Glyph>}
+            className="w-full bg-background sm:w-64"
+          />
+        </div>
+      </div>
 
       {(initialLoading || empty || (listFailed && conversations === null)) ? (
-        <section className="mt-5 flex min-h-[440px] flex-col items-center justify-center border-t border-border px-6 py-16 text-center" aria-live="polite">
+        <section className="mt-5 flex min-h-0 flex-1 flex-col items-center justify-center border-t border-border px-6 py-8 text-center" aria-live="polite">
           {initialLoading ? <Spinner label="Loading conversations…" /> : <>
-            <div className="mb-4 text-muted-foreground" aria-hidden="true">
+            <div className="mb-4 text-foreground" aria-hidden="true">
               <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 {listFailed ? (
                   <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v6M12 16.5h.01" /></>
@@ -398,7 +467,7 @@ export default function InboxPage() {
               </svg>
             </div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">{listFailed ? "Couldn’t load conversations" : emptyTitle}</h2>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            <p className="mt-2 max-w-sm text-sm leading-6 text-foreground">
               {listFailed ? "Check your connection and try again." : emptyHint}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -408,49 +477,48 @@ export default function InboxPage() {
             </div>
           </>}
         </section>
-      ) : <div className="mt-3 grid h-[calc(100dvh-8rem)] min-h-[420px] border-t border-border lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+      ) : <div className="-mx-5 mt-2 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden border-y border-border bg-background sm:-mx-8 xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
         {/* Queue */}
-        <section ref={queueRef} aria-label="Conversation queue" className={`${activeId ? "hidden lg:flex" : "flex"} min-w-0 flex-col border-b border-border lg:border-b-0 lg:border-r`}>
-          <div className="flex items-center justify-between px-4 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Conversations</h2>
+        <section aria-label="Conversation queue" className={`${activeId ? "hidden xl:flex" : "flex"} min-h-0 min-w-0 flex-col overflow-hidden bg-foreground/[0.015] xl:border-r xl:border-border`}>
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
+            <h2 ref={queueTitleRef} tabIndex={-1} className="text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-brand">Conversations</h2>
             <span className="text-xs tabular-nums text-muted-foreground">{listLoading ? "Updating…" : `${visible.length} shown`}</span>
           </div>
-          <div className="min-h-[280px] flex-1 overflow-y-auto lg:min-h-0">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {conversations === null ? (
               <div className="p-5"><Spinner label="Loading conversations…" /></div>
             ) : visible.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">{listLoading ? "Searching…" : "No conversations in this view."}</p>
             ) : (
-              <ul className="divide-y divide-border/70">
+              <ul className="space-y-1 p-2">
                 {visible.map((c) => (
                   <li key={c.id}>
                     <button
                       type="button"
                       onClick={() => void openThread(c.id)}
                       aria-current={c.id === activeId ? "true" : undefined}
-                      className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${
-                        c.id === activeId ? "bg-foreground/[0.06]" : ""
+                      className={`flex min-h-[80px] w-full cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${
+                        c.id === activeId ? "border-border bg-foreground/[0.07]" : "border-transparent"
                       }`}
                     >
-                      <Avatar name={who(c)} size="sm" />
+                      <Avatar name={who(c)} size="sm" className="mt-0.5 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium text-foreground">{who(c)}</span>
-                          <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        <div className="flex min-w-0 items-baseline gap-2 leading-5">
+                          <span className={`truncate text-sm text-foreground ${c.unread_count ? "font-semibold" : "font-medium"}`} title={who(c)}>{who(c)}</span>
+                          <time dateTime={c.last_message_at} className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
                             {relTime(c.last_message_at)}
-                          </span>
+                          </time>
                         </div>
-                        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <ChannelIcon channel={c.channel} className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">
+                        <div className="truncate text-xs leading-4 text-muted-foreground">
                             {c.preview_direction === "outbound" ? "You: " : ""}
                             {c.preview ?? "—"}
-                          </span>
                         </div>
-                        <div className="mt-1 flex items-center gap-1.5">
+                        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
+                          <ChannelIcon channel={c.channel} className="h-3.5 w-3.5 shrink-0" />
+                          <span className="shrink-0">{channelOf(c.channel).label}</span>
                           {c.unread_count > 0 && <Badge tone="info" size="sm">{c.unread_count} new</Badge>}
                           {c.assigned_name ? (
-                            <span className="text-[11px] text-muted-foreground">· {c.assigned_name}</span>
+                            <span className="min-w-0 truncate">· {c.assigned_name}</span>
                           ) : (
                             <Badge tone="warning" size="sm">Unassigned</Badge>
                           )}
@@ -465,10 +533,13 @@ export default function InboxPage() {
         </section>
 
         {/* Thread */}
-        <section ref={threadPanelRef} aria-label="Conversation" className={`${activeId ? "flex" : "hidden lg:flex"} min-w-0 flex-col`}>
+        <ConversationWorkspace expanded={expanded} onExpandedChange={changeExpanded} onFocusToggle={() => expandButtonRef.current?.focus()}>
+        <section aria-label="Conversation" className={`${activeId ? "flex" : "hidden xl:flex"} min-h-0 min-w-0 flex-col overflow-hidden ${expanded ? "h-full w-full" : ""}`}>
           {!thread ? (
-            <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center px-6 text-center">
-              {threadLoading ? <Spinner label="Loading conversation…" /> : activeId ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              {activeId && <div className="border-b border-border px-4 py-2 xl:hidden"><button type="button" className="inline-flex h-8 items-center text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" onClick={backToQueue}>← Back to conversations</button></div>}
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+                {threadLoading ? <Spinner label="Loading conversation…" /> : activeId ? (
                 <>
                   <p className="text-sm text-muted-foreground">This conversation couldn’t be opened.</p>
                   <div className="mt-4 flex gap-2">
@@ -479,110 +550,126 @@ export default function InboxPage() {
               ) : (
                 <EmptyState
                   title="Choose a conversation"
-                  hint="Select a message from the queue to read and reply."
+                  hint="Select a conversation from the queue to view its history."
                 />
-              )}
+                )}
+              </div>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-                <div className="min-w-0">
-                  <button type="button" className="mb-3 min-h-9 text-xs font-medium text-muted-foreground lg:hidden" onClick={backToQueue}>← Back to inbox</button>
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-base font-semibold text-foreground">{who(thread)}</span>
-                    <Badge tone="neutral" size="sm">
-                      <span className="inline-flex items-center gap-1">
-                        <ChannelIcon channel={thread.channel} className="h-3 w-3" />
-                        {channelOf(thread.channel).label}
-                      </span>
-                    </Badge>
-                    <Badge tone={STATUS_TONE[thread.status] ?? "neutral"} size="sm">{titleCase(thread.status)}</Badge>
+              <div className="shrink-0 border-b border-border px-4 py-2.5 sm:px-5">
+                {!expanded && <button type="button" className="mb-1 inline-flex h-8 items-center text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand xl:hidden" onClick={backToQueue}>← Back to conversations</button>}
+                <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Avatar name={who(thread)} size="sm" className="shrink-0" />
+                    <div className="min-w-0">
+                      <h2 ref={threadTitleRef} tabIndex={-1} className="truncate text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-brand" title={who(thread)}>{who(thread)}</h2>
+                      <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                        <ChannelIcon channel={thread.channel} className="h-3.5 w-3.5 shrink-0" />
+                        <span className="shrink-0">{channelOf(thread.channel).label}</span>
+                        {thread.contact_handle && <span className="truncate" title={thread.contact_handle}>· {thread.contact_handle}</span>}
+                      </div>
+                    </div>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{thread.contact_handle}</p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <RadixSelect value={thread.assigned_to ?? "__unassigned__"} disabled={busy === thread.id} onValueChange={(value) => void act(thread.id, "assign", { user_id: value === "__unassigned__" ? null : value })}><SelectTrigger aria-label="Assign conversation to staff" className="h-9 max-w-48 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__unassigned__">Unassigned</SelectItem>{thread.assigned_to && !team.some((member) => member.user_id === thread.assigned_to) && <SelectItem value={thread.assigned_to}>{thread.assigned_name ?? "Current assignee"}</SelectItem>}{team.map((member) => <SelectItem key={member.user_id} value={member.user_id}>{member.name}{member.user_id === myId ? " (me)" : ` · ${titleCase(member.role)}`}</SelectItem>)}</SelectContent></RadixSelect>
-                  <RadixSelect value={thread.status} disabled={busy === thread.id} onValueChange={(value) => void act(thread.id, "status", { status: value })}><SelectTrigger aria-label="Conversation status" className="h-9 w-32 text-xs"><SelectValue /></SelectTrigger><SelectContent>{["open", "pending", "snoozed", "resolved"].map((s) => <SelectItem key={s} value={s}>{titleCase(s)}</SelectItem>)}</SelectContent></RadixSelect>
+                  <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_7rem_2.25rem] items-center gap-2 sm:w-[20.25rem] sm:shrink-0">
+                    <RadixSelect value={thread.assigned_to ?? "__unassigned__"} disabled={busy === thread.id} onValueChange={(value) => void act(thread.id, "assign", { user_id: value === "__unassigned__" ? null : value })}><SelectTrigger aria-label="Assign conversation to staff" className="h-9 min-w-0 rounded-lg bg-foreground/[0.04] text-xs [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent align="end" side="bottom" collisionPadding={12}><SelectItem value="__unassigned__">Unassigned</SelectItem>{thread.assigned_to && !team.some((member) => member.user_id === thread.assigned_to) && <SelectItem value={thread.assigned_to}>{thread.assigned_name ?? "Current assignee"}</SelectItem>}{team.map((member) => <SelectItem key={member.user_id} value={member.user_id}>{member.name}{member.user_id === myId ? " (me)" : ` · ${titleCase(member.role)}`}</SelectItem>)}</SelectContent></RadixSelect>
+                    <RadixSelect value={thread.status} disabled={busy === thread.id} onValueChange={(value) => void act(thread.id, "status", { status: value })}><SelectTrigger aria-label="Conversation status" className="h-9 min-w-0 rounded-lg bg-foreground/[0.04] text-xs"><SelectValue /></SelectTrigger><SelectContent align="end" side="bottom" collisionPadding={12}>{["open", "pending", "snoozed", "resolved"].map((s) => <SelectItem key={s} value={s}>{titleCase(s)}</SelectItem>)}</SelectContent></RadixSelect>
+                    <Button ref={expandButtonRef} type="button" variant="ghost" className="h-9 w-9 shrink-0 rounded-lg border border-border px-0" aria-label={expanded ? "Collapse conversation" : "Expand conversation"} title={expanded ? "Collapse conversation" : "Expand conversation"} aria-pressed={expanded} onClick={() => changeExpanded(!expanded)}>{expanded ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}</Button>
+                  </div>
                 </div>
               </div>
 
-              <div ref={scrollRef} className="min-h-[280px] flex-1 space-y-4 overflow-y-auto px-5 py-5 lg:min-h-0">
-                {thread.messages.map((m) => {
+              <div
+                ref={scrollRef}
+                onScroll={(event) => {
+                  const timeline = event.currentTarget;
+                  pinnedToBottomRef.current = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 80;
+                }}
+                className={`min-h-0 flex-1 overflow-y-auto bg-foreground/[0.01] px-4 py-5 sm:px-6 ${expanded ? "lg:px-10" : ""}`}
+                role="region"
+                aria-label="Message history"
+              >
+                <div className="mx-auto w-full max-w-4xl space-y-4">
+                {thread.messages.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">No messages in this conversation yet.</p>}
+                {thread.messages.map((m, index) => {
                   const out = m.direction === "outbound";
+                  const date = messageDate(m.created_at);
+                  const startsDay = index === 0 || messageDate(thread.messages[index - 1].created_at) !== date;
                   return (
-                    <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
-                      <div
-                        className={`max-w-[78%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
-                          out
-                            ? "rounded-br-sm bg-brand text-brand-foreground"
-                            : "rounded-bl-sm bg-surface text-foreground"
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                        <div className={`mt-1 flex items-center justify-end gap-2 text-[11px] ${out ? "text-brand-foreground/80" : "text-muted-foreground"}`}>
-                          <span>{clockTime(m.created_at)}</span>
-                          {out && <span>{m.delivery_status === "complained" ? "Complaint after delivery" : m.delivery_status === "delivered" ? "Delivered" : m.delivery_status === "sent" ? "Sent" : m.delivery_status === "sending" ? "Sending…" : m.delivery_status === "failed" ? "Not sent" : "Delivery unknown"}</span>}
-                        </div>
-                        {out && m.delivery_status === "failed" && (
-                          <div className="mt-2 border-t border-current/20 pt-2 text-xs">
-                            <p>{m.delivery_error || "Delivery failed. Check channel setup and try again."}</p>
-                            <button
-                              type="button"
-                              className="mt-1 font-semibold underline underline-offset-2"
-                              disabled={busy === thread.id}
-                              onClick={() => void act(thread.id, `messages/${m.id}/retry`)}
-                            >Retry delivery</button>
+                    <div key={m.id}>
+                      {startsDay && <div className="py-3 text-center text-[11px] font-medium text-muted-foreground"><span className="rounded-full bg-foreground/[0.05] px-3 py-1">{date}</span></div>}
+                      <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
+                        <div className={`flex max-w-[min(84%,38rem)] flex-col gap-1 ${out ? "items-end" : "items-start"}`}>
+                          <div className={`max-w-full rounded-2xl px-4 py-2.5 text-sm leading-5 text-foreground ${out ? "rounded-br-sm bg-foreground/[0.08]" : "rounded-bl-sm border border-border bg-surface"} ${out && m.delivery_status === "failed" ? "border border-danger/40" : ""}`}>
+                            <p className="whitespace-pre-wrap break-words">{m.body}</p>
                           </div>
-                        )}
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                            {m.sender_kind === "ai" && <span>AI</span>}
+                            <time dateTime={m.created_at}>{clockTime(m.created_at)}</time>
+                            {out && <span className={m.delivery_status === "failed" ? "font-medium text-danger" : ""}>{m.delivery_status === "complained" ? "Complaint after delivery" : m.delivery_status === "delivered" ? "Delivered" : m.delivery_status === "sent" ? "Sent" : m.delivery_status === "sending" ? "Sending…" : m.delivery_status === "failed" ? "Not sent" : "Delivery unknown"}</span>}
+                          </div>
+                          {out && m.delivery_status === "failed" && (
+                            <div className="flex max-w-full items-start gap-2 rounded-lg bg-danger/5 px-3 py-2 text-xs leading-4 text-danger" role="status">
+                              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <div className="min-w-0">
+                                <span>{m.delivery_error || "Delivery failed. Check channel setup and try again."}</span>
+                                {REPLY_CHANNELS.has(m.channel) && <button type="button" className="ml-2 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-40" disabled={busy === thread.id} onClick={() => void act(thread.id, `messages/${m.id}/retry`)}>Retry</button>}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
                 })}
+                </div>
               </div>
 
-              <div className="border-t border-border px-5 py-4">
-                <div className="mb-2 flex items-center gap-2">
-                  <Button variant="ghost" disabled={busy === thread.id} onClick={draft}>
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 3l1.6 4.6L18 9l-4.4 1.4L12 15l-1.6-4.6L6 9l4.4-1.4L12 3zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15z" />
-                    </svg>
-                    AI draft
-                  </Button>
-                  <span className="text-xs text-muted-foreground">Drafts a reply you can edit before sending.</span>
-                </div>
-                <div className="flex items-end gap-2">
-                  <textarea
-                    value={reply}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setDrafts((current) => ({ ...current, [thread.id]: value }));
-                    }}
-                    aria-label="Reply"
-                    disabled={busy === thread.id}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        void sendReply();
-                      }
-                    }}
-                    rows={2}
-                    placeholder="Write a reply… (Enter to send, Shift+Enter for a new line)"
-                    className="h-11 max-h-40 min-h-[44px] w-full resize-none rounded-md border border-foreground/20 bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                  />
-                  <Button
-                    className="h-11"
-                    disabled={!reply.trim() || busy === thread.id}
-                    onClick={sendReply}
-                    loading={busy === thread.id}
-                  >
-                    Send
-                  </Button>
+              <div className={`shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5 ${expanded ? "lg:px-10" : "pr-20 sm:pr-20"}`}>
+                <div className="mx-auto w-full max-w-4xl">
+                {REPLY_CHANNELS.has(thread.channel) ? <>
+                  <div className="mb-2.5 flex min-w-0 items-baseline gap-2">
+                    <label htmlFor="inbox-reply" className="shrink-0 text-sm font-semibold text-foreground">{thread.channel === "phone" ? "Reply by SMS" : "Reply"}</label>
+                    {thread.channel === "phone" && <span className="truncate text-xs text-muted-foreground" title={thread.contact_handle}>to {thread.contact_handle}</span>}
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-border bg-surface transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+                    <textarea
+                      id="inbox-reply"
+                      value={reply}
+                      onChange={(event) => setDrafts((current) => ({ ...current, [thread.id]: event.target.value }))}
+                      aria-label="Draft reply"
+                      disabled={busy === thread.id}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                          event.preventDefault();
+                          void sendReply();
+                        }
+                      }}
+                      rows={2}
+                      placeholder={thread.channel === "phone" ? "Write an SMS…" : "Write a reply…"}
+                      className="block min-h-16 max-h-36 w-full resize-y bg-transparent px-4 pt-3 pb-2 text-sm leading-5 text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                    <div className="flex items-center gap-3 border-t border-border px-3 py-2">
+                      <Button variant="ghost" className="h-8 rounded-md px-2 text-xs" disabled={busy === thread.id} onClick={draft}><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />AI draft</Button>
+                      <span className="hidden text-xs text-muted-foreground lg:block">Enter to send · Shift+Enter for a new line</span>
+                      <Button className="ml-auto h-9 shrink-0 rounded-lg px-4" disabled={!reply.trim() || busy === thread.id} onClick={sendReply} loading={busy === thread.id}>Send<Send className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+                    </div>
+                  </div>
+                  {thread.channel === "phone" && <p className="mt-2 text-xs leading-4 text-muted-foreground">Requires a connected SMS provider. Replies appear in a separate SMS conversation.</p>}
+                </> : <div className="flex flex-wrap items-center justify-between gap-3 py-0.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">Replies unavailable for {channelOf(thread.channel).label}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{thread.channel === "phone" || thread.channel === "walk_in" ? "Record the next call or visit to continue this conversation." : "This channel does not support outbound messages."}</p>
+                  </div>
+                  {(thread.channel === "phone" || thread.channel === "walk_in") && <Button variant="secondary" className="h-9" onClick={() => { setLogChannel(thread.channel as "phone" | "walk_in"); setLogName(who(thread)); setLogHandle(thread.contact_handle ?? ""); setLogOpen(true); }}>Log interaction</Button>}
+                </div>}
                 </div>
               </div>
             </>
           )}
         </section>
+        </ConversationWorkspace>
       </div>}
-    </>
+    </div>
   );
 }

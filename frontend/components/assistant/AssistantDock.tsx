@@ -123,7 +123,7 @@ export function AssistantDock({ children }: { children: React.ReactNode }) {
           manages its own full height, so padding it would push the page 80px
           past the viewport — which is what made the whole page scroll and drag
           its toolbar and composer off-screen. */}
-      <div className={onAssistantPage ? undefined : "pb-20"}>{children}</div>
+      <div className={onAssistantPage || pathname === "/app/inbox" ? undefined : "pb-20"}>{children}</div>
 
       {/* On the assistant page the button is withheld: that page already has
           the composer for the thread you are looking at, and a second input

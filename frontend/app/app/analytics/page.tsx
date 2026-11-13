@@ -89,12 +89,11 @@ const ICONS = {
 function Tile({ label, value, icon, accent }: { label: string; value: string; icon: string; accent?: boolean }) {
   return (
     <StatCard
-      joined
       accent={accent}
       label={label}
       value={value}
       icon={<Icon d={icon} className="h-4 w-4" />}
-      className="h-full"
+      className={accent ? "h-full" : "h-full bg-card"}
     />
   );
 }
@@ -115,9 +114,9 @@ function BreakdownRow({
     <li className="px-5 py-3">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} aria-hidden="true" />
-        <span className="flex-1 truncate text-[13px] text-foreground">{label}</span>
-        <span className="text-[13px] font-medium tabular-nums text-foreground">{value}</span>
-        <span className="w-9 text-right text-[12px] tabular-nums text-muted-foreground">{pct}%</span>
+        <span className="flex-1 truncate text-sm text-foreground">{label}</span>
+        <span className="text-sm font-medium tabular-nums text-foreground">{value}</span>
+        <span className="w-9 text-right text-[13px] tabular-nums text-muted-foreground">{pct}%</span>
       </div>
       <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.08]">
         <div className="h-full rounded-full" style={{ width: `${Math.max(2, pct)}%`, background: color }} />
@@ -136,8 +135,8 @@ function ChartEmpty({ tone, title, hint }: { tone: "revenue" | "members"; title:
           <Icon d={ICONS.members} className="h-5 w-5" />
         )}
       </span>
-      <p className="text-[13px] font-medium text-foreground">{title}</p>
-      <p className="max-w-xs text-[12px] text-muted-foreground">{hint}</p>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="max-w-xs text-[13px] text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -231,8 +230,8 @@ export default function AnalyticsPage() {
     <>
       <PageHeader
         title="Analytics"
-        subtitle="Revenue and membership at a glance"
-        action={data ? <label className="block text-xs text-muted-foreground">Revenue currency<RadixSelect value={currency} onValueChange={setSelectedCurrency}><SelectTrigger aria-label="Revenue currency" className="mt-1 h-9 min-w-28"><SelectValue /></SelectTrigger><SelectContent>{Array.from(new Set([data.currency, ...Object.keys(revenueByCurrency)])).sort().map((code) => <SelectItem key={code} value={code}>{code}</SelectItem>)}</SelectContent></RadixSelect></label> : null}
+        subtitle="Revenue, members, and operating performance"
+        action={data ? <label className="block text-sm font-medium text-foreground">Revenue currency<RadixSelect value={currency} onValueChange={setSelectedCurrency}><SelectTrigger aria-label="Revenue currency" className="mt-1 h-10 min-w-32"><SelectValue /></SelectTrigger><SelectContent>{Array.from(new Set([data.currency, ...Object.keys(revenueByCurrency)])).sort().map((code) => <SelectItem key={code} value={code}>{code}</SelectItem>)}</SelectContent></RadixSelect></label> : null}
       />
 
       {error && data && <div className="mb-4"><Alert onDismiss={() => setError("")}>{error}</Alert></div>}
@@ -241,27 +240,11 @@ export default function AnalyticsPage() {
         error ? <section className="border border-border bg-card p-6"><Alert>{error}</Alert><Button className="mt-4" onClick={() => void load()}>Try again</Button></section> : <Spinner label="Loading analytics…" />
       ) : (
         <div className="space-y-6">
-          <OperatingReportCard />
-          {/* KPI strip */}
-          <div className="grid grid-cols-1 gap-px overflow-hidden border border-foreground/10 bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map((k) => (
               <Tile key={k.label} label={k.label} value={k.value} icon={k.icon} accent={k.accent} />
             ))}
           </div>
-
-          <Card>
-            <CardHeader title="Operating expenses" subtitle="Recorded, non-voided expenses to date. Totals are shown separately by currency." />
-            <div className="flex flex-wrap gap-3 p-5">
-              {Object.entries(data.operating_expenses_by_currency).length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">No operating expenses recorded.</p>
-              ) : Object.entries(data.operating_expenses_by_currency).map(([currency, amount]) => (
-                <div key={currency} className="min-w-40 rounded-lg border border-border px-4 py-3">
-                  <div className="text-xs text-muted-foreground">{currency}</div>
-                  <div className="mt-1 text-lg font-semibold tabular-nums">{money(Number(amount), currency)}</div>
-                </div>
-              ))}
-            </div>
-          </Card>
 
           {/* Revenue */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -278,11 +261,12 @@ export default function AnalyticsPage() {
                   <ChartContainer config={revenueChartConfig} className="aspect-auto h-[280px] w-full">
                     <BarChart data={revenueChartData} margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
-                      <XAxis dataKey="method" tickLine={false} axisLine={false} tickMargin={8} />
+                      <XAxis dataKey="method" tickLine={false} axisLine={false} tickMargin={8} tick={{ style: { fill: "var(--foreground-muted)", fontSize: 13 } }} />
                       <YAxis
                         tickLine={false}
                         axisLine={false}
                         tickMargin={8}
+                        tick={{ style: { fill: "var(--foreground-muted)", fontSize: 13 } }}
                         tickFormatter={(v: number) => money(v, currency)}
                       />
                       <ChartTooltip
@@ -392,6 +376,24 @@ export default function AnalyticsPage() {
               )}
             </Card>
           </div>
+
+          <section className="space-y-4 border-t border-border pt-6" aria-labelledby="analytics-operating-heading">
+            <h2 id="analytics-operating-heading" className="text-lg font-semibold text-foreground">Operating finances</h2>
+            <OperatingReportCard />
+            <Card>
+              <CardHeader title="Operating expenses" subtitle="Recorded, non-voided expenses to date, by currency." />
+              <div className="flex flex-wrap gap-3 p-5">
+                {Object.entries(data.operating_expenses_by_currency).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No operating expenses recorded.</p>
+                ) : Object.entries(data.operating_expenses_by_currency).map(([expenseCurrency, amount]) => (
+                  <div key={expenseCurrency} className="min-w-40 rounded-md border border-border bg-background/30 px-4 py-3">
+                    <div className="text-xs text-muted-foreground">{expenseCurrency}</div>
+                    <div className="mt-1 text-lg font-semibold tabular-nums">{money(Number(amount), expenseCurrency)}</div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </section>
         </div>
       )}
     </>

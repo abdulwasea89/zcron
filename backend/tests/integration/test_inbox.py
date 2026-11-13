@@ -308,6 +308,29 @@ async def test_reply_is_idempotent_and_assigns(client):
 
 
 @pytest.mark.asyncio
+async def test_phone_reply_uses_sms_delivery(client, monkeypatch):
+    from app.integrations.inbox_channels import DeliveryReceipt
+    from app.core.constants import Channel
+    from app.core.rate_limit import rate_limiter
+
+    sent = []
+
+    async def deliver(channel, recipient, body, credentials, **kwargs):
+        sent.append((channel, recipient, body))
+        return DeliveryReceipt("sms-1")
+
+    monkeypatch.setattr("app.integrations.inbox_channels.deliver", deliver)
+    monkeypatch.setattr(rate_limiter, "_redis", None)
+    headers, _org_id, _code = await _provision_gym(client)
+    conv = (await _ingest(client, headers, channel="phone", handle="+15551234567")).json()
+    response = await client.post(f"/api/v1/inbox/conversations/{conv['id']}/reply", headers=headers, json={"body": "Hello"})
+    assert response.status_code == 200, response.text
+    assert sent == [(Channel.SMS, "+15551234567", "Hello")]
+    assert response.json()["messages"][-1]["channel"] == "sms"
+    assert response.json()["messages"][-1]["delivery_status"] == "sent"
+
+
+@pytest.mark.asyncio
 async def test_lead_first_outreach_requires_provider_acceptance(client, monkeypatch):
     from app.integrations.inbox_channels import DeliveryReceipt, InboxDeliveryError
     from app.services import inbox_channels_service, organizations_service
