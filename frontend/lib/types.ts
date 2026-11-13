@@ -244,6 +244,67 @@ export interface RevenueAnalytics {
   operating_expenses_by_currency: Record<string, string>;
 }
 
+export interface PeriodMoneyTotals {
+  gross: string;
+  refunds: string;
+  net: string;
+  payments: number;
+  refund_count: number;
+  by_method: Record<string, { gross: string; refunds: string; net: string }>;
+}
+
+export interface PeriodTrendPoint {
+  label: string;
+  first_day: string;
+  last_day: string;
+  net: string;
+  previous_label: string | null;
+  previous_net: string | null;
+}
+
+export interface PeriodMemberCounts {
+  new_members: number;
+  ended_memberships: number;
+  visits: number;
+  unique_visitors: number;
+}
+
+export type CompareMode = "previous_period" | "previous_year" | "none";
+
+export interface PeriodReport {
+  date_from: string;
+  date_to: string;
+  timezone: string;
+  bucket: "day" | "month";
+  compare: { mode: CompareMode; date_from?: string; date_to?: string };
+  default_currency: string;
+  currencies: Record<string, { current: PeriodMoneyTotals; previous: PeriodMoneyTotals | null; trend: PeriodTrendPoint[] }>;
+  members: { current: PeriodMemberCounts; previous: PeriodMemberCounts | null };
+  active_members_now: number;
+  basis: string;
+}
+
+export interface PeriodPaymentDetails {
+  date_from: string;
+  date_to: string;
+  currency: string;
+  method: string | null;
+  payment_count: number;
+  refund_count: number;
+  gross: string;
+  refunds: string;
+  payments: { payment_id: string; at: string; member_id: string | null; member_name: string; method: string; status: string; amount: string; plan_name: string | null }[];
+  refunds_list: { refund_id: string; payment_id: string; at: string; member_id: string | null; member_name: string; method: string; amount: string }[];
+  truncated: boolean;
+}
+
+export interface PeriodMemberDetails {
+  kind: "new" | "ended";
+  count: number;
+  members: { member_id: string; name: string; email: string; at: string; status: string | null; plan_name: string | null }[];
+  truncated: boolean;
+}
+
 export interface SaasStatusOut {
   saas_tier: string;
   saas_status: string;

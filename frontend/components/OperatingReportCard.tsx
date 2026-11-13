@@ -8,7 +8,12 @@ import { money, titleCase } from "@/lib/format";
 type Totals = { gross_receipts: string; taxes_collected: string; refunds: string; operating_expenses: string; net_collections: string; operating_cash_surplus: string; legacy_refund_payments: number; expense_categories: Record<string, string>; monthly_expenses: Record<string, string> };
 type Report = { by_currency: Record<string, Totals>; basis: string };
 
-export function OperatingReportCard() {
+/**
+ * Income and expenses for a date range. Pass `from`/`through` to follow a
+ * page-level period (the analytics page); omit them for a standalone picker.
+ */
+export function OperatingReportCard({ from: controlledFrom, through: controlledThrough }: { from?: string; through?: string } = {}) {
+  const controlled = Boolean(controlledFrom && controlledThrough);
   const [from, setFrom] = useState(() => new Date().toISOString().slice(0, 7) + "-01");
   const [through, setThrough] = useState(() => new Date().toISOString().slice(0, 10));
   const [report, setReport] = useState<Report | null>(null);
@@ -21,17 +26,21 @@ export function OperatingReportCard() {
     finally { setBusy(false); }
   }
   useEffect(() => {
+    if (controlledFrom && controlledThrough) {
+      queueMicrotask(() => void load(controlledFrom, controlledThrough));
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
     queueMicrotask(() => void load(today.slice(0, 7) + "-01", today));
-  }, []);
+  }, [controlledFrom, controlledThrough]);
   function submit(event: FormEvent) { event.preventDefault(); void load(from, through); }
-  return <Card><CardHeader title="Income and operating expenses" subtitle="Selected dates · Recorded amounts, not settled bank balances." />
+  return <Card><CardHeader title="Income and operating expenses" subtitle={`${controlled ? "Same dates as above" : "Selected dates"} · Recorded amounts, not settled bank balances.`} />
     <div className="space-y-5 p-5">
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+      {!controlled && <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
         <Input label="From" labelVariant="sentence" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
         <Input label="Through" labelVariant="sentence" type="date" required min={from} value={through} onChange={(event) => setThrough(event.target.value)} />
         <Button type="submit" variant="secondary" className="h-9" disabled={busy}>Update report</Button>
-      </form>
+      </form>}
       {error && <Alert>{error}</Alert>}
       {busy && <p role="status" className="text-sm text-muted-foreground">Loading operating totals…</p>}
       {!busy && report && Object.entries(report.by_currency).map(([currency, totals]) => <section key={currency} aria-label={`${currency} operating totals`} className="space-y-4 border-t border-border pt-4">

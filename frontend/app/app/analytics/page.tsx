@@ -1,21 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Label,
+  Line,
   Pie,
   PieChart,
   XAxis,
   YAxis,
 } from "recharts";
 
+import { AnalyticsDrilldownSheet, type Drill } from "@/components/analytics/AnalyticsDrilldownSheet";
+import { PeriodControls, type Period } from "@/components/analytics/PeriodControls";
+
 import { OperatingReportCard } from "@/components/OperatingReportCard";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, Button, Card, CardHeader, Spinner, StatCard } from "@/components/ui";
+import { Alert, Button, Card, CardHeader, Spinner } from "@/components/ui";
 import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ChartContainer,
@@ -26,8 +30,8 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { api, ApiError } from "@/lib/api";
-import { money, titleCase } from "@/lib/format";
-import type { RevenueAnalytics } from "@/lib/types";
+import { fmtDate, money, titleCase } from "@/lib/format";
+import type { PeriodReport, RevenueAnalytics } from "@/lib/types";
 
 /* ─── Helpers ─── */
 
@@ -82,21 +86,7 @@ function Icon({ d, className }: { d: string; className?: string }) {
 const ICONS = {
   revenue: "M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
   members: "M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
-  churn: "M22 10.5h-6m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z",
-  average: "M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z",
 } as const;
-
-function Tile({ label, value, icon, accent }: { label: string; value: string; icon: string; accent?: boolean }) {
-  return (
-    <StatCard
-      accent={accent}
-      label={label}
-      value={value}
-      icon={<Icon d={icon} className="h-4 w-4" />}
-      className={accent ? "h-full" : "h-full bg-card"}
-    />
-  );
-}
 
 /** A label + value + share row with a thin bar, used in the breakdown panels. */
 function BreakdownRow({
@@ -141,208 +131,286 @@ function ChartEmpty({ tone, title, hint }: { tone: "revenue" | "members"; title:
   );
 }
 
-export default function AnalyticsPage() {
-  const [data, setData] = useState<RevenueAnalytics | null>(null);
-  const [error, setError] = useState("");
-  const [selectedCurrency, setSelectedCurrency] = useState("");
-  const currency = selectedCurrency || data?.currency || "USD";
-  const revenueByCurrency = data?.revenue_by_currency ?? {};
-  const currencyRevenue = revenueByCurrency[currency];
-  const totalRevenue = Number(currencyRevenue?.total_revenue ?? 0);
+type Tone = "good" | "bad" | "neutral";
 
-  async function load() {
+/** "+12%" style change against the comparison window; null when there is none. */
+function change(current: number, previous: number | null | undefined, higherIsBetter = true): { text: string; tone: Tone } | null {
+  if (previous === null || previous === undefined) return null;
+  if (previous === 0 && current === 0) return { text: "No change", tone: "neutral" };
+  if (previous === 0) return { text: "New this period", tone: higherIsBetter ? "good" : "bad" };
+  const pct = ((current - previous) / Math.abs(previous)) * 100;
+  if (Math.abs(pct) < 0.5) return { text: "No change", tone: "neutral" };
+  const up = pct > 0;
+  return { text: `${up ? "↑" : "↓"} ${Math.abs(pct).toFixed(Math.abs(pct) < 10 ? 1 : 0)}%`, tone: up === higherIsBetter ? "good" : "bad" };
+}
+
+function Kpi({ label, value, previous, delta, onOpen, accent }: {
+  label: string; value: string; previous?: string | null; delta: { text: string; tone: Tone } | null;
+  onOpen?: () => void; accent?: boolean;
+}) {
+  const body = (
+    <>
+      <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="block text-[22px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{value}</span>
+      {delta && (
+        <span className="mt-2.5 block text-xs">
+          <span className={delta.tone === "good" ? "text-success" : delta.tone === "bad" ? "text-danger" : "text-muted-foreground"}>{delta.text}</span>
+          {previous != null && <span className="text-muted-foreground"> · was {previous}</span>}
+        </span>
+      )}
+      {onOpen && <span className="mt-2 block text-[11px] font-medium text-brand">View details →</span>}
+    </>
+  );
+  const frame = `h-full rounded-lg border p-4 text-left sm:p-5 ${accent ? "border-brand/40 bg-brand/[0.04]" : "border-foreground/10 bg-card"}`;
+  return onOpen
+    ? <button type="button" onClick={onOpen} className={`${frame} transition-colors hover:border-foreground/25`}>{body}</button>
+    : <div className={frame}>{body}</div>;
+}
+
+function startOfMonth() {
+  const today = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const to = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  return { from: `${to.slice(0, 7)}-01`, to };
+}
+
+export default function AnalyticsPage() {
+  const [period, setPeriod] = useState<Period>(() => ({ ...startOfMonth(), compare: "previous_period" }));
+  const [report, setReport] = useState<PeriodReport | null>(null);
+  const [snapshot, setSnapshot] = useState<RevenueAnalytics | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [selectedCurrency, setSelectedCurrency] = useState("");
+  const [drill, setDrill] = useState<Drill | null>(null);
+
+  const load = useCallback(async (next: Period) => {
+    setBusy(true);
     setError("");
     try {
-      setData(await api.get<RevenueAnalytics>("/analytics/revenue"));
+      const params = new URLSearchParams({ date_from: next.from, date_to: next.to, compare: next.compare });
+      const [periodData, snapshotData] = await Promise.all([
+        api.get<PeriodReport>(`/analytics/period?${params}`),
+        api.get<RevenueAnalytics>("/analytics/revenue"),
+      ]);
+      setReport(periodData);
+      setSnapshot(snapshotData);
     } catch (e) {
       setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
     }
-  }
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
   }, []);
 
+  useEffect(() => {
+    queueMicrotask(() => void load(period));
+  }, [load, period]);
+
+  const currencies = Object.keys(report?.currencies ?? {});
+  const currency = selectedCurrency && currencies.includes(selectedCurrency)
+    ? selectedCurrency
+    : currencies.includes(report?.default_currency ?? "") ? report!.default_currency : currencies[0] ?? report?.default_currency ?? "USD";
+  const money_ = report?.currencies[currency];
+  const cur = money_?.current;
+  const prev = money_?.previous ?? null;
+  const comparing = report?.compare.mode !== "none";
+  const membersCur = report?.members.current;
+  const membersPrev = report?.members.previous ?? null;
+
   const methodEntries = useMemo(
-    () => Object.entries(currencyRevenue?.revenue_by_method ?? {}).map(([method, amount]): [string, number] => [method, Number(amount)]).filter(([, amount]) => amount > 0),
-    [currencyRevenue],
+    () => Object.entries(cur?.by_method ?? {}).map(([method, v]): [string, number, number | null] => [
+      method, Number(v.net), prev ? Number(prev.by_method[method]?.net ?? 0) : null,
+    ]).filter(([, net, before]) => net !== 0 || (before ?? 0) !== 0),
+    [cur, prev],
   );
   const statusEntries = useMemo(
-    () => Object.entries(data?.member_count_by_status ?? {}).filter(([, count]) => count > 0),
-    [data],
+    () => Object.entries(snapshot?.member_count_by_status ?? {}).filter(([, count]) => count > 0),
+    [snapshot],
   );
-
-  const totalByMethod = methodEntries.reduce((sum, [, amount]) => sum + amount, 0);
+  const totalMethods = methodEntries.reduce((sum, [, net]) => sum + Math.max(net, 0), 0);
   const totalMembers = statusEntries.reduce((sum, [, count]) => sum + count, 0);
 
-  const revenueChartConfig = useMemo(() => {
+  const methodColors = useMemo(() => {
     const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
-    const config: ChartConfig = {};
-    methodEntries.forEach(([method], i) => {
-      config[method] = { label: METHOD_LABELS[method] || titleCase(method), color: colors[i % colors.length] };
-    });
-    return config;
+    return Object.fromEntries(methodEntries.map(([method], i) => [method, colors[i % colors.length]]));
   }, [methodEntries]);
 
-  const revenueChartData = useMemo(
-    () =>
-      methodEntries.map(([method, amount]) => ({
-        method: METHOD_LABELS[method] || titleCase(method),
-        amount,
-        fill: revenueChartConfig[method]?.color || "var(--muted)",
-      })),
-    [methodEntries, revenueChartConfig],
-  );
+  const trendConfig: ChartConfig = {
+    net: { label: "This period", color: "var(--chart-1)" },
+    previous: { label: report?.compare.mode === "previous_year" ? "Last year" : "Previous period", color: "var(--muted-foreground)" },
+  };
+  const trendData = (money_?.trend ?? []).map((t) => ({
+    label: report?.bucket === "month" ? t.label : t.label.slice(5),
+    bucket: t.label,
+    net: Number(t.net),
+    previous: t.previous_net === null ? undefined : Number(t.previous_net),
+    previousLabel: t.previous_label,
+  }));
+  const hasTrend = trendData.some((t) => t.net !== 0 || (t.previous ?? 0) !== 0);
 
   const statusChartConfig = useMemo(() => {
     const config: ChartConfig = {};
     statusEntries.forEach(([status]) => {
-      config[status] = {
-        label: STATUS_LABELS[status] || titleCase(status),
-        color: STATUS_COLORS[status] || "var(--muted-foreground)",
-      };
+      config[status] = { label: STATUS_LABELS[status] || titleCase(status), color: STATUS_COLORS[status] || "var(--muted-foreground)" };
     });
     return config;
   }, [statusEntries]);
-
   const statusChartData = useMemo(
-    () =>
-      statusEntries.map(([status, count]) => ({
-        status: STATUS_LABELS[status] || titleCase(status),
-        count,
-        fill: statusChartConfig[status]?.color || "var(--muted)",
-      })),
+    () => statusEntries.map(([status, count]) => ({
+      status: STATUS_LABELS[status] || titleCase(status), count, fill: statusChartConfig[status]?.color || "var(--muted)",
+    })),
     [statusEntries, statusChartConfig],
   );
 
-  const avgPerMember = data && data.active_members > 0 ? totalRevenue / data.active_members : 0;
+  const fmt = (value: number) => money(value, currency);
+  const openMoney = (title: string, extra: { method?: string; bucket?: string } = {}) =>
+    setDrill({ kind: "money", title, from: period.from, to: period.to, currency, ...extra });
+  const openMembers = (members: "new" | "ended") =>
+    setDrill({ kind: "members", title: members === "new" ? "New members" : "Memberships ended", from: period.from, to: period.to, members });
 
-  const kpis = data
-    ? [
-        { label: "Net collections to date", value: money(totalRevenue, currency), icon: ICONS.revenue, accent: true },
-        { label: "Active members", value: String(data.active_members), icon: ICONS.members },
-        { label: "Churned", value: String(data.churn_count), icon: ICONS.churn },
-        { label: "Revenue / member", value: money(avgPerMember, currency), icon: ICONS.average },
-      ]
-    : [];
+  const compareLabel = report && report.compare.mode !== "none"
+    ? `Compared with ${fmtDate(report.compare.date_from)} – ${fmtDate(report.compare.date_to)}`
+    : "No comparison";
 
   return (
     <>
       <PageHeader
         title="Analytics"
-        subtitle="Revenue, members, and operating performance"
-        action={data ? <label className="block text-sm font-medium text-foreground">Revenue currency<RadixSelect value={currency} onValueChange={setSelectedCurrency}><SelectTrigger aria-label="Revenue currency" className="mt-1 h-10 min-w-32"><SelectValue /></SelectTrigger><SelectContent>{Array.from(new Set([data.currency, ...Object.keys(revenueByCurrency)])).sort().map((code) => <SelectItem key={code} value={code}>{code}</SelectItem>)}</SelectContent></RadixSelect></label> : null}
+        subtitle="Collections, members, and operating performance for the dates you choose"
+        action={currencies.length > 1 ? (
+          <label className="block text-sm font-medium text-foreground">Currency
+            <RadixSelect value={currency} onValueChange={setSelectedCurrency}>
+              <SelectTrigger aria-label="Currency" className="mt-1 h-10 min-w-28"><SelectValue /></SelectTrigger>
+              <SelectContent>{currencies.map((code) => <SelectItem key={code} value={code}>{code}</SelectItem>)}</SelectContent>
+            </RadixSelect>
+          </label>
+        ) : null}
       />
 
-      {error && data && <div className="mb-4"><Alert onDismiss={() => setError("")}>{error}</Alert></div>}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <PeriodControls value={period} onChange={setPeriod} busy={busy} />
+        {report && (
+          <p className="text-xs text-muted-foreground">
+            {fmtDate(report.date_from)} – {fmtDate(report.date_to)} · {compareLabel} · {report.timezone}
+            {busy && " · Updating…"}
+          </p>
+        )}
+      </div>
 
-      {data === null ? (
-        error ? <section className="border border-border bg-card p-6"><Alert>{error}</Alert><Button className="mt-4" onClick={() => void load()}>Try again</Button></section> : <Spinner label="Loading analytics…" />
+      {error && report && <div className="mb-4"><Alert onDismiss={() => setError("")}>{error}</Alert></div>}
+
+      {report === null ? (
+        error ? <section className="border border-border bg-card p-6"><Alert>{error}</Alert><Button className="mt-4" onClick={() => void load(period)}>Try again</Button></section> : <Spinner label="Loading analytics…" />
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {kpis.map((k) => (
-              <Tile key={k.label} label={k.label} value={k.value} icon={k.icon} accent={k.accent} />
-            ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Kpi accent label="Net collections" value={fmt(Number(cur?.net ?? 0))}
+              delta={comparing ? change(Number(cur?.net ?? 0), prev ? Number(prev.net) : 0) : null}
+              previous={comparing ? fmt(Number(prev?.net ?? 0)) : null}
+              onOpen={() => openMoney("Net collections")} />
+            <Kpi label="Collected" value={fmt(Number(cur?.gross ?? 0))}
+              delta={comparing ? change(Number(cur?.gross ?? 0), prev ? Number(prev.gross) : 0) : null}
+              previous={comparing ? fmt(Number(prev?.gross ?? 0)) : null} />
+            <Kpi label="Refunded" value={fmt(Number(cur?.refunds ?? 0))}
+              delta={comparing ? change(Number(cur?.refunds ?? 0), prev ? Number(prev.refunds) : 0, false) : null}
+              previous={comparing ? fmt(Number(prev?.refunds ?? 0)) : null} />
+            <Kpi label="New members" value={String(membersCur?.new_members ?? 0)}
+              delta={comparing ? change(membersCur?.new_members ?? 0, membersPrev?.new_members) : null}
+              previous={comparing && membersPrev ? String(membersPrev.new_members) : null}
+              onOpen={() => openMembers("new")} />
+            <Kpi label="Memberships ended" value={String(membersCur?.ended_memberships ?? 0)}
+              delta={comparing ? change(membersCur?.ended_memberships ?? 0, membersPrev?.ended_memberships, false) : null}
+              previous={comparing && membersPrev ? String(membersPrev.ended_memberships) : null}
+              onOpen={() => openMembers("ended")} />
+            <Kpi label="Visits" value={String(membersCur?.visits ?? 0)}
+              delta={comparing ? change(membersCur?.visits ?? 0, membersPrev?.visits) : null}
+              previous={comparing && membersPrev ? String(membersPrev.visits) : null} />
           </div>
+          <p className="-mt-3 text-xs text-muted-foreground">
+            {report.active_members_now} active members today · {membersCur?.unique_visitors ?? 0} members visited in this period
+          </p>
 
-          {/* Revenue */}
+          <Card>
+            <CardHeader
+              title={`Net collections by ${report.bucket}`}
+              subtitle={`${currency} · Select a bar to see its payments and refunds.`}
+            />
+            <div className="p-5">
+              {!hasTrend ? (
+                <ChartEmpty tone="revenue" title="No collections in this period" hint="Payments and refunds for the selected dates will appear here." />
+              ) : (
+                <ChartContainer config={trendConfig} className="aspect-auto h-[300px] w-full">
+                  <ComposedChart data={trendData} margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16}
+                      tick={{ style: { fill: "var(--foreground-muted)", fontSize: 12 } }} />
+                    <YAxis tickLine={false} axisLine={false} tickMargin={8} width={80}
+                      tick={{ style: { fill: "var(--foreground-muted)", fontSize: 12 } }} tickFormatter={(v: number) => fmt(v)} />
+                    <ChartTooltip cursor={{ fill: "var(--foreground)", fillOpacity: 0.04 }}
+                      content={<ChartTooltipContent formatter={(v) => fmt(v)} />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Bar dataKey="net" fill="var(--color-net)" radius={[3, 3, 0, 0]} className="cursor-pointer"
+                      onClick={(entry: { payload?: { bucket?: string } }) => {
+                        const bucket = entry?.payload?.bucket;
+                        if (bucket) openMoney(`Collections · ${bucket}`, { bucket });
+                      }} />
+                    {comparing && <Line dataKey="previous" type="linear" stroke="var(--color-previous)" strokeDasharray="5 4" dot={false} strokeWidth={1.5} />}
+                  </ComposedChart>
+                </ChartContainer>
+              )}
+            </div>
+          </Card>
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2 lg:row-start-1">
-              <CardHeader title="Revenue by method" subtitle="Gross revenue broken down by payment method." />
-              <div className="p-5">
-                {revenueChartData.length === 0 ? (
-                  <ChartEmpty
-                    tone="revenue"
-                    title="No revenue yet"
-                    hint="Revenue will appear here once payments start coming in."
-                  />
-                ) : (
-                  <ChartContainer config={revenueChartConfig} className="aspect-auto h-[280px] w-full">
-                    <BarChart data={revenueChartData} margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
-                      <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
-                      <XAxis dataKey="method" tickLine={false} axisLine={false} tickMargin={8} tick={{ style: { fill: "var(--foreground-muted)", fontSize: 13 } }} />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        tickMargin={8}
-                        tick={{ style: { fill: "var(--foreground-muted)", fontSize: 13 } }}
-                        tickFormatter={(v: number) => money(v, currency)}
-                      />
-                      <ChartTooltip
-                        cursor={false}
-                        content={<ChartTooltipContent formatter={(v) => money(v, currency)} />}
-                      />
-                      <Bar dataKey="amount" radius={[4, 4, 0, 0]}>
-                        {revenueChartData.map((entry, i) => (
-                          <Cell key={i} fill={entry.fill} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ChartContainer>
-                )}
-              </div>
-            </Card>
-
-            <Card className="lg:col-span-1 lg:col-start-3 lg:row-start-1">
-              <CardHeader title="Revenue breakdown" subtitle="Share of each payment method." />
-              {revenueChartData.length === 0 ? (
-                <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No revenue recorded yet.</p>
+            <Card className="lg:col-span-2">
+              <CardHeader title="Net collections by payment method" subtitle="Select a method to see its payments." />
+              {methodEntries.length === 0 ? (
+                <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No collections in this period.</p>
               ) : (
                 <ul className="divide-y divide-[var(--border)]">
-                  {methodEntries.map(([method, amount]) => (
-                    <BreakdownRow
-                      key={method}
-                      color={revenueChartConfig[method]?.color || "var(--muted)"}
-                      label={METHOD_LABELS[method] || titleCase(method)}
-                      value={money(amount, currency)}
-                      pct={totalByMethod ? Math.round((amount / totalByMethod) * 100) : 0}
-                    />
-                  ))}
+                  {methodEntries.map(([method, net, before]) => {
+                    const delta = comparing ? change(net, before ?? 0) : null;
+                    return (
+                      <li key={method}>
+                        <button type="button" onClick={() => openMoney(`${METHOD_LABELS[method] || titleCase(method)} collections`, { method })}
+                          className="block w-full text-left transition-colors hover:bg-foreground/[0.02]">
+                          <BreakdownRow
+                            color={methodColors[method] || "var(--muted)"}
+                            label={`${METHOD_LABELS[method] || titleCase(method)}${delta ? ` · ${delta.text}` : ""}`}
+                            value={fmt(net)}
+                            pct={totalMethods ? Math.round((Math.max(net, 0) / totalMethods) * 100) : 0}
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
+            </Card>
+            <Card>
+              <CardHeader title="How these numbers work" />
+              <p className="px-5 pb-5 text-[13px] leading-6 text-muted-foreground">{report.basis}</p>
             </Card>
           </div>
 
           {/* Members */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2 lg:row-start-1">
-              <CardHeader title="Members by status" subtitle="Current breakdown of all members." />
+              <CardHeader title="Members by status" subtitle="Today's breakdown of all members (not limited to the selected dates)." />
               <div className="p-5">
                 {statusChartData.length === 0 ? (
-                  <ChartEmpty
-                    tone="members"
-                    title="No members yet"
-                    hint="Once members join, their status breakdown will show here."
-                  />
+                  <ChartEmpty tone="members" title="No members yet" hint="Once members join, their status breakdown will show here." />
                 ) : (
                   <ChartContainer config={statusChartConfig} className="aspect-auto h-[280px] w-full">
                     <PieChart margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
-                      <Pie
-                        data={statusChartData}
-                        dataKey="count"
-                        nameKey="status"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={68}
-                        outerRadius={104}
-                        strokeWidth={2}
-                        stroke="var(--background)"
-                      >
-                        {statusChartData.map((entry, i) => (
-                          <Cell key={i} fill={entry.fill} />
-                        ))}
+                      <Pie data={statusChartData} dataKey="count" nameKey="status" cx="50%" cy="50%" innerRadius={68} outerRadius={104} strokeWidth={2} stroke="var(--background)">
+                        {statusChartData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
                         <Label
                           content={({ viewBox }) => {
                             if (viewBox && "cx" in viewBox) {
                               return (
                                 <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                                  <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) - 6} className="fill-[var(--foreground)] text-[24px] font-semibold tabular-nums">
-                                    {data.active_members}
-                                  </tspan>
-                                  <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 16} className="fill-[var(--muted-foreground)] text-[10px] uppercase tracking-wide">
-                                    Active
-                                  </tspan>
+                                  <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) - 6} className="fill-[var(--foreground)] text-[24px] font-semibold tabular-nums">{report.active_members_now}</tspan>
+                                  <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 16} className="fill-[var(--muted-foreground)] text-[10px] uppercase tracking-wide">Active</tspan>
                                 </text>
                               );
                             }
@@ -356,21 +424,16 @@ export default function AnalyticsPage() {
                 )}
               </div>
             </Card>
-
             <Card className="lg:col-span-1 lg:col-start-3 lg:row-start-1">
-              <CardHeader title="Member breakdown" subtitle="Count by membership status." />
+              <CardHeader title="Member breakdown" subtitle="Count by membership status today." />
               {statusChartData.length === 0 ? (
                 <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No members recorded yet.</p>
               ) : (
                 <ul className="divide-y divide-[var(--border)]">
                   {statusEntries.map(([status, count]) => (
-                    <BreakdownRow
-                      key={status}
-                      color={statusChartConfig[status]?.color || "var(--muted)"}
-                      label={STATUS_LABELS[status] || titleCase(status)}
-                      value={String(count)}
-                      pct={totalMembers ? Math.round((count / totalMembers) * 100) : 0}
-                    />
+                    <BreakdownRow key={status} color={statusChartConfig[status]?.color || "var(--muted)"}
+                      label={STATUS_LABELS[status] || titleCase(status)} value={String(count)}
+                      pct={totalMembers ? Math.round((count / totalMembers) * 100) : 0} />
                   ))}
                 </ul>
               )}
@@ -379,23 +442,12 @@ export default function AnalyticsPage() {
 
           <section className="space-y-4 border-t border-border pt-6" aria-labelledby="analytics-operating-heading">
             <h2 id="analytics-operating-heading" className="text-lg font-semibold text-foreground">Operating finances</h2>
-            <OperatingReportCard />
-            <Card>
-              <CardHeader title="Operating expenses" subtitle="Recorded, non-voided expenses to date, by currency." />
-              <div className="flex flex-wrap gap-3 p-5">
-                {Object.entries(data.operating_expenses_by_currency).length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No operating expenses recorded.</p>
-                ) : Object.entries(data.operating_expenses_by_currency).map(([expenseCurrency, amount]) => (
-                  <div key={expenseCurrency} className="min-w-40 rounded-md border border-border bg-background/30 px-4 py-3">
-                    <div className="text-xs text-muted-foreground">{expenseCurrency}</div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums">{money(Number(amount), expenseCurrency)}</div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            <OperatingReportCard from={period.from} through={period.to} />
           </section>
         </div>
       )}
+
+      <AnalyticsDrilldownSheet drill={drill} onClose={() => setDrill(null)} />
     </>
   );
 }
