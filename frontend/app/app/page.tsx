@@ -21,6 +21,7 @@ import type {
   PaymentOut,
   ProfileOut,
   SaasStatusOut,
+  PeriodReport,
   SetupChecklist,
   TaskOut,
   ClientAssignment,
@@ -162,6 +163,28 @@ export default async function DashboardPage() {
   const firstName = dashboardName(profile?.full_name, profile?.email);
   const timeZone = org?.timezone || "UTC";
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
+
+  // Month to date vs the same days last month, for the revenue tile.
+  const monthToDate = canViewBusinessMetrics && !isOffice ? await (async () => {
+    const [year, month, day] = todayKey.split("-").map(Number);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const lastMonthYear = month === 1 ? year - 1 : year;
+    const lastMonth = month === 1 ? 12 : month - 1;
+    const lastMonthDays = new Date(Date.UTC(lastMonthYear, lastMonth, 0)).getUTCDate();
+    const [current, previous] = await Promise.all([
+      safe(backend<PeriodReport>(`/analytics/period?date_from=${year}-${pad(month)}-01&date_to=${todayKey}&compare=none`)),
+      safe(backend<PeriodReport>(`/analytics/period?date_from=${lastMonthYear}-${pad(lastMonth)}-01&date_to=${lastMonthYear}-${pad(lastMonth)}-${pad(Math.min(day, lastMonthDays))}&compare=none`)),
+    ]);
+    if (!current) return null;
+    const net = Number(current.currencies[currency]?.current.net ?? 0);
+    const before = previous ? Number(previous.currencies[currency]?.current.net ?? 0) : null;
+    const change = before === null ? null : before === 0 ? (net > 0 ? "new" : null) : ((net - before) / Math.abs(before)) * 100;
+    return { net, change };
+  })() : null;
+  const mtdContext = monthToDate
+    ? `Month to date ${money(monthToDate.net, currency)}${typeof monthToDate.change === "number" ? ` · ${monthToDate.change >= 0 ? "▲" : "▼"} ${Math.abs(monthToDate.change).toFixed(0)}% vs last month` : monthToDate.change === "new" ? " · up from nothing last month" : ""}`
+    : null;
+  const mtdTone = monthToDate && typeof monthToDate.change === "number" ? (monthToDate.change >= 0 ? "up" : "down") : undefined;
   const openTasks = (tasks ?? []).filter((task) => !task.done).sort((a, b) =>
     (a.deadline ? new Date(a.deadline).getTime() : Number.POSITIVE_INFINITY) -
     (b.deadline ? new Date(b.deadline).getTime() : Number.POSITIVE_INFINITY),
@@ -179,17 +202,17 @@ export default async function DashboardPage() {
   });
   const greeting = firstName ? `Welcome back, ${firstName}` : "Welcome back";
 
-  const stats: { label: string; value: number | null; currency?: string; suffix?: string; icon: LucideIcon; href: string; context: string }[] =
+  const stats: { label: string; value: number | null; currency?: string; suffix?: string; icon: LucideIcon; href: string; context: string; empty?: string; trend?: "up" | "down"; accent?: boolean }[] =
     !canViewBusinessMetrics ? [] : isOffice ? [
       { label: "Seats occupied", value: metrics?.occupied_seats ?? (metrics ? 0 : null), icon: ICONS.seats, href: "/app/members", context: "Current occupancy" },
       { label: "Occupancy", value: metrics ? Math.round(metrics.occupancy_pct ?? 0) : null, suffix: "%", icon: ICONS.percent, href: "/app/space", context: "Of available seats" },
       { label: "Monthly space revenue", value: metrics?.space_mrr ?? (metrics ? 0 : null), currency, icon: ICONS.revenue, href: "/app/payments", context: "Monthly recurring revenue" },
       { label: "Outstanding invoices", value: metrics?.outstanding_invoices ?? (metrics ? 0 : null), currency, icon: ICONS.invoice, href: "/app/invoices", context: "Awaiting payment" },
     ] : [
-      { label: "Active members", value: metrics?.active_members ?? null, icon: ICONS.members, href: "/app/members", context: "Current memberships" },
-      { label: "Today's revenue", value: metrics?.today_revenue ?? null, currency, icon: ICONS.revenue, href: "/app/payments", context: "Payments received today" },
-      { label: "Check-ins today", value: metrics?.today_check_ins ?? null, icon: ICONS.checkin, href: "/app/attendance", context: "Visits recorded today" },
-      { label: "Pending approvals", value: metrics?.pending_approvals ?? null, icon: ICONS.approvals, href: "/app/approvals", context: "Ready for review" },
+      { label: "Active members", value: metrics?.active_members ?? null, icon: ICONS.members, href: "/app/members", context: "Current memberships", empty: "Invite your first members" },
+      { label: "Today's revenue", value: metrics?.today_revenue ?? null, currency, icon: ICONS.revenue, href: "/app/analytics", context: mtdContext ?? "Payments received today", empty: mtdContext ?? "No payments yet today", trend: mtdTone, accent: true },
+      { label: "Check-ins today", value: metrics?.today_check_ins ?? null, icon: ICONS.checkin, href: "/app/attendance", context: "Visits recorded today", empty: "No visits yet today" },
+      { label: "Pending approvals", value: metrics?.pending_approvals ?? null, icon: ICONS.approvals, href: "/app/approvals", context: "Ready for review", empty: "You’re all caught up" },
     ];
 
   // ── Setup checklist ─────────────────────────────────────────────────────
@@ -336,8 +359,14 @@ export default async function DashboardPage() {
 
   return <div className="dashboard">
     <header className="dash-header">
-      <div><h1>{greeting}</h1><p className="dash-muted">{today}</p></div>
-      {quickActions.slice(0, 1).map(action => <WorkspaceAction key={action.href} href={action.href} primary className="dash-button dash-primary"><Plus aria-hidden="true" />{action.label}</WorkspaceAction>)}
+      <div>
+        <p className="dash-eyebrow">{today}{org && <span className="dash-status-pill" data-open={org.gym_status === "open"}><span aria-hidden="true" />{titleCase(org.gym_status.replaceAll("_", " "))}</span>}</p>
+        <h1>{greeting}</h1>
+      </div>
+      <div className="dash-header-actions">
+        {canManageWorkspace && !isOffice && quickActions[0]?.href !== "/app/cash" && <WorkspaceAction href="/app/cash" className="dash-button dash-secondary"><CircleDollarSign aria-hidden="true" />Log a payment</WorkspaceAction>}
+        {quickActions.slice(0, 1).map(action => <WorkspaceAction key={action.href} href={action.href} primary className="dash-button dash-primary"><Plus aria-hidden="true" />{action.label}</WorkspaceAction>)}
+      </div>
     </header>
 
     {canManageWorkspace && saas?.saas_status === "past_due" && !saas.read_only && <div className="dash-notice" role="status"><strong>Payment failed.</strong> {saas.retry_count > 0 ? `Stripe retry #${saas.retry_count} failed. ` : ""}Update your card in <Link href="/app/billing" className="dash-button dash-ghost">Billing<ChevronRight aria-hidden="true" /></Link> to avoid interruption.</div>}
@@ -347,10 +376,10 @@ export default async function DashboardPage() {
     {canViewBusinessMetrics && <section aria-label="Key metrics" className="dash-kpis">
       {stats.map(stat => stat.value === null ? <Card key={stat.label} className="dash-card"><p className="dash-stat-label">{stat.label}</p><DashboardRetry>Metric unavailable.</DashboardRetry></Card> :
         <Link href={stat.href} key={stat.label} className="dash-stat" title={`${stat.label}: ${dashboardNumber(stat.value, stat.currency)}${stat.suffix ?? ""}`}>
-          <Card className="dash-card">
-            <span className="dash-stat-label">{stat.label}<Icon d={stat.icon} /></span>
+          <Card className={`dash-card${stat.accent ? " dash-card-accent" : ""}`}>
+            <span className="dash-stat-label">{stat.label}<span className="dash-stat-icon"><Icon d={stat.icon} /></span></span>
             <span className={`dash-stat-value${stat.value === 0 ? " dash-zero" : ""}`}>{dashboardNumber(stat.value, stat.currency, true)}{stat.suffix}</span>
-            <span className="dash-stat-context">{stat.value === 0 ? (stat.label === "Pending approvals" ? "You’re all caught up" : "No activity yet") : stat.context}</span>
+            <span className="dash-stat-context" data-trend={stat.trend}>{stat.value === 0 && stat.empty ? stat.empty : stat.context}</span>
           </Card>
         </Link>)}
     </section>}

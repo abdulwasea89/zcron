@@ -1,7 +1,7 @@
 /* Dashboard tokens are scoped so the navigation and other routes retain their theme. */
 .dashboard {
   --dash-bg: var(--background);
-  --dash-card: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  --dash-card: var(--card);
   --dash-ink: var(--foreground);
   --dash-secondary: var(--dash-ink);
   --dash-tertiary: color-mix(in srgb, var(--foreground) 58%, var(--background));
@@ -10,9 +10,9 @@
   --dash-pressed: color-mix(in srgb, var(--foreground) 10%, transparent);
   --dash-good: var(--success);
   --dash-attention: var(--warning);
-  --dash-radius-card: 0px;
-  --dash-radius-control: 0px;
-  --dash-radius-badge: 0px;
+  --dash-radius-card: 12px;
+  --dash-radius-control: 8px;
+  --dash-radius-badge: 999px;
   --dash-title: clamp(24px, 2vw, 27px);
   --dash-section: 15px;
   --dash-value: clamp(27px, 2.4vw, 30px);
@@ -22,7 +22,9 @@
   --dash-space: 8px;
   --dash-gap: 20px;
   --dash-pad: 16px;
-  --dash-shadow: 0 4px 16px #00000008, inset 0 1px 0 #ffffff03;
+  --dash-shadow: 0 1px 2px #0000000a, 0 6px 20px -8px #00000014;
+  --dash-bg-tint: color-mix(in srgb, var(--foreground) 2.5%, var(--background));
+  --dash-brand-soft: color-mix(in srgb, var(--brand) 11%, transparent);
   position: relative;
   isolation: isolate;
   z-index: 1;
@@ -40,7 +42,9 @@
 }
 :is(.dark, .midnight, .oled, .helix, .notion-dark, .chatgpt) .dashboard {
   --dash-bg: #0a0a0a;
-  --dash-card: #101010;
+  --dash-bg-tint: #0a0a0a;
+  --dash-card: #121212;
+  --dash-shadow: 0 1px 2px #00000066;
   --dash-ink: #fff;
   --dash-tertiary: #8a8a8a;
   --dash-line: #ffffff12;
@@ -49,7 +53,7 @@
   --dash-good: #78dba5;
   --dash-attention: #f2c46f;
 }
-.dashboard::before { content: ""; position: absolute; inset: -40px -32px; background: var(--dash-bg); z-index: -1; }
+.dashboard::before { content: ""; position: absolute; inset: -40px -32px; background: var(--dash-bg-tint); z-index: -1; }
 .dashboard::after {
   content: "";
   position: absolute;
@@ -195,3 +199,33 @@
 .dashboard .dash-stat:hover .dash-card { background: color-mix(in srgb, var(--dash-card) 94%, var(--dash-ink)); }
 .dashboard .dash-stat-context { line-height: 1.5; }
 .dashboard .dash-checklist[open] summary > svg { transform: rotate(90deg); }
+
+/* ── Visual refresh (2026-11-14): rounded surfaces, icon chips, context ── */
+.dash-header { align-items: flex-end; }
+.dash-header > .dash-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dashboard .dash-header-actions .dash-button { border-radius: var(--dash-radius-control); }
+.dash-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--dash-tertiary); font-size: 12px; font-weight: 500; }
+.dash-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  color: var(--dash-ink); background: var(--dash-hover); }
+.dash-status-pill > span { width: 6px; height: 6px; border-radius: 50%; background: var(--dash-tertiary); }
+.dash-status-pill[data-open=true] { background: color-mix(in srgb, var(--dash-good) 14%, transparent); }
+.dash-status-pill[data-open=true] > span { background: var(--dash-good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dash-good) 22%, transparent); }
+.dashboard .dash-card { transition: box-shadow 160ms ease-out, border-color 160ms ease-out, background 160ms ease-out; }
+.dashboard .dash-stat:hover .dash-card { border-color: color-mix(in srgb, var(--dash-ink) 16%, transparent); box-shadow: 0 1px 2px #0000000d, 0 10px 28px -10px #0000001f; background: var(--dash-card); }
+.dashboard .dash-card-accent { background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 9%, var(--dash-card)) 0%, var(--dash-card) 60%); border-color: color-mix(in srgb, var(--brand) 28%, var(--dash-line)); }
+.dashboard .dash-stat:hover .dash-card-accent { background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 12%, var(--dash-card)) 0%, var(--dash-card) 60%); }
+.dash-stat-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--dash-radius-control); background: var(--dash-brand-soft); color: var(--brand); }
+.dashboard .dash-stat-icon svg { width: 17px; height: 17px; }
+.dashboard .dash-stat-label { font-size: 12px; }
+.dashboard .dash-stat-value { margin: 10px 0 6px; font-size: clamp(28px, 2.5vw, 32px); }
+.dash-stat-context[data-trend=up] { color: var(--dash-good); font-weight: 500; }
+.dash-stat-context[data-trend=down] { color: var(--danger); font-weight: 500; }
+.dashboard .dash-icon-tile { background: var(--dash-brand-soft); color: var(--brand); }
+.dashboard .dash-quick-action { border-radius: var(--dash-radius-control); }
+.dashboard h2 { font-size: 15px; }
+.dashboard .dash-notice { border: 1px solid color-mix(in srgb, var(--dash-attention) 35%, transparent); }
+@media (max-width: 540px) {
+  .dash-header { align-items: stretch; }
+  .dash-header-actions { width: 100%; }
+  .dash-header-actions .dash-button { flex: 1; }
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { Alert } from "@/components/ui";
+
 import { CSSProperties, FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
@@ -103,7 +105,7 @@ export default function PublicMemberChatPage() {
         {!thread && <div className="mx-auto mt-12 max-w-md text-center"><h2 className="text-2xl font-semibold">How can we help?</h2><p className="mt-2 text-sm text-muted-foreground">Leave a message and our team will reply here.</p></div>}
         {thread?.messages.map((item) => <div key={item.id} className={`flex ${item.direction === "inbound" ? "justify-end" : "justify-start"}`}><p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm ${item.direction === "inbound" ? "bg-[var(--chat-accent)] text-white" : "border border-[var(--border)] bg-background"}`}>{item.body}<time className="mt-1 block text-[10px] opacity-65">{new Date(item.created_at).toLocaleString()}</time></p></div>)}
       </div>
-      {error && <p role="alert" className="mx-6 mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+      <Alert>{error}</Alert>
       {!thread ? <form onSubmit={start} className="grid gap-3 border-t border-[var(--border)] p-5 sm:grid-cols-2">
         <label className="text-xs text-muted-foreground">Your name<input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-[var(--border)] bg-background px-3 text-sm text-foreground" /></label>
         <label className="text-xs text-muted-foreground">Email<input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-[var(--border)] bg-background px-3 text-sm text-foreground" /></label>

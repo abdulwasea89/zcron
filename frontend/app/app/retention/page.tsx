@@ -276,7 +276,7 @@ export default function AttendanceRetentionPage() {
         </div>
 
         {loading ? <div className="flex justify-center p-10"><Spinner label="Loading member retention…" /></div>
-          : error ? <div className="p-6" role="alert"><Alert tone="danger">{error}</Alert><Button variant="secondary" className="mt-3" onClick={() => void refresh()}>Try again</Button></div>
+          : error ? <div className="p-6" role="alert"><Alert inline tone="danger">{error}</Alert><Button variant="secondary" className="mt-3" onClick={() => void refresh()}>Try again</Button></div>
           : view === "risk" ? visibleRisks.length === 0 ? <div className="p-10 text-center"><h3 className="text-sm font-semibold text-foreground">{riskRows.length ? "No matching members" : "No member risk scores yet"}</h3><p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted-foreground">{riskRows.length ? "Try another risk band or search term." : "Risk scores will appear when there are active member records to assess."}</p></div>
           : <>
             <div className="hidden grid-cols-[minmax(150px,1fr)_minmax(180px,0.8fr)_minmax(240px,1.7fr)_minmax(120px,0.7fr)] gap-4 px-5 py-3 text-[10px] font-medium uppercase tracking-widest text-muted-foreground md:grid"><span>Member</span><span>Risk score</span><span>Signals and reasons</span><span>Last visit</span></div>

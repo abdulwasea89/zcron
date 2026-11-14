@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import { Children, isValidElement } from "react";
 import type {
   ButtonHTMLAttributes,
@@ -631,8 +632,44 @@ export function Badge({
 }
 
 /* ── Alert ──────────────────────────────────────────────────────────────── */
-export function Alert({ tone = "danger", children, onDismiss }: { tone?: "danger" | "success" | "warning" | "info"; children: ReactNode; onDismiss?: () => void }) {
-  if (!children) return null;
+/** Plain text of an alert's content, used to de-duplicate its toast. */
+function alertText(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(alertText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return alertText(node.props.children);
+  return "";
+}
+
+/**
+ * Errors and confirmations show as toasts (bottom-right) instead of red or
+ * green bars in the page, so feedback looks the same everywhere and never
+ * shifts the layout. Warnings and info stay inline because they explain the
+ * page rather than report an action. Pass `inline` to keep an error in place,
+ * e.g. next to a "Try again" button on a screen that failed to load.
+ */
+export function Alert({ tone = "danger", children, onDismiss, inline = false }: {
+  tone?: "danger" | "success" | "warning" | "info"; children: ReactNode; onDismiss?: () => void; inline?: boolean;
+}) {
+  const asToast = !inline && (tone === "danger" || tone === "success");
+  const text = alertText(children);
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => { dismissRef.current = onDismiss; }, [onDismiss]);
+
+  useEffect(() => {
+    if (!asToast || !text) return;
+    const show = tone === "danger" ? toast.error : toast.success;
+    // Same message, same toast: re-renders never stack duplicates.
+    show(children, {
+      id: `alert:${tone}:${text}`,
+      onDismiss: () => dismissRef.current?.(),
+      onAutoClose: () => dismissRef.current?.(),
+    });
+    // `children` is described by `text`; re-firing on identity changes would spam.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asToast, tone, text]);
+
+  if (!children || asToast) return null;
   const tones: Record<string, string> = {
     danger: "bg-danger-bg text-danger border-danger-border",
     success: "bg-success-bg text-success border-success-border",

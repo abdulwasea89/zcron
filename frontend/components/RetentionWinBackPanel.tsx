@@ -113,7 +113,7 @@ export function RetentionWinBackPanel() {
   }
 
   if (loading) return <div className="flex justify-center border border-[var(--border)] bg-card p-10"><Spinner label="Loading win-back and celebrations…" /></div>;
-  if (error) return <div role="alert" className="border border-[var(--border)] bg-card p-5"><Alert tone="danger">{error}</Alert><Button variant="secondary" className="mt-3" onClick={() => { setLoading(true); void load(); }}>Try again</Button></div>;
+  if (error) return <div role="alert" className="border border-[var(--border)] bg-card p-5"><Alert inline tone="danger">{error}</Alert><Button variant="secondary" className="mt-3" onClick={() => { setLoading(true); void load(); }}>Try again</Button></div>;
 
   return <div className="space-y-6">
     <section className="border border-[var(--border)] bg-card">
