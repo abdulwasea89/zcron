@@ -40,7 +40,7 @@ from app.schemas.auth import (
 from app.services import auth_service, members_service, mfa_service
 from app.services.audit_service import record_audit
 from app.schemas.members import MemberProfileUpdate
-from app.schemas.common import Message
+from app.schemas.common import Message, VerifyEmailOut
 
 router = APIRouter()
 
@@ -190,7 +190,7 @@ async def register_owner(data: OwnerRegisterStart, session: AsyncSession = Depen
     return Message(message="Verification code sent to your email.")
 
 
-@router.post("/verify-email", response_model=Message)
+@router.post("/verify-email", response_model=VerifyEmailOut)
 async def verify_email(data: EmailVerifyRequest, session: AsyncSession = Depends(get_session)):
     user = await auth_service.verify_email(session, data.email, data.code)
     from app.services.organizations_service import start_owner_onboarding

@@ -146,7 +146,7 @@ async def onboarding_checkout(
     if price is None:
         raise HTTPException(status_code=422, detail="This plan requires a custom contract.")
     checkout_fingerprint = hashlib.sha256(
-        f"{customer_id}\0{data.tier.value}\0{int(price * 100)}\0usd\0{settings.frontend_url}".encode("utf-8")
+        f"{customer_id}\0{data.tier.value}\0{int(price * 100)}\0usd\0{settings.frontend_url}\0{data.return_to}".encode("utf-8")
     ).hexdigest()[:20]
     checkout = None
     checkout_phase = "retrieve existing checkout"
@@ -155,7 +155,8 @@ async def onboarding_checkout(
             prior = await platform_stripe.retrieve_checkout_session(org.stripe_onboarding_session_id)
             if (prior and prior.status == "open" and prior.metadata
                     and prior.metadata.get("organization_id") == org.id
-                    and prior.metadata.get("tier") == data.tier.value):
+                    and prior.metadata.get("tier") == data.tier.value
+                    and prior.metadata.get("return_to", "web") == data.return_to):
                 checkout = prior
             elif prior and prior.status == "open":
                 checkout_phase = "expire prior checkout"
@@ -165,7 +166,7 @@ async def onboarding_checkout(
             org.stripe_onboarding_attempt += 1
             checkout = await platform_stripe.create_saas_checkout(
                 customer_id=customer_id, org_id=org.id, tier=data.tier.value,
-                amount_cents=int(price * 100), currency="usd",
+                amount_cents=int(price * 100), currency="usd", app_return=data.return_to == "mobile",
                 idempotency_key=(
                     f"saas-onboarding-{org.id}-{checkout_fingerprint}-"
                     f"{org.stripe_onboarding_attempt}"

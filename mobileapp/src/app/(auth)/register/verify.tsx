@@ -12,7 +12,7 @@ import { OWNER_FLOW, flowPosition } from "@/lib/flow";
 import type { Message } from "@/types/api";
 
 export default function VerifyEmail() {
-  const { email, setVerified } = useRegisterStore();
+  const { email, setVerified, setOnboarding } = useRegisterStore();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,11 @@ export default function VerifyEmail() {
     setError(null);
     setLoading(true);
     try {
-      await api.post<Message>("/auth/verify-email", { email, code: value });
+      const res = await api.post<Message & { access_token: string; refresh_token: string; organization_id: string }>(
+        "/auth/verify-email", { email, code: value },
+      );
+      // Kept for the payment step only: the setup workspace is locked until paid.
+      setOnboarding({ accessToken: res.access_token, refreshToken: res.refresh_token, orgId: res.organization_id });
       setVerified();
       router.push("/(auth)/register/gym-details");
     } catch (e) {

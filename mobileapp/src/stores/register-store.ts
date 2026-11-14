@@ -45,7 +45,12 @@ const EMPTY_DRAFT: OwnerDraft = {
   emergency_contact: "",
 };
 
+/** Session on the owner's locked setup workspace, from email verification.
+ *  Used only to pay; the app signs in for real once payment is confirmed. */
+export type OnboardingSession = { accessToken: string; refreshToken: string; orgId: string };
+
 interface RegisterState {
+  onboarding: OnboardingSession | null;
   email: string;
   fullName: string;
   verifiedAt: string | null;
@@ -59,6 +64,7 @@ interface RegisterActions {
   /** Merge one screen's fields into the in-progress owner form. */
   patchDraft: (patch: Partial<OwnerDraft>) => void;
   setVerified: () => void;
+  setOnboarding: (session: OnboardingSession | null) => void;
   setGymDetails: (details: GymDetails) => void;
   setTier: (tier: "starter" | "pro" | "enterprise") => void;
   reset: () => void;
@@ -67,6 +73,7 @@ interface RegisterActions {
 export const useRegisterStore = create<RegisterState & RegisterActions>()(
   persist(
     (set) => ({
+      onboarding: null,
       email: "",
       fullName: "",
       verifiedAt: null,
@@ -74,6 +81,7 @@ export const useRegisterStore = create<RegisterState & RegisterActions>()(
       selectedTier: null,
       draft: EMPTY_DRAFT,
 
+      setOnboarding: (onboarding) => set({ onboarding }),
       setAccount: (email, fullName) => set({ email, fullName }),
       patchDraft: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
       setVerified: () => set({ verifiedAt: new Date().toISOString() }),
@@ -81,6 +89,7 @@ export const useRegisterStore = create<RegisterState & RegisterActions>()(
       setTier: (selectedTier) => set({ selectedTier }),
       reset: () =>
         set({
+          onboarding: null,
           email: "",
           fullName: "",
           verifiedAt: null,
@@ -93,6 +102,7 @@ export const useRegisterStore = create<RegisterState & RegisterActions>()(
       name: "register-storage",
       storage: createJSONStorage(() => storage),
       partialize: (state) => ({
+        onboarding: state.onboarding,
         email: state.email,
         fullName: state.fullName,
         verifiedAt: state.verifiedAt,

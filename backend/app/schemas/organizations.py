@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from datetime import date
 import re
@@ -82,6 +84,9 @@ class OwnerOnboardingRequest(BaseModel):
     emergency_contact: str | None = Field(default=None, max_length=120)
     details: GymDetails
     tier: SaasTier
+    # Where Stripe Checkout returns: the web app, or the mobile app via
+    # /checkout/return, which hands the result back to the app's URL scheme.
+    return_to: Literal["web", "mobile"] = "web"
 
     @field_validator("full_name")
     @classmethod

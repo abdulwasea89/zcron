@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View, useColorScheme } from "react-native";
 import { Text } from "heroui-native";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -13,12 +14,14 @@ import { useAuthStore } from "@/stores/auth-store";
 import { getPalette } from "@/lib/theme";
 import { capitalize, getIndustry } from "@/lib/industries";
 import { OWNER_FLOW, flowPosition } from "@/lib/flow";
-import type { RegisterGymResponse } from "@/types/api";
+
+/** Where /checkout/return hands control back to the app (app.json "scheme"). */
+const CHECKOUT_RETURN = "mobileapp://checkout-return";
 
 const TIER_PRICES: Record<string, string> = {
   starter: "$29",
   pro: "$79",
-  enterprise: "Custom",
+  enterprise: "Contact sales",
 };
 
 /** One line of the order summary. */
@@ -48,7 +51,7 @@ function SummaryRow({
 }
 
 export default function PaymentScreen() {
-  const { email, gymDetails, selectedTier, reset } = useRegisterStore();
+  const { email, gymDetails, selectedTier, onboarding, draft, reset } = useRegisterStore();
   const { setSession } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,37 +64,72 @@ export default function PaymentScreen() {
   }
 
   const handlePay = async () => {
+    if (!onboarding) {
+      setError("Your verification expired. Verify your email again to continue.");
+      return;
+    }
     setError(null);
     setLoading(true);
+    // The setup workspace's own session: the app is not signed in until paid.
+    const headers = {
+      Authorization: `Bearer ${onboarding.accessToken}`,
+      "X-Organization-Id": onboarding.orgId,
+    };
+    const optional = (value: string) => (value.trim() ? value.trim() : null);
     try {
-      const res = await api.post<RegisterGymResponse>(
-        "/organizations/register",
+      // 1. Stripe-hosted Checkout: the card is entered on Stripe, never here.
+      const checkout = await api.post<{ checkout_url: string; session_id: string }>(
+        "/organizations/onboarding/checkout",
         {
-          owner_email: email,
+          full_name: draft.full_name || email,
+          phone: optional(draft.phone),
+          cnic: optional(draft.cnic),
+          occupation: optional(draft.occupation),
+          education: optional(draft.education),
+          address: optional(draft.address),
+          city: optional(draft.city),
+          date_of_birth: optional(draft.date_of_birth),
+          gender: optional(draft.gender),
+          emergency_contact: optional(draft.emergency_contact),
           details: gymDetails,
           tier: selectedTier,
-          // The card itself is collected by Stripe, not by this screen. Until
-          // that handoff exists the backend accepts its stub token.
-          payment_token: "tok_stub",
+          return_to: "mobile",
         },
-        { idempotent: true },
+        { headers },
       );
+      const browser = await WebBrowser.openAuthSessionAsync(checkout.checkout_url, CHECKOUT_RETURN);
+      const cancelled = browser.type === "success" && browser.url.includes("result=cancelled");
+      if (cancelled) {
+        setError("Payment was cancelled. No charge was made.");
+        return;
+      }
 
+      // 2. The server asks Stripe whether this session was paid; only then
+      //    does the workspace unlock. Closing the browser early is handled the
+      //    same way: if Stripe says it is paid, setup completes.
+      try {
+        await api.post("/organizations/onboarding/confirm", { session_id: checkout.session_id }, { headers });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 402) {
+          setError("Stripe hasn't confirmed the payment yet. If you completed it, wait a moment and tap again.");
+          return;
+        }
+        throw e;
+      }
+
+      // 3. Paid: sign in to the now-active workspace.
+      const me = await api.get<{ user_id: string; org_id: string; role: string; member_id: string | null }>(
+        "/auth/me", headers,
+      );
       setSession(
-        { accessToken: res.access_token, refreshToken: res.refresh_token },
-        {
-          user_id: res.organization.id,
-          email,
-          role: "owner",
-          org_id: res.organization.id,
-        },
+        { accessToken: onboarding.accessToken, refreshToken: onboarding.refreshToken },
+        { user_id: me.user_id, email, role: "owner", org_id: me.org_id, member_id: me.member_id },
       );
-
       reset();
       router.replace("/(admin)/dashboard");
     } catch (e) {
       if (e instanceof ApiError) setError(e.message);
-      else setError("Payment failed. Please try again.");
+      else setError("Payment couldn't start. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -134,8 +172,7 @@ export default function PaymentScreen() {
       <View className="mt-5 flex-row items-start gap-3 rounded-2xl bg-surface p-4">
         <Icon name="lock.fill" android="lock" size={17} color={p.muted} />
         <Text type="body-sm" color="muted" className="flex-1">
-          Card details are entered on Stripe's secure page — this app never sees or stores your
-          card number.
+          {"You'll enter your card on Stripe's secure checkout page. This app never sees or stores your card number."}
         </Text>
       </View>
 

@@ -117,14 +117,21 @@ class StripePlatform:
 
     async def create_saas_checkout(
         self, *, customer_id: str, org_id: str, tier: str, amount_cents: int,
-        currency: str, idempotency_key: str, billing_return: bool = False,
+        currency: str, idempotency_key: str, billing_return: bool = False, app_return: bool = False,
     ) -> CheckoutSession:
-        """Hosted recurring checkout; card data is collected and tokenized by Stripe."""
+        """Hosted recurring checkout; card data is collected and tokenized by Stripe.
+
+        ``app_return`` sends the customer to the web ``/checkout/return`` page,
+        which hands the result back to the mobile app's URL scheme.
+        """
         if not self.live or _stripe is None:
             raise RuntimeError("Stripe test/live secret key is required for real checkout.")
-        return_path = "/app/billing" if billing_return else "/app"
-        success_query = "billing=success" if billing_return else "onboarding=success"
-        cancel_query = "billing=cancelled" if billing_return else "onboarding=payment-cancelled"
+        if app_return:
+            return_path, success_query, cancel_query = "/checkout/return", "result=success", "result=cancelled"
+        else:
+            return_path = "/app/billing" if billing_return else "/app"
+            success_query = "billing=success" if billing_return else "onboarding=success"
+            cancel_query = "billing=cancelled" if billing_return else "onboarding=payment-cancelled"
         session = _stripe.checkout.Session.create(
             mode="subscription",
             payment_method_types=["card"],
@@ -140,7 +147,7 @@ class StripePlatform:
             success_url=f"{settings.frontend_url}{return_path}?{success_query}&session_id={{CHECKOUT_SESSION_ID}}",
             cancel_url=f"{settings.frontend_url}{return_path}?{cancel_query}",
             client_reference_id=org_id,
-            metadata={"organization_id": org_id, "tier": tier},
+            metadata={"organization_id": org_id, "tier": tier, "return_to": "mobile" if app_return else "web"},
             subscription_data={"metadata": {"organization_id": org_id, "tier": tier}},
             billing_address_collection="auto",
             allow_promotion_codes=False,
