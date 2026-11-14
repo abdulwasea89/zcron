@@ -20,7 +20,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent import service as agent_service
-from app.agent import workflows
+from app.agent import sources, workflows
+from app.agent.swarm.types import STATUS_DONE
 from app.api.deps import get_session, require_capability
 from app.core.permissions import Capability
 from app.core.tenancy import IDEMPOTENCY_HEADER, TenantContext
@@ -152,6 +153,17 @@ def _save_agent(steps: list[dict], event: dict) -> None:
             step.update(event)
             return
     steps.append({"type": "agent", **event})
+
+
+def _save_sources(steps: list[dict], new: list[dict]) -> list[dict]:
+    """Keep one ``sources`` step per turn so citations survive a reload."""
+
+    for step in steps:
+        if step.get("type") == "sources":
+            return sources.merge_sources(step["items"], new)
+    step = {"type": "sources", "items": sources.merge_sources([], new)}
+    steps.append(step)
+    return step["items"]
 
 
 def _save_swarm_stats(steps: list[dict], event: dict) -> None:
@@ -501,6 +513,7 @@ async def _generate(
     interrupted: dict | None = None
     message_id: str | None = None
     cancelled = False
+    agent_domains: dict[str, str] = {}
 
     try:
         async for frame in agent_service.stream_run(
@@ -531,12 +544,20 @@ async def _generate(
             elif "tool_result" in frame:
                 _finish_tool(steps, frame["tool_result"])
                 yield _sse(frame)
+            elif "sources" in frame:
+                yield _sse({"sources": _save_sources(steps, frame["sources"])})
             elif "agent_start" in frame:
+                if frame["agent_start"].get("domain"):
+                    agent_domains[frame["agent_start"]["id"]] = frame["agent_start"]["domain"]
                 _save_agent(steps, dict(frame["agent_start"]))
                 yield _sse(frame)
             elif "agent_done" in frame:
                 _save_agent(steps, dict(frame["agent_done"]))
                 yield _sse(frame)
+                # A swarm specialist that answered read its area's data: cite it.
+                area = sources.area_source(agent_domains.get(frame["agent_done"].get("id"), ""))
+                if area and frame["agent_done"].get("status") == STATUS_DONE:
+                    yield _sse({"sources": _save_sources(steps, [area])})
             elif "swarm_stats" in frame:
                 _save_swarm_stats(steps, dict(frame["swarm_stats"]))
                 yield _sse(frame)

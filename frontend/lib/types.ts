@@ -767,7 +767,23 @@ export type AssistantStep =
       done?: boolean;
     }
   | AssistantAgentStep
-  | AssistantSwarmStep;
+  | AssistantSwarmStep
+  | AssistantSourcesStep;
+
+/** A record or page an answer read: shown under the answer as a citation. */
+export interface AssistantSource {
+  kind: "member" | "payment" | "receipt" | "plan" | "class" | "payroll_run" | "payroll_entry" | "page" | "area";
+  id: string;
+  label: string;
+  href: string;
+  /** When the data was read (UTC ISO). */
+  at: string;
+}
+
+export interface AssistantSourcesStep {
+  type: "sources";
+  items: AssistantSource[];
+}
 
 /** What a swarm turn cost (ADR 019), as one step for the whole turn.
  *
@@ -899,6 +915,7 @@ export type AssistantFrame =
       };
     }
   | { swarm_stats: Omit<AssistantSwarmStep, "type"> }
+  | { sources: AssistantSource[] }
   | { interrupt: { id: string | null; value: unknown }; awaiting_approval?: true }
   | { done: true; message_id: string | null; title: string | null }
   | { error: string };

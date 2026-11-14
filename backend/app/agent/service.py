@@ -28,6 +28,7 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.checkpointer import get_checkpointer
+from app.agent.sources import sources_from_tool
 from app.agent.context import AgentContext, bind_context, clear_context
 from app.agent.graph import build_graph
 from app.agent.prompts import build_system_prompt
@@ -158,6 +159,10 @@ def _frames_from_update(data: dict) -> list[dict]:
                         }
                     }
                 )
+                # Citations: the records this tool read, so the answer can link them.
+                cited = sources_from_tool(message.name or "", str(message.content))
+                if cited:
+                    frames.append({"sources": cited})
     return frames
 
 

@@ -158,6 +158,12 @@ export function ChatPanel({
           } else if ("agent_done" in frame) {
             settleAgent(stepsRef.current, frame.agent_done);
             setSteps([...stepsRef.current]);
+          } else if ("sources" in frame) {
+            // The server sends the turn's full, de-duplicated citation list.
+            const existing = stepsRef.current.find((s) => s.type === "sources");
+            if (existing && existing.type === "sources") existing.items = frame.sources;
+            else stepsRef.current.push({ type: "sources", items: frame.sources });
+            setSteps([...stepsRef.current]);
           } else if ("swarm_stats" in frame) {
             saveSwarmStats(stepsRef.current, frame.swarm_stats);
             setSteps([...stepsRef.current]);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { AgentTree } from "./AgentTree";
 import { AssistantBot } from "./AssistantBot";
@@ -8,6 +9,7 @@ import { ThinkingOrb } from "./ThinkingOrb";
 import { Markdown } from "./Markdown";
 import { randomThinkingWord } from "@/lib/thinkingWords";
 import type {
+  AssistantSource,
   AssistantAgentStep,
   AssistantMessageOut,
   AssistantStep,
@@ -166,6 +168,7 @@ function Turn({
         <ActivityPanel steps={message.steps} answerStarted={false} />
       )}
       <Bubble message={message} />
+      <SourcesBlock sources={message.steps?.find((s) => s.type === "sources")?.items ?? []} />
       {onFeedback && <Feedback message={message} onFeedback={onFeedback} />}
     </div>
   );
@@ -294,7 +297,7 @@ function ActivityPanel({
                 tree goes first, then the rest. */}
             {agentSteps.length > 0 && <AgentTree steps={agentSteps} />}
             {steps.map((step, i) =>
-              step.type === "agent" || step.type === "swarm" ? null : step.type === "thinking" ? (
+              step.type === "agent" || step.type === "swarm" || step.type === "sources" ? null : step.type === "thinking" ? (
                 <ThinkingBlock key={`t-${i}`} text={step.text} />
               ) : (
                 <ToolStep key={`s-${i}`} step={step} />
@@ -399,6 +402,45 @@ function toolLabel(name: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+/** Where an answer's numbers came from: records and pages, with read time.
+ *  Lets the owner tell confirmed data from the model's wording, and open it. */
+function SourcesBlock({ sources }: { sources: AssistantSource[] }) {
+  if (sources.length === 0) return null;
+  const latest = sources.reduce((max, s) => (s.at > max ? s.at : max), sources[0].at);
+  const readAt = new Date(latest).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (
+    <div className="mt-2 max-w-[85%]">
+      <p className="mb-1.5 text-[11px] text-muted-foreground">
+        Sources · live workspace data read at {readAt}
+      </p>
+      <ul className="flex flex-wrap gap-1.5" aria-label="Sources">
+        {sources.map((source) => (
+          <li key={`${source.kind}:${source.id}`}>
+            <Link
+              href={source.href}
+              title={`Read ${new Date(source.at).toLocaleString()}`}
+              className="inline-flex max-w-[16rem] items-center gap-1 truncate rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] text-[var(--foreground)] transition-colors hover:border-brand/50 hover:text-brand"
+            >
+              <span className="text-muted-foreground">{SOURCE_KIND[source.kind] ?? "Record"}</span>
+              <span className="truncate">{source.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const SOURCE_KIND: Record<AssistantSource["kind"], string> = {
+  member: "Member", payment: "Payment", receipt: "Receipt", plan: "Plan", class: "Class",
+  payroll_run: "Payroll", payroll_entry: "Payroll", page: "Page", area: "Data",
+};
+
+function argLabel(key: string): string {
+  const spaced = key.replace(/_id$/, "").replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 /** The human-in-the-loop gate: nothing is written until the user approves. */
 function ApprovalCard({
   approval,
@@ -407,7 +449,14 @@ function ApprovalCard({
   approval: Approval;
   onDecide: (approved: boolean) => void;
 }) {
-  const value = approval.value as { summary?: string } | null;
+  const [deciding, setDeciding] = useState<boolean | null>(null);
+  const value = approval.value as { summary?: string; action?: string; args?: Record<string, unknown> } | null;
+  const details = Object.entries(value?.args ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== "");
+  const decide = (approved: boolean) => {
+    if (deciding !== null) return; // one answer per proposal: no double submits
+    setDeciding(approved);
+    onDecide(approved);
+  };
   return (
     <div className="flex justify-start">
       <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-brand/30 bg-brand/5 px-4 py-3">
@@ -417,11 +466,23 @@ function ApprovalCard({
         <p className="mt-1 text-sm leading-6 text-[var(--foreground)]">
           {value?.summary ?? "Approve this action?"}
         </p>
+        {details.length > 0 && (
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-[var(--surface)] px-3 py-2 text-xs">
+            {value?.action && <><dt className="text-muted-foreground">Action</dt><dd className="font-medium">{toolLabel(value.action)}</dd></>}
+            {details.map(([key, v]) => (
+              <Fragment key={key}>
+                <dt className="text-muted-foreground">{argLabel(key)}</dt>
+                <dd className="break-all font-mono">{String(v)}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        )}
+        <p className="mt-2 text-[11px] text-muted-foreground">Nothing changes until you approve. Approved actions are recorded in the audit log.</p>
         <div className="mt-3 flex gap-2">
-          <Button onClick={() => onDecide(true)}>
+          <Button onClick={() => decide(true)} loading={deciding === true} disabled={deciding !== null}>
             Approve
           </Button>
-          <Button variant="secondary" onClick={() => onDecide(false)}>
+          <Button variant="secondary" onClick={() => decide(false)} disabled={deciding !== null}>
             Reject
           </Button>
         </div>
