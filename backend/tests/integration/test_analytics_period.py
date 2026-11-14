@@ -33,12 +33,12 @@ async def _gym(client, monkeypatch, email):
     return headers, org_id
 
 
-async def _member(db, org_id, email, name, joined=None, status=MemberStatus.ACTIVE):
+async def _member(db, org_id, email, name, joined=None, status=MemberStatus.ACTIVE, added=None):
     user = User(email=email, full_name=name, hashed_password="x")
     db.add(user)
     await db.flush()
     member = OrganizationMember(organization_id=org_id, user_id=user.id, role=Role.MEMBER,
-                                member_status=status, joined_at=joined)
+                                member_status=status, joined_at=joined, created_at=added or joined)
     db.add(member)
     await db.flush()
     return member
@@ -57,6 +57,8 @@ async def test_period_report_compares_windows_on_a_cash_basis(client, db, monkey
     org.timezone = "America/New_York"
     a = await _member(db, org_id, "a@m.com", "Ana", joined=datetime(2026, 11, 3, 15))
     b = await _member(db, org_id, "b@m.com", "Ben", joined=datetime(2026, 10, 10, 15))
+    # Imported in November, never activated: added but not started.
+    await _member(db, org_id, "c@m.com", "Cara", status=MemberStatus.PENDING_ACTIVATION, added=datetime(2026, 11, 2, 15))
     plan = MembershipPlan(organization_id=org_id, name="Monthly", price=100)
     db.add(plan)
     await db.flush()
@@ -109,7 +111,8 @@ async def test_period_report_compares_windows_on_a_cash_basis(client, db, monkey
     assert len(usd["trend"]) == 30
     assert trend["2026-11-05"]["net"] == "100.00" and trend["2026-11-20"]["net"] == "-60.00"
     assert trend["2026-11-30"]["previous_label"] == "2026-10-31" and trend["2026-11-30"]["previous_net"] == "25.00"
-    assert body["members"]["current"] == {"new_members": 1, "ended_memberships": 1, "visits": 2, "unique_visitors": 1}
+    assert body["members"]["current"] == {"new_members": 2, "started_memberships": 1, "ended_memberships": 1,
+                                          "visits": 2, "unique_visitors": 1}
     assert body["members"]["previous"]["new_members"] == 1
     assert body["active_members_now"] == 2
 
@@ -136,7 +139,7 @@ async def test_period_report_compares_windows_on_a_cash_basis(client, db, monkey
     assert [(m["name"], m["plan_name"], m["status"]) for m in ended["members"]] == [("Ben", "Monthly", "expired")]
     new = (await client.get("/api/v1/analytics/period/members?date_from=2026-11-01&date_to=2026-11-30&kind=new",
                             headers=headers)).json()
-    assert [m["name"] for m in new["members"]] == ["Ana"]
+    assert [(m["name"], m["status"]) for m in new["members"]] == [("Ana", "active"), ("Cara", "pending_activation")]
     audits = (await db.execute(select(AuditLog.action).where(AuditLog.organization_id == org_id,
                                                              AuditLog.action.like("analytics.%")))).scalars().all()
     assert "analytics.payments_drilldown_viewed" in audits and "analytics.members_drilldown_viewed" in audits

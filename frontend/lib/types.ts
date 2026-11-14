@@ -264,6 +264,7 @@ export interface PeriodTrendPoint {
 
 export interface PeriodMemberCounts {
   new_members: number;
+  started_memberships: number;
   ended_memberships: number;
   visits: number;
   unique_visitors: number;

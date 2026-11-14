@@ -144,14 +144,15 @@ function change(current: number, previous: number | null | undefined, higherIsBe
   return { text: `${up ? "↑" : "↓"} ${Math.abs(pct).toFixed(Math.abs(pct) < 10 ? 1 : 0)}%`, tone: up === higherIsBetter ? "good" : "bad" };
 }
 
-function Kpi({ label, value, previous, delta, onOpen, accent }: {
+function Kpi({ label, value, previous, delta, onOpen, accent, note }: {
   label: string; value: string; previous?: string | null; delta: { text: string; tone: Tone } | null;
-  onOpen?: () => void; accent?: boolean;
+  onOpen?: () => void; accent?: boolean; note?: string;
 }) {
   const body = (
     <>
       <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{label}</span>
       <span className="block text-[22px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{value}</span>
+      {note && <span className="mt-1.5 block text-xs text-muted-foreground">{note}</span>}
       {delta && (
         <span className="mt-2.5 block text-xs">
           <span className={delta.tone === "good" ? "text-success" : delta.tone === "bad" ? "text-danger" : "text-muted-foreground"}>{delta.text}</span>
@@ -299,7 +300,7 @@ export default function AnalyticsPage() {
       {error && report && <div className="mb-4"><Alert onDismiss={() => setError("")}>{error}</Alert></div>}
 
       {report === null ? (
-        error ? <section className="border border-border bg-card p-6"><Alert>{error}</Alert><Button className="mt-4" onClick={() => void load(period)}>Try again</Button></section> : <Spinner label="Loading analytics…" />
+        error ? <section className="border border-border bg-card p-6"><Alert inline>{error}</Alert><Button className="mt-4" onClick={() => void load(period)}>Try again</Button></section> : <Spinner label="Loading analytics…" />
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -314,6 +315,7 @@ export default function AnalyticsPage() {
               delta={comparing ? change(Number(cur?.refunds ?? 0), prev ? Number(prev.refunds) : 0, false) : null}
               previous={comparing ? fmt(Number(prev?.refunds ?? 0)) : null} />
             <Kpi label="New members" value={String(membersCur?.new_members ?? 0)}
+              note={`${membersCur?.started_memberships ?? 0} started a membership`}
               delta={comparing ? change(membersCur?.new_members ?? 0, membersPrev?.new_members) : null}
               previous={comparing && membersPrev ? String(membersPrev.new_members) : null}
               onOpen={() => openMembers("new")} />

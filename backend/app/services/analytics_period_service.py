@@ -146,7 +146,12 @@ async def _refund_rows(session: AsyncSession, org_id: str, start: datetime, end:
 
 
 async def _member_counts(session: AsyncSession, org_id: str, start: datetime, end: datetime) -> dict:
+    # New = members added (sign-up, invite, or import); started = first membership began.
     new = (await session.execute(select(func.count()).select_from(OrganizationMember).where(
+        OrganizationMember.organization_id == org_id, OrganizationMember.role == Role.MEMBER,
+        OrganizationMember.created_at >= start, OrganizationMember.created_at < end,
+    ))).scalar_one()
+    started = (await session.execute(select(func.count()).select_from(OrganizationMember).where(
         OrganizationMember.organization_id == org_id, OrganizationMember.role == Role.MEMBER,
         OrganizationMember.joined_at >= start, OrganizationMember.joined_at < end,
     ))).scalar_one()
@@ -159,7 +164,7 @@ async def _member_counts(session: AsyncSession, org_id: str, start: datetime, en
     visits, visitors = (await session.execute(select(func.count(), func.count(func.distinct(Attendance.member_id))).where(
         Attendance.organization_id == org_id, Attendance.checked_in_at >= start, Attendance.checked_in_at < end,
     ))).one()
-    return {"new_members": int(new or 0), "ended_memberships": int(ended or 0),
+    return {"new_members": int(new or 0), "started_memberships": int(started or 0), "ended_memberships": int(ended or 0),
             "visits": int(visits or 0), "unique_visitors": int(visitors or 0)}
 
 
@@ -262,7 +267,7 @@ async def period_report(session: AsyncSession, *, org_id: str, date_from: date, 
         "currencies": currencies, "members": members, "active_members_now": int(active_now or 0),
         "basis": ("Cash basis in the gym's time zone. Payments count on the day they were collected, including "
                   "payments refunded later; refunds count on the day they happened. Net = collected - refunded. "
-                  "New members = memberships started in the period; ended = memberships that expired or were "
+                  "New members = members added in the period by sign-up, invite, or import; started = first membership began; ended = memberships that expired or were "
                   "cancelled in the period. Currencies are never combined."),
     }
 
@@ -342,11 +347,13 @@ async def member_details(session: AsyncSession, *, org_id: str, date_from: date,
     org = await session.get(Organization, org_id)
     start, end = utc_bounds(date_from, date_to, _zone(org.timezone if org else None))
     if kind == "new":
-        rows = (await session.execute(select(OrganizationMember.id, OrganizationMember.joined_at).where(
+        rows = (await session.execute(select(
+            OrganizationMember.id, OrganizationMember.created_at, OrganizationMember.member_status,
+        ).where(
             OrganizationMember.organization_id == org_id, OrganizationMember.role == Role.MEMBER,
-            OrganizationMember.joined_at >= start, OrganizationMember.joined_at < end,
-        ).order_by(OrganizationMember.joined_at.desc()))).all()
-        items = [(mid, at, None, None) for mid, at in rows]
+            OrganizationMember.created_at >= start, OrganizationMember.created_at < end,
+        ).order_by(OrganizationMember.created_at.desc()))).all()
+        items = [(mid, at, status.value, None) for mid, at, status in rows]
     else:
         ended_at = func.coalesce(Subscription.cancelled_at, Subscription.current_period_end)
         rows = (await session.execute(select(Subscription.member_id, ended_at, Subscription.status, MembershipPlan.name)
