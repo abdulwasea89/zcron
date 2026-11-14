@@ -16,8 +16,36 @@ import httpx
 from app.core.constants import Channel
 
 
+TELEGRAM_TEXT_LIMIT = 4096
+INSTAGRAM_TEXT_LIMIT_BYTES = 1000
+# Meta error codes worth explaining to staff; anything else uses Meta's text.
+_META_ERRORS = {
+    190: "the access token expired or was revoked. Reconnect the channel in Settings",
+    10: "the app lacks messaging permission, or the 24-hour reply window has closed",
+    200: "the app lacks messaging permission for this account",
+    551: "this person is not available to receive messages right now",
+}
+
+
 class InboxDeliveryError(RuntimeError):
     """A provider is unavailable or rejected an outbound message."""
+
+
+def _meta_message_id(response: httpx.Response, label: str) -> str | None:
+    """Return Meta's message_id, or raise with a reason staff can act on."""
+
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    if response.status_code >= 400 or not isinstance(payload, dict) or "error" in payload:
+        error = payload.get("error") if isinstance(payload, dict) else None
+        code = error.get("code") if isinstance(error, dict) else None
+        reason = _META_ERRORS.get(code) if isinstance(code, int) else None
+        if reason is None and isinstance(error, dict) and error.get("message"):
+            reason = str(error["message"])[:160]
+        raise InboxDeliveryError(f"Meta did not accept the {label} message" + (f": {reason}." if reason else "."))
+    return str(payload.get("message_id") or "") or None
 
 
 @dataclass(frozen=True)
@@ -101,16 +129,19 @@ async def deliver(channel: Channel, recipient: str, body: str, credentials: dict
         token = (credentials or {}).get("bot_token")
         if not token:
             raise InboxDeliveryError("Telegram delivery is not configured.")
+        # Bot API sendMessage: text is 1-4096 characters.
+        if len(body) > TELEGRAM_TEXT_LIMIT:
+            raise InboxDeliveryError(f"Telegram messages are limited to {TELEGRAM_TEXT_LIMIT} characters.")
         try:
             async with httpx.AsyncClient(timeout=15) as client:
                 response = await client.post(
                     f"https://api.telegram.org/bot{token}/sendMessage",
                     json={"chat_id": recipient, "text": body},
                 )
-            response.raise_for_status()
             payload = response.json()
-            if not payload.get("ok"):
-                raise InboxDeliveryError("Telegram did not accept the message.")
+            if response.status_code >= 400 or not payload.get("ok"):
+                description = str(payload.get("description") or "").strip()
+                raise InboxDeliveryError(f"Telegram did not accept the message{': ' + description[:160] if description else '.'}")
             return DeliveryReceipt(str(payload["result"]["message_id"]))
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
             raise InboxDeliveryError("Telegram did not accept the message.") from exc
@@ -131,23 +162,46 @@ async def deliver(channel: Channel, recipient: str, body: str, credentials: dict
         except httpx.HTTPError as exc:
             raise InboxDeliveryError("LINE did not accept the message.") from exc
 
-    if channel in (Channel.INSTAGRAM, Channel.MESSENGER):
-        sender_id = (credentials or {}).get("sender_id")
+    if channel == Channel.MESSENGER:
+        page_id = (credentials or {}).get("sender_id")
         token = (credentials or {}).get("page_access_token")
-        if not (sender_id and token):
-            raise InboxDeliveryError(f"{channel.value.title()} is not connected for this workspace.")
+        if not (page_id and token):
+            raise InboxDeliveryError("Messenger is not connected for this workspace.")
+        from app.core.config import settings
+        # Send API: POST /{PAGE-ID}/messages with a Page access token. A staff
+        # reply to an inbound message is messaging_type RESPONSE, which Meta
+        # only accepts inside the standard messaging window.
         try:
-            from app.core.config import settings
             async with httpx.AsyncClient(timeout=15) as client:
                 response = await client.post(
-                    f"https://graph.facebook.com/{settings.inbox_meta_graph_version}/{sender_id}/messages",
+                    f"https://graph.facebook.com/{settings.inbox_meta_graph_version}/{page_id}/messages",
                     params={"access_token": token},
+                    json={"recipient": {"id": recipient}, "messaging_type": "RESPONSE", "message": {"text": body}},
+                )
+        except httpx.HTTPError as exc:
+            raise InboxDeliveryError("Meta did not accept the Messenger message.") from exc
+        return DeliveryReceipt(_meta_message_id(response, "Messenger"))
+
+    if channel == Channel.INSTAGRAM:
+        ig_id = (credentials or {}).get("sender_id")
+        token = (credentials or {}).get("access_token") or (credentials or {}).get("page_access_token")
+        if not (ig_id and token):
+            raise InboxDeliveryError("Instagram is not connected for this workspace.")
+        if len(body.encode("utf-8")) > INSTAGRAM_TEXT_LIMIT_BYTES:
+            raise InboxDeliveryError("Instagram messages are limited to 1000 bytes. Shorten the reply.")
+        from app.core.config import settings
+        # Instagram API with Instagram Login: POST graph.instagram.com/{IG_ID}/messages
+        # with an Instagram User access token as a bearer token.
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                response = await client.post(
+                    f"https://graph.instagram.com/{settings.inbox_meta_graph_version}/{ig_id}/messages",
+                    headers={"Authorization": f"Bearer {token}"},
                     json={"recipient": {"id": recipient}, "message": {"text": body}},
                 )
-            response.raise_for_status()
-            return DeliveryReceipt(str(response.json().get("message_id") or "") or None)
-        except (httpx.HTTPError, ValueError) as exc:
-            raise InboxDeliveryError(f"Meta did not accept the {channel.value} message.") from exc
+        except httpx.HTTPError as exc:
+            raise InboxDeliveryError("Meta did not accept the Instagram message.") from exc
+        return DeliveryReceipt(_meta_message_id(response, "Instagram"))
 
     if channel == Channel.WECHAT:
         app_id = (credentials or {}).get("app_id")

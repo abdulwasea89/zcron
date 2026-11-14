@@ -6,6 +6,9 @@
 | DATABASE_URL | PostgreSQL connection string | postgresql+asyncpg://localhost/gym_ops |
 | REDIS_URL | Redis connection string | redis://localhost:6379 |
 | SECRET_KEY | JWT signing secret | (required) |
+| INBOX_ENCRYPTION_KEY | Fernet key that encrypts saved inbox provider tokens | (required to connect inbox channels) |
+| INBOX_PUBLIC_WEBHOOK_BASE_URL | Public HTTPS origin of the API that providers call, such as https://api.example.com | (required for inbound channels) |
+| INBOX_META_GRAPH_VERSION | Meta Graph API version for Instagram and Messenger | v25.0 |
 | PAYROLL_ENCRYPTION_KEY | Fernet key that encrypts staff bank account numbers for payroll bank files | (required in production; derived from SECRET_KEY in development) |
 | STRIPE_SECRET_KEY | Platform Stripe secret key | (required) |
 | STRIPE_WEBHOOK_SECRET | Platform webhook signing secret | (required) |

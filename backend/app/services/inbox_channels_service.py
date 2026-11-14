@@ -100,6 +100,29 @@ async def _telegram_request(token: str, method: str, payload: dict | None = None
         raise HTTPException(status_code=422, detail="Telegram could not verify or configure this bot.") from exc
 
 
+TELEGRAM_WEBHOOK_PORTS = {443, 80, 88, 8443}
+
+
+async def _verify_telegram(credentials: dict[str, Any], public_base_url: str) -> None:
+    """Check the bot token with getMe and that Telegram can reach our webhook.
+
+    The hosted Bot API only delivers webhooks over HTTPS to ports 443, 80, 88,
+    or 8443.
+    """
+
+    from urllib.parse import urlsplit
+
+    port = urlsplit(public_base_url).port or 443
+    if port not in TELEGRAM_WEBHOOK_PORTS:
+        raise HTTPException(status_code=422, detail="Telegram only delivers webhooks to ports 443, 80, 88, or 8443. "
+                            "Change INBOX_PUBLIC_WEBHOOK_BASE_URL before connecting Telegram.")
+    bot = (await _telegram_request(credentials["bot_token"], "getMe")).get("result") or {}
+    if not bot.get("is_bot"):
+        raise HTTPException(status_code=422, detail="This token does not belong to a Telegram bot.")
+    if bot.get("username"):
+        credentials["account_name"] = f"@{str(bot['username'])[:60]}"
+
+
 async def _verify_line(credentials: dict[str, Any]) -> None:
     try:
         async with httpx.AsyncClient(timeout=12) as client:
@@ -112,18 +135,80 @@ async def _verify_line(credentials: dict[str, Any]) -> None:
         raise HTTPException(status_code=422, detail="LINE could not verify this channel access token.") from exc
 
 
-async def _verify_meta(credentials: dict[str, Any]) -> None:
+def _meta_ok(response: httpx.Response) -> dict:
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or "error" in payload:
+        raise ValueError("Meta returned an error")
+    return payload
+
+
+async def _connect_messenger(credentials: dict[str, Any]) -> None:
+    """Verify the Page token and subscribe the Page to this app's webhooks.
+
+    Without the subscription (POST /{PAGE-ID}/subscribed_apps) Meta never
+    delivers the Page's messages, even when the app-level webhook is set.
+    """
+
+    base = f"https://graph.facebook.com/{settings.inbox_meta_graph_version}/{credentials['sender_id']}"
     try:
         async with httpx.AsyncClient(timeout=12) as client:
-            response = await client.get(
-                f"https://graph.facebook.com/{settings.inbox_meta_graph_version}/{credentials['sender_id']}",
-                params={"fields": "id", "access_token": credentials["page_access_token"]},
-            )
-        response.raise_for_status()
-        if str(response.json().get("id")) != credentials["sender_id"]:
-            raise ValueError("Meta sender id mismatch")
+            page = _meta_ok(await client.get(base, params={"fields": "id,name", "access_token": credentials["page_access_token"]}))
+            if str(page.get("id")) != credentials["sender_id"]:
+                raise ValueError("Meta page id mismatch")
+            if page.get("name"):
+                credentials["account_name"] = str(page["name"])[:120]
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail="Meta could not verify this Facebook Page ID and Page access token.") from exc
+    fields = "messages,leadgen" if credentials.get("lead_form_ids") else "messages"
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            result = _meta_ok(await client.post(f"{base}/subscribed_apps", params={
+                "subscribed_fields": fields, "access_token": credentials["page_access_token"]}))
+        if str(result.get("success")).lower() != "true":
+            raise ValueError("Meta did not confirm the subscription")
     except (httpx.HTTPError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail="Meta could not verify this page or Instagram access token.") from exc
+        raise HTTPException(
+            status_code=422,
+            detail="Meta verified the Page but would not subscribe it to messages. The Page token needs the "
+                   "pages_messaging and pages_manage_metadata permissions.",
+        ) from exc
+
+
+async def _connect_instagram(credentials: dict[str, Any]) -> None:
+    """Verify the Instagram User token, learn the account ID, and subscribe it.
+
+    Instagram API with Instagram Login: ``GET /me?fields=user_id,username``
+    returns ``user_id``, the professional account ID that webhooks report as
+    ``entry.id``; ``POST /me/subscribed_apps`` turns on message webhooks.
+    """
+
+    base = f"https://graph.instagram.com/{settings.inbox_meta_graph_version}"
+    headers = {"Authorization": f"Bearer {credentials['access_token']}"}
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            payload = _meta_ok(await client.get(f"{base}/me", params={"fields": "user_id,username"}, headers=headers))
+        profile = payload["data"][0] if isinstance(payload.get("data"), list) and payload["data"] else payload
+        user_id = str(profile.get("user_id") or "").strip()
+        if not user_id:
+            raise ValueError("Instagram did not return the account ID")
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="Instagram could not verify this access token. Use a long-lived "
+                            "Instagram User access token with instagram_business_manage_messages.") from exc
+    if credentials.get("sender_id") and credentials["sender_id"] != user_id:
+        raise HTTPException(status_code=422, detail="This access token belongs to a different Instagram account than the account ID entered.")
+    credentials["sender_id"] = user_id
+    if profile.get("username"):
+        credentials["account_name"] = f"@{str(profile['username'])[:60]}"
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            result = _meta_ok(await client.post(f"{base}/me/subscribed_apps",
+                                                params={"subscribed_fields": "messages"}, headers=headers))
+        if str(result.get("success")).lower() != "true":
+            raise ValueError("Instagram did not confirm the subscription")
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Instagram verified the account but would not subscribe it to "
+                            "message webhooks. Check the instagram_business_manage_messages permission.") from exc
 
 
 async def _verify_wechat(credentials: dict[str, Any]) -> None:
@@ -149,7 +234,7 @@ def _validate(channel: str, source: dict[str, Any]) -> dict[str, Any]:
         "whatsapp": {"account_sid", "auth_token", "from_number"},
         "telegram": {"bot_token"},
         "line": {"access_token", "channel_secret"},
-        "instagram": {"sender_id", "page_access_token", "app_secret", "verify_token"},
+        "instagram": {"sender_id", "access_token", "page_access_token", "app_secret", "verify_token"},
         "messenger": {"sender_id", "page_access_token", "app_secret", "verify_token", "lead_form_ids"},
         "wechat": {"app_id", "app_secret", "verify_token"},
         "web_chat": {"enabled"},
@@ -201,11 +286,25 @@ def _validate(channel: str, source: dict[str, Any]) -> dict[str, Any]:
             creds[key] = str(creds.get(key, "")).strip()
         if not creds["access_token"] or not creds["channel_secret"]:
             raise HTTPException(status_code=422, detail="Enter the LINE channel access token and channel secret.")
-    elif channel in ("instagram", "messenger"):
+    elif channel == "instagram":
+        # Older connections stored the token as page_access_token.
+        creds["access_token"] = str(creds.pop("access_token", "") or creds.pop("page_access_token", "")).strip()
+        creds.pop("page_access_token", None)
+        for key in ("sender_id", "app_secret", "verify_token"):
+            creds[key] = str(creds.get(key, "")).strip()
+        if not all(creds[key] for key in ("access_token", "app_secret", "verify_token")):
+            raise HTTPException(status_code=422, detail="Enter the Instagram access token, Instagram app secret, and webhook verify token.")
+        if creds["sender_id"] and not creds["sender_id"].isdigit():
+            raise HTTPException(status_code=422, detail="The Instagram account ID is numeric. Leave it blank to detect it from the token.")
+        if not creds["sender_id"]:
+            creds.pop("sender_id")
+    elif channel == "messenger":
         for key in ("sender_id", "page_access_token", "app_secret", "verify_token"):
             creds[key] = str(creds.get(key, "")).strip()
         if not all(creds[key] for key in ("sender_id", "page_access_token", "app_secret", "verify_token")):
-            raise HTTPException(status_code=422, detail="Enter the account ID, page access token, app secret, and webhook verify token.")
+            raise HTTPException(status_code=422, detail="Enter the Facebook Page ID, Page access token, app secret, and webhook verify token.")
+        if not creds["sender_id"].isdigit():
+            raise HTTPException(status_code=422, detail="The Facebook Page ID is numeric.")
         if channel == "messenger":
             forms = list(dict.fromkeys(item.strip() for item in str(creds.get("lead_form_ids", "")).split(",") if item.strip()))
             if len(forms) > 20 or any(not re.fullmatch(r"\d{1,32}", item) for item in forms):
@@ -277,6 +376,10 @@ async def list_connections(session: AsyncSession, org_id: str) -> list[dict]:
                 if channel == "sms" and channel in by_channel and decrypt_credentials(by_channel[channel]).get("forward_to_number")
                 and settings.inbox_public_webhook_base_url else None
             ),
+            "account_name": (
+                decrypt_credentials(by_channel[channel]).get("account_name")
+                if channel in by_channel and channel in {"instagram", "messenger", "telegram"} else None
+            ),
         }
         for channel in sorted(CHANNELS)
     ]
@@ -297,8 +400,12 @@ async def connect(
         await _verify_twilio(creds)
     elif channel == "line":
         await _verify_line(creds)
-    elif channel in ("instagram", "messenger"):
-        await _verify_meta(creds)
+    elif channel == "messenger":
+        await _connect_messenger(creds)
+    elif channel == "instagram":
+        await _connect_instagram(creds)
+    elif channel == "telegram":
+        await _verify_telegram(creds, settings.inbox_public_webhook_base_url)
     elif channel == "wechat":
         await _verify_wechat(creds)
 
@@ -336,7 +443,7 @@ async def connect(
     )
     return {
         "channel": channel, "connected": True, "connected_at": row.connected_at,
-        "webhook_url": url, "voice_webhook_url": voice_url,
+        "webhook_url": url, "voice_webhook_url": voice_url, "account_name": creds.get("account_name"),
     }
 
 

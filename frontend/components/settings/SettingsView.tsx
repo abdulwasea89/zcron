@@ -745,6 +745,7 @@ interface InboxConnection {
   connected_at: string | null;
   webhook_url: string | null;
   voice_webhook_url: string | null;
+  account_name?: string | null;
 }
 
 const INBOX_PROVIDERS = [
@@ -757,17 +758,18 @@ const INBOX_PROVIDERS = [
   { id: "whatsapp", title: "WhatsApp · Twilio", detail: "Message members using your Twilio sender.", fields: [
     ["account_sid", "Account SID", "text"], ["auth_token", "Auth Token", "password"], ["from_number", "WhatsApp sender", "text"],
   ] },
-  { id: "telegram", title: "Telegram", detail: "Connect your Telegram bot.", fields: [
-    ["bot_token", "Bot token", "password"],
+  { id: "telegram", title: "Telegram", detail: "Create a bot with @BotFather, then paste its token. Acron checks the token and registers its own signed webhook, so there is no URL to copy.", fields: [
+    ["bot_token", "Bot token from @BotFather", "password"],
   ] },
   { id: "line", title: "LINE", detail: "Connect your LINE Official Account.", fields: [
     ["access_token", "Channel access token", "password"], ["channel_secret", "Channel secret", "password"],
   ] },
-  { id: "instagram", title: "Instagram Messaging", detail: "Connect your professional Instagram account.", fields: [
-    ["sender_id", "Instagram account ID", "text"], ["page_access_token", "Page access token", "password"], ["app_secret", "Meta app secret", "password"], ["verify_token", "Webhook verify token", "password"],
+  { id: "instagram", title: "Instagram Messaging", detail: "Uses the Instagram API with Instagram Login. Paste a long-lived Instagram access token with instagram_business_manage_messages; Acron detects the account and subscribes it to message webhooks. Pick any verify token and enter the same value in Meta.", fields: [
+    ["access_token", "Instagram access token (long-lived)", "password"], ["app_secret", "Instagram app secret", "password"], ["verify_token", "Webhook verify token (you choose)", "password"],
+    ["sender_id", "Instagram account ID (optional, detected)", "text"],
   ] },
-  { id: "messenger", title: "Facebook Messenger and lead ads", detail: "Connect your Facebook Page and lead forms.", fields: [
-    ["sender_id", "Facebook Page ID", "text"], ["page_access_token", "Page access token", "password"], ["app_secret", "Meta app secret", "password"], ["verify_token", "Webhook verify token", "password"],
+  { id: "messenger", title: "Facebook Messenger and lead ads", detail: "Paste your Facebook Page ID and a Page access token with pages_messaging and pages_manage_metadata. Acron verifies the Page and subscribes it to messages (and lead forms, if listed). Pick any verify token and enter the same value in Meta.", fields: [
+    ["sender_id", "Facebook Page ID", "text"], ["page_access_token", "Page access token", "password"], ["app_secret", "Meta app secret", "password"], ["verify_token", "Webhook verify token (you choose)", "password"],
     ["lead_form_ids", "Lead form IDs (optional, comma-separated)", "text"],
   ] },
   { id: "wechat", title: "WeChat Official Account", detail: "Connect your WeChat Official Account.", fields: [
@@ -895,6 +897,7 @@ function InboxChannelsSection() {
               <h3 className="text-sm font-medium text-foreground">{provider.title}</h3>
               <Badge tone={connection?.connected ? "success" : "neutral"}>{connection?.connected ? "Connected" : "Not connected"}</Badge>
             </div>
+            {connection?.connected && connection.account_name && <p className="mt-1 text-xs text-muted-foreground">Connected as {connection.account_name}</p>}
             {isEditing && <p className="mt-1 text-xs leading-5 text-muted-foreground">{provider.detail}</p>}
           </div>
           {!isEditing && <div className="flex shrink-0 gap-2">
@@ -913,7 +916,8 @@ function InboxChannelsSection() {
         </div>}
         {isEditing && <div className="mt-4 border-t border-[var(--border)] pt-4">
           {connection?.connected && <p className="mb-3 text-xs text-muted-foreground">Enter your credentials again to update this connection. Saved secrets are not shown.</p>}
-          {provider.id === "messenger" && <p className="mb-3 text-xs text-muted-foreground">For lead ads, allow the form IDs below, subscribe the Meta callback to leadgen, and grant lead-retrieval access. Lead intake does not grant marketing consent.</p>}
+          {provider.id === "messenger" && <p className="mb-3 text-xs text-muted-foreground">For lead ads, list the form IDs below and grant lead-retrieval access. Lead intake does not grant marketing consent.</p>}
+          {(provider.id === "instagram" || provider.id === "messenger") && <p className="mb-3 text-xs text-muted-foreground">Meta only lets you reply within 24 hours of a person&apos;s last message.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             {provider.fields.map(([key, label, type]) => <label key={key} className="block text-xs text-muted-foreground">{label}
               <input type={type} inputMode={type === "number" ? "numeric" : undefined} autoComplete="off" value={values[key] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} className="mt-1.5 h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-foreground outline-none focus:border-brand" />

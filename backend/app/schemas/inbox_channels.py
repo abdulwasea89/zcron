@@ -17,3 +17,4 @@ class InboxChannelConnectionOut(BaseModel):
     connected_at: datetime | None = None
     webhook_url: str | None = None
     voice_webhook_url: str | None = None
+    account_name: str | None = None  # e.g. Page name, @instagram, @telegram_bot
