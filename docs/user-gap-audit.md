@@ -43,7 +43,7 @@ Scope: static review of the web app routes and their visible API interactions. T
 | `/app/billing` | Shows plan status/cap, invoices, Stripe credit history, upgrade, scheduled downgrade, cancellation and resume controls. Workspace reads remain accessible after cancellation. | Configure the portal and webhook secrets, then verify each Stripe action in test mode and reconcile timing/credit results. |
 | `/app/account` | Profile editing and MFA controls exist. | Add active session/device management, email/password change verification and data export/account deletion policy. |
 | `/app/space` | Desk/room slots and bookings can be created and canceled. | Add occupancy calendar, recurring availability, conflicts, booking history and member notifications. |
-| `/app/create-gym` | A legacy second-workspace form remains in the web app. | Route owners through the same verified, required Stripe onboarding path; avoid any alternate path that skips paid activation. |
+| `/app/create-gym` | A legacy second-workspace form remains in the web app. | Done 2026-11-14: the new workspace is created locked and unlocks only through the same Stripe-hosted checkout as the first; Enterprise cannot be self-served on any path. |
 | `/app/settings` | Settings is a dialog/view rather than a standalone route, and settings are split across several workflows. | Group settings by workspace, billing, security and integrations, with unsaved-change warnings and clear save status. |
 
 ## Signup and billing flow follow-up

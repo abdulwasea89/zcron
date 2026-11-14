@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button, Input, Select, Alert } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import type { SaasTier } from "@/lib/types";
@@ -9,7 +10,6 @@ import type { SaasTier } from "@/lib/types";
 const TIERS: { value: SaasTier; label: string; price: string; members: string }[] = [
   { value: "starter", label: "Starter", price: "$29/mo", members: "Up to 25 members" },
   { value: "pro", label: "Pro", price: "$79/mo", members: "Up to 100 members" },
-  { value: "enterprise", label: "Enterprise", price: "Custom", members: "Unlimited" },
 ];
 
 export default function CreateGymPage() {
@@ -62,7 +62,7 @@ export default function CreateGymPage() {
     <div className="mx-auto max-w-xl py-8">
       <PageHeader
         title="Create New Gym"
-        subtitle="Add another gym to your account. A new SaaS subscription will be created."
+        subtitle="Add another gym to your account. You pay for it on the next screen through Stripe; the workspace unlocks once payment succeeds."
       />
 
       <form onSubmit={onSubmit} className="space-y-6">
@@ -119,7 +119,7 @@ export default function CreateGymPage() {
           <label className="mb-1.5 block text-[12px] font-medium text-[var(--foreground)]">
             SaaS Plan
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {TIERS.map((t) => (
               <button
                 key={t.value}
@@ -137,11 +137,14 @@ export default function CreateGymPage() {
               </button>
             ))}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Need unlimited members? <Link href="/contact" className="underline underline-offset-4">Contact sales</Link> for Enterprise.
+          </p>
         </div>
 
         <div className="flex items-center gap-3 pt-2">
           <Button type="submit" loading={loading}>
-            Create Gym
+            Continue to payment
           </Button>
           <Button
             type="button"

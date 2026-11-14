@@ -1,3 +1,4 @@
+import { Text } from "heroui-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -71,7 +72,10 @@ export default function TierScreen() {
   const TIERS = tiersFor(ind);
   const [selected, setSelected] = useState(selectedTier ?? "pro");
 
+  // Enterprise is contracted with sales; self-serve signup cannot activate it.
+  const isEnterprise = selected === "enterprise";
   const handleContinue = () => {
+    if (isEnterprise) return;
     setTier(selected);
     router.push("/(auth)/register/payment");
   };
@@ -82,7 +86,11 @@ export default function TierScreen() {
       subtitle="Upgrade or downgrade anytime from the web portal."
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/tier")}
-      footer={<Button onPress={handleContinue}>Continue</Button>}
+      footer={
+        <Button onPress={handleContinue} disabled={isEnterprise}>
+          {isEnterprise ? "Contact sales for Enterprise" : "Continue"}
+        </Button>
+      }
     >
       <View className="gap-3">
         {TIERS.map((tier) => (
@@ -98,6 +106,11 @@ export default function TierScreen() {
             onPress={() => setSelected(tier.id)}
           />
         ))}
+        {isEnterprise && (
+          <Text className="text-center text-xs text-muted">
+            Enterprise is set up with our team. Contact sales from the website, or choose Starter or Pro to start now.
+          </Text>
+        )}
       </View>
     </AuthScreen>
   );

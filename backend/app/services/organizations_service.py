@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.core.config import settings
 from app.core.constants import (
     ConnectStatus,
     MemberStatus,
@@ -121,6 +122,7 @@ async def register_gym(
         raise HTTPException(status_code=403, detail="Verify your email before registering a gym.")
 
     # ---- SaaS first-month charge (Section 3.2.2) ----
+    _require_paid_self_serve(data.tier)
     customer_id = await platform_stripe.create_customer(user.email, user.full_name)
     if data.tier is not SaasTier.ENTERPRISE:
         price = TIER_PRICE_USD[data.tier] or 0
@@ -195,26 +197,19 @@ async def create_organization_for_user(
     *,
     ip: str | None = None,
 ) -> tuple[Organization, str, str]:
-    """Provision a new org linked to an existing, verified user. Returns (org, access, refresh)."""
+    """Start an additional workspace for an existing owner, locked until paid.
+
+    The workspace is created with the owner's details but stays in setup
+    (``onboarding_complete`` False, owner ``pending_payment``) exactly like a
+    first workspace: the web setup screen collects payment through Stripe-hosted
+    checkout and ``/onboarding/confirm`` unlocks it. Nothing is activated or
+    charged here, so this path can never create a paid workspace for free.
+    """
 
     if not user.email_verified:
         raise HTTPException(status_code=403, detail="Verify your email before registering a gym.")
-
-    customer_id = await platform_stripe.create_customer(user.email, user.full_name)
-    tier = data.tier
-    if tier is not SaasTier.ENTERPRISE:
-        price = TIER_PRICE_USD[tier] or 0
-        pi = await platform_stripe.charge_first_month(
-            customer_id=customer_id,
-            amount_cents=price * 100,
-            currency="usd",
-            idempotency_key=f"saas-create-{user.id}-{tier.value}-{now_utc().timestamp()}",
-        )
-        if pi.status != "succeeded":
-            raise HTTPException(status_code=402, detail="SaaS payment failed. Please retry.")
-    subscription_id = await platform_stripe.create_subscription(
-        customer_id=customer_id, tier=tier.value
-    )
+    if data.tier is SaasTier.ENTERPRISE:
+        raise HTTPException(status_code=422, detail="Contact sales to set up an Enterprise workspace.")
 
     d = data.details
     org = Organization(
@@ -228,42 +223,42 @@ async def create_organization_for_user(
         accent_color=d.accent_color,
         working_hours=d.working_hours,
         industry=d.industry,
-        saas_tier=tier,
-        saas_status=SaasStatus.ACTIVE,
-        member_cap=TIER_MEMBER_CAP[tier],
-        stripe_customer_id=customer_id,
-        stripe_subscription_id=subscription_id,
-        saas_current_period_end=now_utc() + timedelta(days=30),
-        mfa_required=(tier is SaasTier.ENTERPRISE),
-        onboarding_complete=True,
+        saas_tier=data.tier,
+        saas_status=SaasStatus.TRIALING,
+        member_cap=TIER_MEMBER_CAP[data.tier],
+        checklist_plan_published=False,
+        checklist_enrollment_configured=False,
+        onboarding_complete=False,
     )
     session.add(org)
     await session.flush()
-
-    owner_member = OrganizationMember(
-        organization_id=org.id,
-        user_id=user.id,
-        role=Role.OWNER,
-        member_status=MemberStatus.ACTIVE,
-        joined_at=now_utc(),
-        profile_complete=True,
-    )
-    session.add(owner_member)
+    session.add(OrganizationMember(
+        organization_id=org.id, user_id=user.id, role=Role.OWNER,
+        member_status=MemberStatus.PENDING_PAYMENT, joined_at=now_utc(), profile_complete=True,
+    ))
     await session.flush()
-
     await record_audit(
-        session, action="org.provisioned", actor_user_id=user.id,
+        session, action="org.workspace_started", actor_user_id=user.id,
         organization_id=org.id, entity_type="organization", entity_id=org.id,
-        new_values={"tier": tier.value, "org_code": org.org_code, "industry": org.industry},
+        new_values={"tier": data.tier.value, "org_code": org.org_code, "industry": org.industry,
+                    "awaiting_payment": True},
         ip_address=ip,
     )
-    subject, body = _welcome_email(org.name, org.org_code, industry_key=org.industry, additional=True)
-    await send_email(user.email, subject, body)
-
     access, refresh = await auth_service.create_session(
         session, user=user, org_id=org.id, role=Role.OWNER, ip=ip
     )
     return org, access, refresh
+
+
+def _require_paid_self_serve(tier: SaasTier) -> None:
+    """Self-serve registration may only activate tiers it can actually charge."""
+
+    if tier is SaasTier.ENTERPRISE:
+        raise HTTPException(status_code=422, detail="Contact sales to set up an Enterprise workspace.")
+    # Without a live Stripe client the first-month charge is simulated; that is
+    # only acceptable in development and tests, never in production.
+    if settings.app_env.strip().lower() in {"prod", "production"} and not platform_stripe.ready:
+        raise HTTPException(status_code=503, detail="Workspace billing is not available right now. Please try again later.")
 
 
 _CHECKLIST_FLAGS: dict[str, str] = {

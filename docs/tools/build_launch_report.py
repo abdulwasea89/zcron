@@ -201,7 +201,7 @@ S.append(P("<b>Verdict: Acron is feature-rich but not launch-ready.</b> The web 
 S.append(P("Readiness by surface", "h2"))
 S.append(grid(["Surface", "Readiness", "Summary"], [
     ["<b>Backend API</b>", "PARTIAL", "Broad, tested business logic (over 680 tests, idempotency, audit, tenancy). Missing: renewal payment for expired members, push-token storage, object storage. Stripe, email and SMS never run live."],
-    ["<b>Web portal</b>", "PARTIAL", "Strongest surface: about 40 admin pages plus a public site (legal text needs review). Missing: role-aware navigation. Must remove: legacy create-gym route, scratch page, half-built retail."],
+    ["<b>Web portal</b>", "PARTIAL", "Strongest surface: about 40 admin pages plus a public site (legal text needs review). Missing: role-aware navigation. Must remove: scratch page, half-built retail."],
     ["<b>Mobile app</b>", "MISSING", "Registration, signup, login, classes, cash logging and approvals work. Blockers: expired-member renewal and receipt upload lead to a read-only screen; push never reaches a device; no gym switcher; not configured for the App Store or Play Store."],
     ["<b>Infrastructure</b>", "MISSING", "infra/prod is empty. No proven Postgres + RLS deployment, workers, backups, staging or error monitoring. Uploaded files are stored as database blobs."],
 ], [30 * mm, 22 * mm, W - 52 * mm], status_col=1))
@@ -216,7 +216,7 @@ S.append(grid(["#", "Blocker", "Surface", "Why it blocks launch"], [
     ["7", "Email and SMS not live", "API", "Verification codes, welcome, invoices and campaigns are untested with a real provider. Signup fails if the code never arrives."],
     ["8", "Mobile not store-ready", "Mobile", "No eas.json; the name, slug and scheme are “mobileapp”; no bundle ID or package; default icon and splash; no camera or photo permission strings."],
     ["9", "Legal pages need final details (public site now built)", "Web", "Landing, pricing, privacy, terms, refund and contact pages exist. Before launch: set the support email and legal entity, and have a lawyer review the text."],
-    ["10", "Unsafe leftovers", "Web", code("/app/create-gym") + " creates a workspace outside paid activation; " + code("/app/scratch") + " is live; retail POS is half-built (the ledger says “Do not deploy”)."],
+    ["10", "Unsafe leftovers", "Web", code("/app/scratch") + " is live; retail POS is half-built (the ledger says “Do not deploy”). A second workspace now stays locked until paid."],
 ], [7.5 * mm, 39 * mm, 22 * mm, W - 68.5 * mm]))
 S.append(P("How to read this manual", "h2"))
 S.append(P("Each user journey in Section 4 starts with <b>why</b> the user goes through it, then shows a colour-coded "
@@ -269,7 +269,7 @@ S += flow("Flow A — Register a gym", "Owner (new customer). Web " + code("/reg
            ("Pay first month", "Web + Mobile", "UNVERIFIED", "Stripe-hosted Checkout; never run with real keys."),
            ("Organization provisioned", "API", "BUILT", "Tenant org_id, unique org code, owner role."),
            ("Welcome email", "API", "UNVERIFIED", "Welcome logic exists; live sending unverified."),
-           ("Second gym via /app/create-gym", "Web", "RISK", "Legacy form that can create a workspace outside the paid, verified path. Remove it.")])
+           ("Add another gym", "Web", "BUILT", "Creates a locked workspace that unlocks only after Stripe-hosted checkout, the same as the first. Enterprise goes through sales.")])
 S += flow("Flow B — Set up the gym (setup checklist)", "Owner; manager for plans and staff. Mostly web.",
           "A new gym cannot take members until it can receive money and has something to sell. The checklist walks the owner through exactly those steps.",
           [("See checklist on dashboard", "Web + Mobile", "BUILT", code("/organizations/me/checklist")),
@@ -446,7 +446,7 @@ web = [
     ["/app/billing", "Owner", "Acron subscription", "UNVERIFIED", "Customer Portal not enabled."],
     ["/app/settings (dialog), /app/account", "Owner / all", "Org, security, sessions, MFA", "BUILT", "Settings are scattered."],
     ["/app/companies, /invoices, /space", "Office vertical", "Companies, contracts, desks", "BUILT", "Not gym-critical."],
-    ["/app/create-gym", "Owner", "Second workspace (legacy)", "RISK", "Bypasses paid activation."],
+    ["/app/create-gym", "Owner", "Add another workspace", "BUILT", "Locked until paid through Stripe checkout; Enterprise via sales."],
     ["/scratch", "—", "Dev page", "RISK", "Remove from production."],
 ]
 S.append(grid(["Route", "Who", "Purpose", "Status", "Gap"], web, [46 * mm, 22 * mm, 42 * mm, 21 * mm, W - 131 * mm], status_col=3))
@@ -497,7 +497,7 @@ S.append(grid(["Area", "Work item", "Surface", "Rough size"], [
     ["Messaging", "Live email provider; connect social inbox channels per the runbook", "API", "1–2 days"],
     ["Store release", "eas.json, IDs, icons, permission strings, privacy manifest, listings", "Mobile", "2 days + review"],
     ["Public site", "Done. Remaining: support email, legal entity, lawyer review of legal pages", "Web", "0.5 day"],
-    ["Clean-up", "Remove /app/create-gym and /scratch; feature-flag retail; role-aware sidebar", "Web", "1 day"],
+    ["Clean-up", "Remove /scratch; feature-flag retail; role-aware sidebar", "Web", "1 day"],
     ["Monitoring", "Sentry on API, web and mobile; uptime check", "All", "1 day"],
 ], [24 * mm, W - 70 * mm, 24 * mm, 22 * mm]))
 S.append(P("6.2 Important but not blocking (first month after launch)", "h2"))
@@ -522,7 +522,7 @@ for t in ["<b>Agent drafts, human approves.</b> The assistant now works this way
     S.append(B(t))
 S.append(P("6.5 Suggested four-week path to first customers", "h2"))
 S.append(grid(["Week", "Focus", "Exit criteria"], [
-    ["1", "Mobile renewal + receipt upload, push tokens, remove create-gym and scratch, role-aware sidebar", "An expired test member renews by card and by receipt on a real phone and gets a push."],
+    ["1", "Mobile renewal + receipt upload, push tokens, remove scratch, role-aware sidebar", "An expired test member renews by card and by receipt on a real phone and gets a push."],
     ["2", "Stripe end to end, object storage, production + staging deploy, Sentry", "Every Stripe scenario passes in test mode; staging live on Postgres with RLS tests green."],
     ["3", "Gym switcher, store submission, legal review, live email, social inbox connections", "Store builds approved; a new owner can find, buy and set up Acron unaided."],
     ["4", "Walkthroughs per role on staging, fix findings, onboard 3–5 pilot gyms", "Each role completes its flows without help; pilots take real member payments."],
