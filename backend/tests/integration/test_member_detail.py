@@ -136,7 +136,8 @@ async def test_cash_payment_appears_in_history(client):
     member_id = await _member_id(client, headers, email)
 
     r = await client.post("/api/v1/cash/log", headers={**headers, "Idempotency-Key": "member-detail-cash"}, json={
-        "member_id": member_id, "plan_id": plan_id, "amount": 149.0, "method": "cash"})
+        "member_id": member_id, "plan_id": plan_id, "amount": 149.0, "method": "cash",
+        "confirm_duplicate": True})  # deliberate second payment right after the online one
     assert r.status_code == 201, r.text
 
     r = await client.get(f"/api/v1/members/{member_id}", headers=headers)

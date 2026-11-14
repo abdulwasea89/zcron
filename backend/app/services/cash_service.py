@@ -24,6 +24,7 @@ from app.core.constants import (
     PaymentKind,
     PaymentMethod,
     PaymentStatus,
+    PlanBillingType,
     Role,
     SubscriptionStatus,
 )
@@ -48,6 +49,9 @@ from app.utils.pdf import render_receipt_pdf
 # 3 discrepancies within 30 days triggers an owner alert (Section 11.2).
 DISCREPANCY_ALERT_THRESHOLD = 3
 DISCREPANCY_WINDOW_DAYS = 30
+# A second payment for the same member and plan this soon is usually the same
+# payment entered twice; staff must confirm it.
+DUPLICATE_WINDOW = timedelta(minutes=15)
 # Reconciliations are rounded to cents; any non-zero cent is a discrepancy.
 DISCREPANCY_TOLERANCE = 0.009
 
@@ -68,6 +72,21 @@ async def log_cash_payment(
     )
     if round(data.amount, 2) != quote.total:
         raise HTTPException(status_code=422, detail=f"Amount must match the current quote: {plan.currency} {quote.total:.2f}.")
+
+    # Each submit carries a fresh idempotency key, so retyping a payment that
+    # already went through is not caught by idempotency. Ask before recording a
+    # second payment for the same member and plan within minutes.
+    if not data.confirm_duplicate:
+        recent = (await session.execute(select(Payment).where(
+            Payment.organization_id == org_id, Payment.member_id == member.id, Payment.plan_id == plan.id,
+            Payment.status.in_([PaymentStatus.SUCCEEDED, PaymentStatus.PENDING]),
+            Payment.created_at >= now_utc() - DUPLICATE_WINDOW,
+        ).order_by(Payment.created_at.desc()).limit(1))).scalar_one_or_none()
+        if recent is not None:
+            minutes = max(1, int((now_utc() - recent.created_at).total_seconds() // 60))
+            raise HTTPException(status_code=409, detail=(
+                f"Possible duplicate: {recent.currency} {recent.amount:,.2f} for {plan.name} was recorded for this "
+                f"member {minutes} minute(s) ago. Check the payment history. If this is a separate payment, confirm it."))
 
     if data.payer_shares:
         if plan.audience != "family" or member.family_owner_member_id:
@@ -100,23 +119,46 @@ async def log_cash_payment(
     session.add(payment)
     await session.flush()
 
-    # Activate / extend membership.
+    # Activate or extend the membership. Paying again while a membership on
+    # the same plan is still running buys the next term: it starts when the
+    # current one ends instead of overlapping it.
     from app.services.plan_entitlements import subscription_terms
 
-    period_end, classes_remaining = subscription_terms(plan)
-
-    sub = Subscription(
-        organization_id=org_id,
-        member_id=member.id,
-        plan_id=plan.id,
-        status=SubscriptionStatus.ACTIVE,
-        price_snapshot=plan.price,
-        currency=plan.currency,
-        current_period_end=period_end,
-        classes_remaining=classes_remaining,
-        credits_allowance=classes_remaining,
-    )
-    session.add(sub)
+    now = now_utc()
+    running = (await session.execute(select(Subscription).where(
+        Subscription.organization_id == org_id, Subscription.member_id == member.id,
+        Subscription.plan_id == plan.id,
+        Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.GRACE]),
+    ).order_by(Subscription.started_at.desc()).limit(1).with_for_update())).scalar_one_or_none()
+    if running is not None and running.current_period_end is not None and running.current_period_end <= now:
+        running = None  # already lapsed: start a fresh term from today
+    if running is not None:
+        start = running.current_period_end or now
+        period_end, classes_added = subscription_terms(plan, at=start)
+        if plan.billing_type == PlanBillingType.ONE_TIME_PACK:
+            running.classes_remaining = (running.classes_remaining or 0) + (classes_added or 0)
+            running.credits_allowance = (running.credits_allowance or 0) + (classes_added or 0)
+            if period_end is not None and running.current_period_end is not None:
+                period_end = max(period_end, running.current_period_end)
+        running.current_period_end = period_end
+        running.status = SubscriptionStatus.ACTIVE
+        running.grace_until = None
+        session.add(running)
+        sub = running
+    else:
+        period_end, classes_remaining = subscription_terms(plan)
+        sub = Subscription(
+            organization_id=org_id,
+            member_id=member.id,
+            plan_id=plan.id,
+            status=SubscriptionStatus.ACTIVE,
+            price_snapshot=plan.price,
+            currency=plan.currency,
+            current_period_end=period_end,
+            classes_remaining=classes_remaining,
+            credits_allowance=classes_remaining,
+        )
+        session.add(sub)
     await session.flush()
     payment.subscription_id = sub.id
     session.add(payment)
@@ -154,7 +196,9 @@ async def log_cash_payment(
     await record_audit(session, action="cash.payment_logged", organization_id=org_id,
                        actor_user_id=staff_user_id, entity_type="payment", entity_id=payment.id,
                        new_values={"amount": data.amount, "method": data.method.value,
-                                   "member_id": member.id})
+                                   "member_id": member.id},
+                       metadata={"subscription_id": sub.id, "extended_existing": running is not None,
+                                 "confirmed_duplicate": data.confirm_duplicate})
 
     end_str = period_end.date().isoformat() if period_end else "—"
     if user:

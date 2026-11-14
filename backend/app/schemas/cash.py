@@ -25,6 +25,9 @@ class CashPaymentLog(BaseModel):
     note: str | None = None
     promo_code: str | None = None
     payer_shares: list[CashPayerShare] = Field(default_factory=list, max_length=20)
+    # Set only after staff confirm that a payment resembling one recorded
+    # minutes ago is a separate payment, not the same one entered twice.
+    confirm_duplicate: bool = False
 
     @model_validator(mode="after")
     def validate_payer_shares(self):

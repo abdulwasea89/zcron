@@ -24,6 +24,7 @@ from sqlmodel import select
 
 from app.core.constants import PlanBillingType, PlanStatus, PlanVisibility, SubscriptionStatus
 from app.core.industry import OfferKind, get_industry
+from app.core.security import now_utc
 from app.models.organization import Organization
 from app.models.membership import OrganizationMember
 from app.models.plan import MembershipPlan
@@ -182,6 +183,15 @@ async def update_plan(
     plan = await get_owned_plan(session, org_id, plan_id)
     old_price = plan.price
     updates = data.model_dump(exclude_unset=True)
+    confirmed = bool(updates.pop("confirm_price_change", False))
+    price_changes = "price" in updates and round(float(updates["price"]), 2) != round(float(old_price), 2)
+    members_on_plan = await _members_on_plan(session, org_id, plan.id) if price_changes else 0
+    # A live plan's price is what members are charged and what existing
+    # subscribers keep at renewal, so a change must be deliberate.
+    if price_changes and plan.status != PlanStatus.DRAFT and not confirmed:
+        raise HTTPException(status_code=409, detail=(
+            f"Confirm the price change from {plan.currency} {old_price:,.2f} to {plan.currency} {float(updates['price']):,.2f}. "
+            f"{members_on_plan} current member(s) keep the price they joined at."))
     # offer_kind/spec are not columns on the model directly; they map onto
     # `offer_kind` + `spec_json`, so pull them out before the generic setattr.
     spec = updates.pop("spec", None)
@@ -222,12 +232,14 @@ async def update_plan(
         if linked and (plan.audience != "family" or not plan.family_capacity or linked + 1 > plan.family_capacity):
             raise HTTPException(status_code=422, detail="This plan already covers family members; keep its family capacity.")
 
+    plan.updated_at = now_utc()
     session.add(plan)
     await record_audit(
         session, action="plan.updated", organization_id=org_id, actor_user_id=actor_id,
         entity_type="plan", entity_id=plan.id,
         old_values={"price": old_price}, new_values={"price": plan.price},
-        metadata={"note": "existing members keep snapshot price"},
+        metadata={"note": "existing members keep snapshot price", "price_change_confirmed": confirmed,
+                  "members_on_plan": members_on_plan},
     )
     await events.plan_changed(org_id, plan_id=plan.id, action="updated")
     return plan
@@ -361,3 +373,70 @@ async def list_public_plans(session: AsyncSession, *, org_id: str) -> list[Membe
             )
         ).scalars()
     )
+
+
+# ------------------------------------------------------ price changes & repair
+# Subscription states whose saved price still decides what the member pays next.
+_PRICED_STATES = (SubscriptionStatus.ACTIVE, SubscriptionStatus.GRACE, SubscriptionStatus.FROZEN,
+                  SubscriptionStatus.EXPIRED)
+UNUSUAL_PRICE_RATIO = 3.0
+
+
+async def _members_on_plan(session: AsyncSession, org_id: str, plan_id: str) -> int:
+    return int((await session.execute(select(func.count(func.distinct(Subscription.member_id))).where(
+        Subscription.organization_id == org_id, Subscription.plan_id == plan_id,
+        Subscription.status.in_(_PRICED_STATES),
+    ))).scalar_one() or 0)
+
+
+async def price_change_preview(session: AsyncSession, *, org_id: str, plan_id: str, new_price: float) -> dict:
+    plan = await get_owned_plan(session, org_id, plan_id)
+    ratio = round(new_price / plan.price, 4) if plan.price else None
+    unusual = bool(ratio and (ratio >= UNUSUAL_PRICE_RATIO or ratio <= 1 / UNUSUAL_PRICE_RATIO))
+    return {"current_price": plan.price, "new_price": new_price, "currency": plan.currency,
+            "members_on_plan": await _members_on_plan(session, org_id, plan.id), "ratio": ratio, "unusual": unusual}
+
+
+async def legacy_price_groups(session: AsyncSession, *, org_id: str) -> list[dict]:
+    """Plans whose current members are saved at a higher price than the plan
+    now has, which is how a corrected pricing mistake keeps charging them."""
+
+    rows = (await session.execute(select(
+        MembershipPlan.id, MembershipPlan.name, MembershipPlan.currency, MembershipPlan.price,
+        func.count(func.distinct(Subscription.member_id)), func.max(Subscription.price_snapshot),
+    ).join(Subscription, Subscription.plan_id == MembershipPlan.id).where(
+        MembershipPlan.organization_id == org_id, Subscription.organization_id == org_id,
+        Subscription.status.in_(_PRICED_STATES), Subscription.price_snapshot > MembershipPlan.price,
+    ).group_by(MembershipPlan.id, MembershipPlan.name, MembershipPlan.currency, MembershipPlan.price))).all()
+    return [{"plan_id": pid, "plan_name": name, "currency": currency, "current_price": price,
+             "members_above_current": int(count), "highest_member_price": float(highest)}
+            for pid, name, currency, price, count, highest in rows]
+
+
+async def lower_member_prices(session: AsyncSession, *, org_id: str, plan_id: str, expected_price: float,
+                              actor_id: str) -> dict:
+    """Move members saved above the plan's current price down to it.
+
+    Only ever lowers: raising an existing member's price needs their consent
+    and is never done in bulk. Past payments are not changed; refunds for
+    overcharges stay a separate, explicit decision on the Payments page.
+    """
+
+    plan = await get_owned_plan(session, org_id, plan_id)
+    if round(plan.price, 2) != round(expected_price, 2):
+        raise HTTPException(status_code=409, detail="The plan price changed. Reload the page and review it again.")
+    subs = (await session.execute(select(Subscription).where(
+        Subscription.organization_id == org_id, Subscription.plan_id == plan.id,
+        Subscription.status.in_(_PRICED_STATES), Subscription.price_snapshot > plan.price,
+    ).with_for_update())).scalars().all()
+    for sub in subs:
+        old = sub.price_snapshot
+        sub.price_snapshot = plan.price
+        session.add(sub)
+        await record_audit(session, action="subscription.price_lowered", organization_id=org_id,
+                           actor_user_id=actor_id, entity_type="member", entity_id=sub.member_id,
+                           old_values={"price": old}, new_values={"price": plan.price},
+                           metadata={"subscription_id": sub.id, "plan_id": plan.id})
+    if subs:
+        await events.plan_changed(org_id, plan_id=plan.id, action="member_prices_lowered")
+    return {"updated": len(subs), "new_price": plan.price}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_org, get_session, require_capability, require_writable_org
@@ -14,7 +14,10 @@ from app.core.permissions import Capability
 from app.core.tenancy import TenantContext
 from app.models.organization import Organization
 from app.models.plan import MembershipPlan
-from app.schemas.plans import ArchiveRequest, PlanCreate, PlanOut, PlanUpdate
+from app.schemas.plans import (
+    ArchiveRequest, LegacyPriceGroup, LowerMemberPricesIn, LowerMemberPricesOut, PlanCreate, PlanOut, PlanUpdate,
+    PriceChangePreview,
+)
 from app.services import plan_summaries
 from app.services import plans_service as plans
 
@@ -51,6 +54,16 @@ async def list_plans(
     session: AsyncSession = Depends(get_session),
 ):
     return [_to_out(p) for p in await plans.list_plans(session, org_id=ctx.org_id, offer_kind=offer_kind)]
+
+
+@router.get("/legacy-prices", response_model=list[LegacyPriceGroup])
+async def legacy_prices(
+    ctx: TenantContext = Depends(require_capability(Capability.CREATE_EDIT_PLANS)),
+    session: AsyncSession = Depends(get_session),
+):
+    """Plans whose current members are saved at a higher price than the plan has now."""
+
+    return await plans.legacy_price_groups(session, org_id=ctx.org_id)
 
 
 @router.post("", response_model=PlanOut, status_code=201, dependencies=[Depends(require_writable_org)])
@@ -167,3 +180,26 @@ async def delete_plan(
     session: AsyncSession = Depends(get_session),
 ):
     await plans.delete_plan(session, org_id=ctx.org_id, plan_id=plan_id, actor_id=ctx.user_id)
+
+
+@router.get("/{plan_id}/price-change-preview", response_model=PriceChangePreview)
+async def price_change_preview(
+    plan_id: str,
+    price: float = Query(ge=0, allow_inf_nan=False),
+    ctx: TenantContext = Depends(require_capability(Capability.CREATE_EDIT_PLANS)),
+    session: AsyncSession = Depends(get_session),
+):
+    return await plans.price_change_preview(session, org_id=ctx.org_id, plan_id=plan_id, new_price=price)
+
+
+@router.post("/{plan_id}/lower-member-prices", response_model=LowerMemberPricesOut,
+             dependencies=[Depends(require_writable_org)])
+async def lower_member_prices(
+    plan_id: str,
+    data: LowerMemberPricesIn,
+    # Changes what members are charged at renewal, so it stays with the owner.
+    ctx: TenantContext = Depends(require_capability(Capability.MANAGE_SETTINGS)),
+    session: AsyncSession = Depends(get_session),
+):
+    return await plans.lower_member_prices(session, org_id=ctx.org_id, plan_id=plan_id,
+                                           expected_price=data.expected_price, actor_id=ctx.user_id)

@@ -50,6 +50,10 @@ async def test_family_payment_creates_one_payment_and_subscription_or_rejects_fo
         async def flush(self):
             pass
 
+        async def execute(self, _statement):
+            # No recent duplicate payment and no running membership to extend.
+            return SimpleNamespace(scalar_one_or_none=lambda: None)
+
     async def quote(*_args, **_kwargs):
         return SimpleNamespace(total=100, tax_amount=0, tax_included=True, plan_price=100, joining_fee=0, discount_amount=0, promo_code=None)
 

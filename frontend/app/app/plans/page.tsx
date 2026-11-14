@@ -47,6 +47,9 @@ import { money, statusTone, titleCase } from "@/lib/format";
 import { buildPlanSummaryPrompt, planCadence, planStatusLabel } from "@/lib/plans";
 import type { OrganizationOut, PlanOut } from "@/lib/types";
 import { getIndustry } from "@/lib/industries";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+
+type LegacyPriceGroup = { plan_id: string; plan_name: string; currency: string; current_price: number; members_above_current: number; highest_member_price: number };
 
 /* ── Icons ────────────────────────────────────────────────────────────────
    One stroke voice for every glyph on the page. Sizing is left to the
@@ -178,6 +181,9 @@ export default function PlansPage() {
   const [viewing, setViewing] = useState<PlanOut | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [industry, setIndustry] = useState<string>("gym");
+  const [legacy, setLegacy] = useState<LegacyPriceGroup[]>([]);
+  const [repairing, setRepairing] = useState<string | null>(null);
+  const currentUser = useCurrentUser();
 
   async function load() {
     setError("");
@@ -186,6 +192,27 @@ export default function PlansPage() {
     } catch (e) {
       setError((e as ApiError).message);
       setPlans([]);
+    }
+    // Owners and managers can see it; only the plan builder roles may load it.
+    api.get<LegacyPriceGroup[]>("/plans/legacy-prices").then(setLegacy).catch(() => setLegacy([]));
+  }
+
+  async function lowerMemberPrices(group: LegacyPriceGroup) {
+    const price = money(group.current_price, group.currency);
+    if (!window.confirm(
+      `Move ${group.members_above_current} member(s) on "${group.plan_name}" to ${price}?\n\n`
+      + `Their next renewals will use ${price} instead of the higher price they were saved at. `
+      + `Past payments are not changed; refund any overcharge from Payments.`,
+    )) return;
+    setRepairing(group.plan_id);
+    try {
+      const result = await api.post<{ updated: number }>(`/plans/${group.plan_id}/lower-member-prices`, { expected_price: group.current_price });
+      toast.success(`${result.updated} member(s) moved to ${price}.`);
+      await load();
+    } catch (e) {
+      toast.error((e as ApiError).message || "Could not update member prices.");
+    } finally {
+      setRepairing(null);
     }
   }
 
@@ -301,6 +328,21 @@ export default function PlansPage() {
       />
 
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
+
+      {legacy.map((group) => (
+        <div key={group.plan_id} role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-bg px-4 py-3">
+          <p className="max-w-3xl text-sm leading-6 text-foreground">
+            <strong className="font-semibold">{group.members_above_current} member{group.members_above_current === 1 ? " is" : "s are"} saved above the current price of “{group.plan_name}”.</strong>{" "}
+            They pay up to {money(group.highest_member_price, group.currency)} at renewal, but the plan now costs {money(group.current_price, group.currency)}.
+            If the old price was a mistake, move them to the current price and refund any overcharge from Payments.
+          </p>
+          {currentUser?.role === "owner" ? (
+            <Button variant="secondary" loading={repairing === group.plan_id} disabled={!!repairing} onClick={() => void lowerMemberPrices(group)}>
+              Move them to {money(group.current_price, group.currency)}
+            </Button>
+          ) : <span className="text-xs text-muted-foreground">Ask the owner to update these members.</span>}
+        </div>
+      ))}
 
       {/* Create / edit lives in a right-side Sheet, not a centred modal. The
           form is long and it is about the table behind it; a sheet keeps the
@@ -686,6 +728,25 @@ function PlanForm({ plan, industryKey = "gym", onCreated }: { plan?: PlanOut | n
         } : {}),
       };
       if (plan) {
+        const newPrice = parseFloat(price) || 0;
+        if (plan.status !== "draft" && Math.round(newPrice * 100) !== Math.round(plan.price * 100)) {
+          // A live plan's price is charged immediately and kept by existing
+          // members at renewal, so make the change a deliberate decision.
+          const preview = await api.get<{ current_price: number; new_price: number; currency: string; members_on_plan: number; ratio: number | null; unusual: boolean }>(
+            `/plans/${plan.id}/price-change-preview?price=${newPrice}`,
+          );
+          const times = preview.ratio && preview.ratio >= 1 ? `${preview.ratio.toLocaleString()}×` : preview.ratio ? `1/${Math.round(1 / preview.ratio)}` : "";
+          const lines = [
+            `Change the price of "${plan.name}" from ${money(preview.current_price, preview.currency)} to ${money(preview.new_price, preview.currency)}?`,
+            preview.unusual ? `\nThe new price is ${times} the current price. Check for a missing or extra zero.` : "",
+            `\nNew sign-ups and front-desk payments use the new price right away.`,
+            preview.members_on_plan > 0
+              ? `${preview.members_on_plan} current member(s) keep the price they joined at for renewals.`
+              : "",
+          ];
+          if (!window.confirm(lines.filter(Boolean).join("\n"))) return;
+          body.confirm_price_change = true;
+        }
         await api.patch(`/plans/${plan.id}`, body);
       } else {
         await api.post("/plans", body);

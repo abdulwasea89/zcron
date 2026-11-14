@@ -41,6 +41,9 @@ class PlanCreate(BaseModel):
 
 
 class PlanUpdate(BaseModel):
+    # Required to change the price of a published, paused, or archived plan.
+    # The plans page sets it only after the owner reviews the change preview.
+    confirm_price_change: bool = False
     name: str | None = None
     public_description: str | None = None
     internal_notes: str | None = None
@@ -108,3 +111,31 @@ class PlanOut(BaseModel):
     spec: dict | None = None
     # AI-written summary, recorded on first view. Null until generated.
     summary: str | None = None
+
+
+class PriceChangePreview(BaseModel):
+    current_price: float
+    new_price: float
+    currency: str
+    members_on_plan: int  # current subscriptions, who keep the price they joined at
+    ratio: float | None  # new / current; None when the current price is zero
+    unusual: bool  # at least 3x higher or lower: a likely typo
+
+
+class LegacyPriceGroup(BaseModel):
+    plan_id: str
+    plan_name: str
+    currency: str
+    current_price: float
+    members_above_current: int
+    highest_member_price: float
+
+
+class LowerMemberPricesIn(BaseModel):
+    # The plan price the owner saw; refused if the plan changed in between.
+    expected_price: float = Field(ge=0, allow_inf_nan=False)
+
+
+class LowerMemberPricesOut(BaseModel):
+    updated: int
+    new_price: float

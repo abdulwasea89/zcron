@@ -497,8 +497,8 @@ function LogPayment({ onSaved }: { onSaved: () => void }) {
     setPlanId(id);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(e?: React.FormEvent, confirmDuplicate = false) {
+    e?.preventDefault();
     const amt = Number(amount);
     if (!quote || !Number.isFinite(amt) || amt < 0) { setError("Wait for a valid payment quote."); return; }
 
@@ -510,6 +510,7 @@ function LogPayment({ onSaved }: { onSaved: () => void }) {
       const payload = {
         member_id: memberId, plan_id: planId, amount: amt, method, note: note.trim() || null,
         promo_code: promoCode.trim() || null, payer_shares: payerShares,
+        ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
       };
       const out = await api.post<CashPaymentOut>("/cash/log", payload, { "Idempotency-Key": idempotencyKey });
       setResult(out);
@@ -538,6 +539,16 @@ function LogPayment({ onSaved }: { onSaved: () => void }) {
         } catch {
           setError("Connection failed and this payment could not be saved for sync. Keep the payment details and check the ledger before trying again.");
         }
+      } else if (e instanceof ApiError && e.status === 409 && e.message.startsWith("Possible duplicate") && !confirmDuplicate) {
+        // The same payment typed twice is the costly mistake here; a genuine
+        // second payment needs an explicit yes and is recorded with a new key.
+        setLoading(false);
+        if (window.confirm(`${e.message}\n\nRecord this as a separate, additional payment?`)) {
+          await submit(undefined, true);
+        } else {
+          setError("Not recorded. Check the member's payment history before logging it again.");
+        }
+        return;
       } else {
         setError((e as ApiError).message);
       }

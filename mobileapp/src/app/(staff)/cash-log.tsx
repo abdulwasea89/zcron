@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Alert as NativeAlert, Pressable, TextInput, View } from "react-native";
 import { Text } from "heroui-native";
 
 import { AppScreen } from "@/components/app-screen";
@@ -89,7 +89,7 @@ export default function Screen_cash_log() {
     setLogSheetOpen(true);
   };
 
-  const submitLog = async () => {
+  const submitLog = async (confirmDuplicate = false) => {
     if (!selected) return;
     const amt = parseFloat(amount);
     if (!amount || isNaN(amt) || amt <= 0) {
@@ -106,13 +106,23 @@ export default function Screen_cash_log() {
           plan_id: selectedPlan,
           amount: amt,
           method,
-          notes: note.trim() || undefined,
+          note: note.trim() || undefined,
+          ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
         },
         { idempotent: true },
       );
       setLastPayment(res);
       setLogSheetOpen(false);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && e.message.startsWith("Possible duplicate") && !confirmDuplicate) {
+        // Same payment entered twice is the expensive mistake: ask first.
+        setLogging(false);
+        NativeAlert.alert("Possible duplicate payment", e.message, [
+          { text: "Don't record", style: "cancel", onPress: () => setError("Not recorded. Check the member's payment history first.") },
+          { text: "Record separate payment", style: "destructive", onPress: () => void submitLog(true) },
+        ]);
+        return;
+      }
       setError(e instanceof ApiError ? e.message : "Could not log payment.");
     } finally {
       setLogging(false);
@@ -421,7 +431,7 @@ export default function Screen_cash_log() {
           placeholder="e.g. Paid at front desk"
         />
 
-        <Button loading={logging} onPress={submitLog}>
+        <Button loading={logging} onPress={() => void submitLog()}>
           {money(parseFloat(amount) || 0, currency)} — record
         </Button>
       </Sheet>
