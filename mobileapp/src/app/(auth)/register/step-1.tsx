@@ -66,7 +66,7 @@ export default function RegisterStep1() {
       subtitle="This is how you'll sign in to manage your organization."
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/step-1")}
-      footer={<Button onPress={handleContinue}>Continue</Button>}
+      footer={<Button size="lg" onPress={handleContinue}>Continue</Button>}
     >
       <FieldGroup>
         <Field

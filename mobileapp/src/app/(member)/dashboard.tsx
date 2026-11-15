@@ -1,21 +1,26 @@
 import React from "react";
-import { Pressable, Share, View } from "react-native";
-import { Text } from "heroui-native";
+import { Pressable, ScrollView, Share, View, useColorScheme } from "react-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
+import { SummaryCard } from "@/components/summary-card";
 import { SectionCard } from "@/components/section-card";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Stagger } from "@/components/motion";
+import { PressableScale, Stagger } from "@/components/motion";
+import { ClassCard } from "@/components/class-card";
+import { Panel, PanelRow, QuickActions, ToneIcon } from "@/components/surface";
 import { useGet } from "@/hooks/use-api";
 import { useOrgStore } from "@/stores/org-store";
 import { getIndustry } from "@/lib/industries";
-import { formatDay, formatTime, firstName, greeting, money } from "@/lib/format";
+import { elevation, getPalette, getTone, radius, space, summaryPalette } from "@/lib/theme";
+import { Code, Eyebrow, TitleCompact } from "@/components/ui/typography";
+import { formatDay, firstName, money } from "@/lib/format";
 import type {
   ClassSessionOut,
   InvoiceOut,
@@ -57,6 +62,8 @@ const INVOICE_TONE: Record<string, "success" | "warning" | "danger" | "info" | "
   void: "neutral",
 };
 
+const CARD_W = 200;
+
 function upcoming(sessions: ClassSessionOut[]): ClassSessionOut[] {
   const now = Date.now();
   return sessions
@@ -89,7 +96,7 @@ export default function Screen_dashboard() {
   const banner = status ? STATUS_BANNER[status] : null;
 
   const sessions = upcoming(classes.data ?? []);
-  const greetingName = firstName(profile.data?.full_name);
+  const greetingName = firstName(profile.data?.full_name, "Welcome back");
 
   const refresh = () => {
     me.refetch();
@@ -105,8 +112,10 @@ export default function Screen_dashboard() {
 
   return (
     <AppScreen
-      title={`${greeting()}, ${greetingName}`}
+      title={greetingName}
       subtitle={orgName || activeOrg?.org_code || "Your gym"}
+      onRefresh={refresh}
+      headerVariant="dashboard"
     >
       {loading ? (
         <DashboardSkeleton />
@@ -115,16 +124,14 @@ export default function Screen_dashboard() {
       ) : isOffice ? (
         <>
           <Stagger gap={80}>
-            <View className="mb-6">
+            <View className="mb-8">
               <SeatBanner orgName={orgName} status={status} />
             </View>
 
-            <SectionCard title="Quick actions">
-              <View className="gap-3">
-                <Button onPress={goTo("/space")}>
-                  Book a desk or room
-                </Button>
-              </View>
+            <SectionCard title="Your shortcuts">
+              <QuickActions actions={[
+                { label: "Book a desk or room", icon: "calendar", android: "event", onPress: goTo("/space") },
+              ]} />
             </SectionCard>
 
             <SectionCard
@@ -132,18 +139,17 @@ export default function Screen_dashboard() {
               action={invoices.length > 0 ? <Badge tone="warning" label={`${invoices.length} open`} /> : undefined}
             >
               {invoices.length === 0 ? (
-                <View className="rounded-2xl bg-surface px-4 py-6">
+                <Panel padded>
                   <Text type="body-sm" color="muted" className="text-center">
                     No open invoices — your company is all settled.
                   </Text>
-                </View>
+                </Panel>
               ) : (
-                <View className="overflow-hidden rounded-2xl bg-surface">
+                <Panel>
                   {invoices.map((inv, i) => (
                     <View
                       key={inv.id}
-                      className="px-4 py-3.5"
-                      style={i > 0 ? { borderTopWidth: 0.5, borderTopColor: "rgba(128,128,128,0.25)" } : undefined}
+                      className={`px-4 py-3.5 ${i > 0 ? "border-t border-border" : ""}`}
                     >
                       <View className="flex-row items-center justify-between gap-2">
                         <Text type="body" weight="medium" className="flex-1 text-foreground" numberOfLines={1}>
@@ -159,7 +165,7 @@ export default function Screen_dashboard() {
                       </Text>
                     </View>
                   ))}
-                </View>
+                </Panel>
               )}
             </SectionCard>
           </Stagger>
@@ -167,23 +173,11 @@ export default function Screen_dashboard() {
       ) : (
         <>
           <Stagger gap={80}>
-            <View className="mb-6">
+            <View className="mb-8">
               <MembershipBanner status={status} banner={banner} />
             </View>
 
-            <SectionCard title="Your first 90 days">
-              <Pressable onPress={() => router.navigate("/onboarding" as never)} className="rounded-2xl bg-surface p-4 active:opacity-80">
-                <View className="flex-row items-center justify-between gap-3">
-                  <View className="flex-1">
-                    <Text type="body" weight="semibold" className="text-foreground">Build your routine</Text>
-                    <Text type="body-sm" color="muted" className="mt-1">See your milestones and next steps.</Text>
-                  </View>
-                  <Text type="body-sm" className="text-accent">View →</Text>
-                </View>
-              </Pressable>
-            </SectionCard>
-
-            <SectionCard title="Today’s schedule" action={<Pressable onPress={goTo("/classes")} hitSlop={8}><Text type="body-sm" className="text-accent">See all</Text></Pressable>}>
+            <SectionCard title="Coming up" action={<Pressable onPress={goTo("/classes")} hitSlop={8} accessibilityRole="button" className="min-h-9 justify-center rounded-full bg-surface px-3.5 active:opacity-60"><Text type="body-xs" weight="semibold" className="text-foreground">See all</Text></Pressable>}>
               {sessions.length === 0 ? (
                 <EmptyState
                   title="No classes coming up"
@@ -191,37 +185,56 @@ export default function Screen_dashboard() {
                   action={<Button variant="secondary" onPress={goTo("/classes")}>Browse classes</Button>}
                 />
               ) : (
-                <View className="overflow-hidden rounded-2xl bg-surface">
-                  {sessions.map((s, i) => (
-                    <Pressable key={s.id} onPress={goTo("/classes")} className="active:opacity-70">
-                      <View className="flex-row items-center py-3.5"
-                        style={i > 0 ? { borderTopWidth: 0.5, borderTopColor: "rgba(128,128,128,0.25)" } : undefined}>
-                        <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-surface-tertiary">
-                          <Icon name="figure.strengthtraining.traditional" android="fitness_center" size={20} className="text-accent" />
-                        </View>
-                        <View className="flex-1">
-                          <Text type="body" weight="medium" className="text-foreground">{s.title}</Text>
-                          <Text type="body-sm" color="muted" className="mt-0.5">
-                            {formatDay(s.starts_at)} · {formatTime(s.starts_at)} ·{" "}
-                            {Math.max(s.capacity - s.booked_count, 0)} spots left
-                          </Text>
-                        </View>
-                      </View>
-                    </Pressable>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  decelerationRate="fast"
+                  snapToInterval={CARD_W + 12}
+                  style={{ marginHorizontal: -space.gutter }}
+                  contentContainerStyle={{ paddingHorizontal: space.gutter, gap: 12 }}
+                >
+                  {sessions.map((s) => (
+                    <ClassCard key={s.id} session={s} showDay width={CARD_W} onPress={goTo("/classes")} />
                   ))}
-                </View>
+                </ScrollView>
               )}
+            </SectionCard>
+
+            <SectionCard title="Manage membership">
+              <QuickActions actions={[
+                { label: "Change plan", hint: "Switch or cancel", icon: "arrow.left.arrow.right", android: "swap_horiz", onPress: () => router.navigate("/membership-change") },
+                { label: status === "frozen" ? "Pause request" : "Pause membership", hint: status === "frozen" ? "View status" : "Travel or injury", icon: "pause.circle.fill", android: "pause", onPress: () => router.navigate("/membership-pause") },
+              ]} />
+            </SectionCard>
+
+            <SectionCard title="Your first 90 days">
+              <Panel>
+                <PanelRow
+                  first
+                  icon="flag.fill"
+                  android="flag"
+                  tone="success"
+                  title="Build your routine"
+                  subtitle="See your milestones and next steps."
+                  onPress={() => router.navigate("/onboarding" as never)}
+                />
+              </Panel>
             </SectionCard>
 
             {referrals.data?.enabled && referrals.data.code ? (
               <SectionCard title="Invite a friend">
-                <View className="gap-3 rounded-2xl bg-surface p-4">
+                <Panel padded>
+                 <View className="gap-3">
+                  <View className="flex-row items-center gap-3">
+                    <ToneIcon icon="gift.fill" android="share" tone="accent" size={38} />
+                    <Text type="body" weight="semibold" className="flex-1 text-foreground">Give a friend a reason to join</Text>
+                  </View>
                   <Text type="body-sm" color="muted">
                     Share both codes. When your friend joins and pays, you both earn {referrals.data.reward_description}.
                   </Text>
-                  <View className="rounded-xl bg-surface-secondary p-3">
-                    <Text type="body-xs" color="muted">Your referral code</Text>
-                    <Text type="h3" weight="semibold" className="mt-1 text-foreground">{referrals.data.code}</Text>
+                  <View className="items-center border border-dashed border-separator bg-surface-secondary px-3 py-4" style={{ borderRadius: radius.md }}>
+                    <Eyebrow>Your referral code</Eyebrow>
+                    <Code className="mt-1">{referrals.data.code}</Code>
                   </View>
                   <Button onPress={() => void Share.share({
                     message: `Join ${orgName || "my gym"}! Organization code: ${referrals.data?.organization_code}. Referral code: ${referrals.data?.code}.`,
@@ -229,28 +242,12 @@ export default function Screen_dashboard() {
                   <Text type="body-xs" color="muted">
                     {referrals.data.referrals.filter((item) => item.status === "qualified").length} friend{referrals.data.referrals.filter((item) => item.status === "qualified").length === 1 ? "" : "s"} joined · {referrals.data.earned_rewards.filter((reward) => reward.status === "fulfilled").length} reward{referrals.data.earned_rewards.filter((reward) => reward.status === "fulfilled").length === 1 ? "" : "s"} delivered
                   </Text>
-                </View>
+                 </View>
+                </Panel>
               </SectionCard>
             ) : null}
 
-            <SectionCard title="Quick actions">
-              <View className="gap-3">
-                <Button variant="secondary" onPress={goTo("/classes")}>
-                  Book a class
-                </Button>
-                <Button variant="secondary" onPress={goTo("/payments")}>
-                  Payments & receipts
-                </Button>
-                {!isOffice ? <Button variant="secondary" onPress={() => router.navigate("/membership-change")}>
-                  Change or cancel membership
-                </Button> : null}
-                {!isOffice ? (
-                  <Button variant="secondary" onPress={() => router.navigate("/membership-pause")}>
-                    {status === "frozen" ? "View pause request" : "Request a membership pause"}
-                  </Button>
-                ) : null}
-              </View>
-            </SectionCard>
+
           </Stagger>
         </>
       )}
@@ -272,9 +269,9 @@ function SeatBanner({ orgName, status }: { orgName: string; status: MemberStatus
   }[tone];
 
   return (
-    <View className="overflow-hidden rounded-3xl bg-surface">
+    <View className="overflow-hidden bg-surface" style={[{ borderRadius: radius.lg, borderCurve: "continuous" }, elevation.card]}>
       <View className="flex-row items-start gap-3 p-4">
-        <View className={`h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tileClass}`}>
+        <View className={`h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tileClass}`}>
           <Icon
             name={active ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
             android={active ? "check_circle" : "warning"}
@@ -309,61 +306,73 @@ function MembershipBanner({
   status: MemberStatus | null;
   banner: (typeof STATUS_BANNER)[MemberStatus] | undefined | null;
 }) {
+  const isDark = useColorScheme() === "dark";
   if (!status) return null;
 
   const tone = banner?.tone ?? "neutral";
   const badgeTone: "success" | "warning" | "danger" | "info" | "neutral" =
     tone === "accent" ? "info" : tone;
-  const tileClass = {
-    accent: "bg-accent text-accent-foreground",
-    success: "bg-success text-success-foreground",
-    warning: "bg-warning text-warning-foreground",
-    danger: "bg-danger text-danger-foreground",
-    neutral: "bg-surface-tertiary text-foreground",
-  }[tone];
-
+  const t = getTone(isDark, tone);
+  const isActive = status === "active";
   const needsAction = ["grace", "expired", "pending_payment"].includes(status);
+  const icon =
+    tone === "success" ? "checkmark.seal.fill"
+      : tone === "warning" ? "exclamationmark.triangle.fill"
+        : tone === "danger" ? "exclamationmark.octagon.fill"
+          : "clock.fill";
+  const android =
+    tone === "success" ? "check_circle" : tone === "warning" ? "warning" : tone === "danger" ? "dangerous" : "schedule";
+
+  if (isActive) {
+    return (
+      <SummaryCard label="Your membership" title="Active" description={banner?.message} trailing={<Badge tone="success" dot label="Member" />}>
+<View className="flex-row flex-wrap gap-2">
+                  <PressableScale accessibilityRole="button" accessibilityLabel="Book a class" onPress={() => router.navigate("/classes")} style={{ alignSelf: "flex-start" }}>
+          <View className="min-h-11 flex-row items-center gap-2 rounded-full bg-white pl-4 pr-1.5">
+            <Text type="body-sm" weight="semibold" style={{ color: "#0f1412" }}>Book a class</Text>
+            <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: "#0f1412" }}>
+              <Icon name="arrow.up.right" android="north_east" size={14} color="#ffffff" weight="semibold" />
+            </View>
+          </View>
+        </PressableScale>
+          <PressableScale accessibilityRole="button" accessibilityLabel="My pass" onPress={() => router.push("/pass")}>
+            <View className="min-h-11 flex-row items-center gap-2 rounded-full px-4" style={{ backgroundColor: summaryPalette.control }}>
+              <Icon name="qrcode" android="qr_code" size={15} color="#ffffff" />
+              <Text type="body-sm" weight="semibold" style={{ color: "#ffffff" }}>My pass</Text>
+            </View>
+          </PressableScale>
+        </View>
+      </SummaryCard>
+    );
+  }
 
   return (
-    <View className="overflow-hidden rounded-3xl bg-surface">
-      <View className="flex-row items-start gap-3 p-4">
-        <View className={`h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tileClass}`}>
-          <Icon
-            name={
-              tone === "success"
-                ? "checkmark.circle.fill"
-                : tone === "warning"
-                  ? "exclamationmark.triangle.fill"
-                  : tone === "danger"
-                    ? "exclamationmark.octagon.fill"
-                    : "clock.fill"
-            }
-            android={tone === "success" ? "check_circle" : tone === "warning" ? "warning" : tone === "danger" ? "dangerous" : "schedule"}
-            size={22}
-            color="currentColor"
-          />
+    <View
+      accessibilityRole={needsAction ? "alert" : undefined}
+      className="overflow-hidden"
+      style={[{ borderRadius: radius.xl, borderCurve: "continuous", backgroundColor: needsAction ? t.fill : getPalette(isDark).surface }, needsAction ? null : elevation.card]}
+    >
+      <View className="p-6">
+        <View className="flex-row items-center justify-between">
+          <ToneIcon icon={icon} android={android} tone={tone} size={44} />
+          <Badge tone={badgeTone} label={status.replace(/_/g, " ")} />
         </View>
-        <View className="flex-1 pt-0.5">
-          <View className="flex-row items-center justify-between gap-2">
-            <Text type="body" weight="semibold" className="text-foreground">
-              {banner?.title ?? "Membership"}
-            </Text>
-            <Badge tone={badgeTone} label={status.replace(/_/g, " ")} />
-          </View>
-          <Text type="body-sm" color="muted" className="mt-1">
-            {banner?.message}
-          </Text>
-          {needsAction ? (
-            <View className="mt-3 flex-row gap-2">
-              <Button size="sm" onPress={() => router.navigate("/payments")}>
-                Pay now
-              </Button>
-              <Button size="sm" variant="secondary" onPress={() => router.navigate("/payments")}>
+        <TitleCompact className="mt-5 text-foreground">{banner?.title ?? "Membership"}</TitleCompact>
+        <Text type="body-sm" color="muted" className="mt-1">
+          {banner?.message}
+        </Text>
+        {needsAction ? (
+          <View className="mt-6 flex-row flex-wrap gap-2">
+            <View className="grow basis-[150px]">
+              <Button onPress={() => router.navigate("/(member)/renew")}>Pay now</Button>
+            </View>
+            <View className="grow basis-[150px]">
+              <Button variant="secondary" onPress={() => router.navigate("/(member)/upload-receipt")}>
                 Upload receipt
               </Button>
             </View>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
       </View>
     </View>
   );

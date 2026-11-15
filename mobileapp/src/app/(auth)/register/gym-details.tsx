@@ -74,7 +74,7 @@ export default function GymDetailsScreen() {
       subtitle={`${capitalize(membersNoun)} see this name and these hours. You can change it all later.`}
       back
       progress={base ? { ...base, label: `Your ${ind.shortNoun}` } : null}
-      footer={<Button onPress={handleContinue}>Continue</Button>}
+      footer={<Button size="lg" onPress={handleContinue}>Continue</Button>}
     >
       {/* The venue vertical drives every label below — the gym reference is
           selected by default and its copy is unchanged. */}

@@ -1,6 +1,6 @@
 import React from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
@@ -71,7 +71,7 @@ export default function Revenue() {
       </View>
 
       <SectionCard title="Revenue by method">
-        <View className="overflow-hidden rounded-2xl bg-surface p-5">
+        <View className="overflow-hidden rounded-xl bg-surface p-5">
           <RevenueByMethodChart
             byMethod={data.revenue_by_method}
             total={data.total_revenue}
@@ -101,14 +101,14 @@ export default function Revenue() {
         </View>
 
         {statusRows.length > 0 ? (
-          <View className="overflow-hidden rounded-2xl bg-surface">
+          <View className="overflow-hidden rounded-xl bg-surface">
             {statusRows.map((row, i) => (
               <View
                 key={row.status}
-                className="flex-row items-center justify-between px-4 py-3"
+                className="flex-row items-center justify-between border-border px-4 py-3"
                 style={
                   i > 0
-                    ? { borderTopWidth: 0.5, borderTopColor: "rgba(128,128,128,0.25)" }
+                    ? { borderTopWidth: 1 }
                     : undefined
                 }
               >
@@ -120,7 +120,7 @@ export default function Revenue() {
             ))}
           </View>
         ) : (
-          <View className="rounded-2xl bg-surface p-5">
+          <View className="rounded-xl bg-surface p-5">
             <Text type="body" weight="semibold" className="text-foreground">
               No members yet
             </Text>

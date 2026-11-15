@@ -1,17 +1,15 @@
 import React, { useMemo, useState } from "react";
-import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Pressable, View, useColorScheme } from "react-native";
+import { Text } from "@/components/ui/text";
 
+import { elevation, getTone, summaryPalette } from "@/lib/theme";
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
-import { SectionCard } from "@/components/section-card";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import type { IconName } from "@/components/icon";
-import type { AndroidSymbol } from "expo-symbols";
-import { AnimatedNumber, Stagger } from "@/components/motion";
+import { SummaryCard } from "@/components/summary-card";
 import { useGet } from "@/hooks/use-api";
 import { money, formatDay } from "@/lib/format";
 import { humanize } from "@/components/status-chip";
@@ -39,7 +37,14 @@ function statusTone(status: string): "success" | "warning" | "danger" | "neutral
   }
 }
 
-function methodIcon(method: string): { ios: IconName; android: AndroidSymbol } {
+const METHOD_LABEL: Record<string, string> = {
+  card: "Card payment",
+  cash: "Cash at the desk",
+  bank_transfer: "Bank transfer",
+  mobile_wallet: "Mobile wallet",
+};
+
+function methodIcon(method: string): { ios: IconName; android: string } {
   switch (method) {
     case "cash":
       return { ios: "banknote", android: "payments" };
@@ -53,6 +58,7 @@ function methodIcon(method: string): { ios: IconName; android: AndroidSymbol } {
 }
 
 export default function Screen_payments() {
+  const isDark = useColorScheme() === "dark";
   const org = useGet<OrganizationOut>("/organizations/me", ["payment.recorded", "membership.changed"]);
   const payments = useGet<PaymentOut[]>("/payments/my", ["payment.recorded"]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -85,72 +91,77 @@ export default function Screen_payments() {
         <EmptyState title="No payments yet" message="Your membership payments will appear here." icon="creditcard" />
       ) : (
         <>
-          {/* Total card */}
-          <View className="mb-6 rounded-3xl bg-accent p-5">
-            <Text className="text-[13px] font-semibold text-accent-foreground opacity-80">Total paid</Text>
-            <AnimatedNumber
-              value={total}
-              decimals={2}
-              format={(n) => money(n, currency)}
-              style={{ fontSize: 34, fontWeight: "800", color: "#ffffff", marginTop: 4 }}
+          <View className="mb-7">
+            <SummaryCard
+              label="Total paid"
+              title={money(total, currency)}
+              description={`${data?.length ?? 0} payment${(data?.length ?? 0) === 1 ? "" : "s"} recorded`}
+              trailing={
+                <View className="h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: summaryPalette.control }}>
+                  <Icon name="creditcard" android="credit_card" size={17} color={summaryPalette.accent} />
+                </View>
+              }
             />
-            <Text className="mt-1 text-[13px] text-accent-foreground opacity-80">
-              {(data?.length ?? 0)} payment{(data?.length ?? 0) > 1 ? "s" : ""}
-            </Text>
           </View>
 
           {groups.map(([month, items]) => (
-            <SectionCard key={month} title={monthLabel(month)}>
-              <View className="overflow-hidden rounded-2xl bg-surface shadow-surface">
+            <View key={month} className="mb-6">
+              <Text accessibilityRole="header" type="body-sm" weight="semibold" className="mb-2.5 ml-1 text-muted">{monthLabel(month)}</Text>
+              <View className="overflow-hidden rounded-2xl bg-surface" style={[{ borderCurve: "continuous" }, elevation.card]}>
                 {items.map((p, i) => {
                   const icon = methodIcon(p.method);
                   const expanded = expandedId === p.id;
                   return (
                     <View
                       key={p.id}
-                      style={{ borderTopWidth: i > 0 ? 0.5 : 0, borderTopColor: "rgba(128,128,128,0.25)" }}
+                      className="border-border"
+                      style={{ borderTopWidth: i > 0 ? 1 : 0 }}
                     >
-                      <Stagger gap={0}>
-                        <View className="flex-row items-center gap-3 px-4 py-3.5">
-                          <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-tertiary">
+
+                        <Pressable
+                          onPress={() => setExpandedId(expanded ? null : p.id)}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded }}
+                          accessibilityLabel={`${METHOD_LABEL[p.method] ?? humanize(p.method)}, ${money(p.amount, currency)}, ${formatDay(p.paid_at ?? p.created_at)}, ${humanize(p.status)}`}
+                          accessibilityHint={expanded ? "Hide payment details" : "Show payment details"}
+                          className="min-h-[72px] flex-row items-center gap-3 px-[18px] py-3.5 active:bg-surface-secondary"
+                        >
+                          <View className="h-11 w-11 items-center justify-center rounded-full bg-surface-secondary">
                             <Icon name={icon.ios} android={icon.android} size={18} className="text-muted" />
                           </View>
-                          <View className="flex-1">
-                            <Text type="body" weight="medium" className="text-foreground">
-                              {humanize(p.kind ?? "member_fee")}
+                          <View className="min-w-0 flex-1">
+                            <Text type="body" weight="medium" className="text-foreground" numberOfLines={1}>
+                              {METHOD_LABEL[p.method] ?? humanize(p.method)}
                             </Text>
-                            <Text type="body-sm" color="muted">
+                            <Text type="body-sm" className="text-muted">
                               {formatDay(p.paid_at ?? p.created_at)}
                             </Text>
                           </View>
-                          <View className="items-end">
-                            <Text type="body" weight="semibold" className="text-foreground">
+                          <View className="items-end gap-1">
+                            <Text type="body" weight="semibold" className={`tabular-nums ${p.status === "refunded" || p.status === "failed" ? "text-muted line-through" : "text-foreground"}`}>
                               {money(p.amount, currency)}
                             </Text>
-                            <Badge tone={statusTone(p.status)} label={humanize(p.status)} />
+                            {/* Success is the normal case; only exceptions are called out. */}
+                            {p.status !== "succeeded" ? (
+                              <Text type="body-xs" weight="semibold" style={{ color: getTone(isDark, statusTone(p.status)).ink }}>{humanize(p.status)}</Text>
+                            ) : null}
                           </View>
-                        </View>
+                          <Icon name={expanded ? "chevron.up" : "chevron.down"} android={expanded ? "chevron_up" : "chevron_down"} size={16} className="text-muted" />
+                        </Pressable>
                         {expanded ? (
-                          <View className="gap-1 border-t px-4 py-3" style={{ borderColor: "rgba(128,128,128,0.2)" }}>
+                          <View className="gap-1.5 border-t border-border bg-surface-secondary px-4 py-3">
                             <Detail label="Method" value={humanize(p.method)} />
-                            <Detail label="Kind" value={humanize(p.kind ?? "member_fee")} />
+                            <Detail label="Type" value={humanize(p.kind ?? "member_fee")} />
+                            <Detail label="Status" value={humanize(p.status)} />
                             {p.refunded_amount ? <Detail label="Refunded" value={money(p.refunded_amount, currency)} /> : null}
                           </View>
                         ) : null}
-                        <View className="px-4 pb-3">
-                          <Text
-                            className="text-[12px] font-semibold text-accent"
-                            onPress={() => setExpandedId(expanded ? null : p.id)}
-                          >
-                            {expanded ? "Hide details" : "Details"}
-                          </Text>
-                        </View>
-                      </Stagger>
+
                     </View>
                   );
                 })}
               </View>
-            </SectionCard>
+            </View>
           ))}
         </>
       )}

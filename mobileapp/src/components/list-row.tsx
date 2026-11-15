@@ -1,15 +1,15 @@
 import React from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "heroui-native";
-import type { AndroidSymbol } from "expo-symbols";
+import { Text } from "@/components/ui/text";
 import { Icon, type IconName } from "@/components/icon";
+import { ToneIcon } from "@/components/surface";
 
 interface ListRowProps {
   title: string;
   subtitle?: string;
   icon?: IconName;
   /** Material Symbol name for Android/web. */
-  android?: AndroidSymbol;
+  android?: string;
   /** Right-side trailing content (badges, values). */
   trailing?: React.ReactNode;
   /** Chevron shown when pressable. */
@@ -36,14 +36,8 @@ export function ListRow({
   const content = (
     <>
       {icon && (
-        <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-surface-tertiary">
-          <Icon
-            name={icon}
-            android={android}
-            size={20}
-            color={destructive ? undefined : undefined}
-            className={destructive ? "text-danger" : "text-foreground"}
-          />
+        <View className="mr-3">
+          <ToneIcon icon={icon} android={android} tone={destructive ? "danger" : "neutral"} size={38} />
         </View>
       )}
       <View className="flex-1">
@@ -59,7 +53,7 @@ export function ListRow({
       {trailing ? <View className="ml-2">{trailing}</View> : null}
       {chevron ? (
         <View className="ml-2">
-          <Icon name="chevron.right" android="chevron_right" size={16} color="text-muted" />
+          <Icon name="chevron.right" android="chevron_right" size={14} weight="semibold" color="text-muted" />
         </View>
       ) : null}
     </>
@@ -67,7 +61,7 @@ export function ListRow({
 
   const row = (
     <View
-      className={`flex-row items-center py-3.5 ${divider ? "border-b border-separator" : ""}`}
+      className={`flex-row items-center py-3.5 ${divider ? "border-b border-border" : ""}`}
     >
       {content}
     </View>
@@ -78,6 +72,7 @@ export function ListRow({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
       android_ripple={{ color: "rgba(128,128,128,0.15)" }}
       className="active:opacity-70"
     >

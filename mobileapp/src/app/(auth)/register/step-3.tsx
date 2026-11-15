@@ -102,7 +102,7 @@ export default function RegisterStep3() {
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/step-3")}
       footer={
-        <Button loading={loading} onPress={handleSubmit}>
+        <Button size="lg" loading={loading} onPress={handleSubmit}>
           Create account
         </Button>
       }

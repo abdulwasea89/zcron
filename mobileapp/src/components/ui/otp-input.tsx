@@ -20,7 +20,7 @@ export function OtpInput({ value, onChange, onComplete, isInvalid }: OtpInputPro
     >
       <InputOTP.Group>
         {Array.from({ length: 6 }, (_, i) => (
-          <InputOTP.Slot key={i} index={i} />
+          <InputOTP.Slot key={i} index={i} className="min-h-[52px] rounded-lg" />
         ))}
       </InputOTP.Group>
     </InputOTP>

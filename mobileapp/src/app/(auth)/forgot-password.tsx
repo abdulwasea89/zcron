@@ -92,11 +92,11 @@ export default function ForgotPassword() {
       onBack={() => (onEmailStep ? router.back() : setStep("email"))}
       footer={
         onEmailStep ? (
-          <Button loading={loading} onPress={handleRequestReset}>
+          <Button size="lg" loading={loading} onPress={handleRequestReset}>
             Send reset code
           </Button>
         ) : (
-          <Button loading={loading} onPress={handleConfirmReset}>
+          <Button size="lg" loading={loading} onPress={handleConfirmReset}>
             Reset password
           </Button>
         )

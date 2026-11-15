@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, Redirect } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -64,8 +64,9 @@ export default function PickPlan() {
   }, [orgCode, load]);
 
   if (!orgCode) {
-    router.replace("/(auth)/register/org-code");
-    return null;
+    // Declarative: navigating imperatively during render crashes before the
+    // root navigator mounts (e.g. on a deep link or restored session).
+    return <Redirect href="/(auth)/register/org-code" />;
   }
 
   const handleContinue = () => {
@@ -82,7 +83,7 @@ export default function PickPlan() {
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/pick-plan")}
       footer={
         plans.length > 0 ? (
-          <Button disabled={!selected} onPress={handleContinue}>
+          <Button size="lg" disabled={!selected} onPress={handleContinue}>
             Continue
           </Button>
         ) : undefined

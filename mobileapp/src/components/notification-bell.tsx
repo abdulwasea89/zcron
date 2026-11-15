@@ -1,10 +1,10 @@
 import React from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { Icon } from "@/components/icon";
-import { getPalette } from "@/lib/theme";
+import { elevation, fonts, getPalette } from "@/lib/theme";
 import { useNotificationStore } from "@/stores/notification-store";
 
 /**
@@ -21,7 +21,7 @@ export function NotificationBell() {
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const isDark = useColorScheme() === "dark";
   const palette = getPalette(isDark);
-  const bellColor = isDark ? (unreadCount > 0 ? "#93c5fd" : "#60a5fa") : palette.accent;
+  const bellColor = palette.foreground;
 
   return (
     <View className="relative">
@@ -36,20 +36,19 @@ export function NotificationBell() {
             height: 40,
             alignItems: "center",
             justifyContent: "center",
-            borderRadius: 9999,
-            backgroundColor: palette.surfaceSecondary,
-            borderWidth: 1,
-            borderColor: palette.border,
+            borderRadius: 20,
+            backgroundColor: palette.surface,
             opacity: pressed ? 0.6 : 1,
           },
+          elevation.card,
         ]}
       >
-        <Icon name="bell.fill" android="bell_fill" size={20} color={bellColor} />
+        <Icon name={unreadCount > 0 ? "bell.badge.fill" : "bell"} android={unreadCount > 0 ? "bell_fill" : "bell"} size={18} color={bellColor} weight="medium" />
       </Pressable>
 
       {unreadCount > 0 ? (
-        <View className="absolute -right-1 -top-1 min-w-[18px] items-center justify-center rounded-full bg-danger px-1 py-0.5">
-          <Text className="text-[10px] font-bold leading-none text-white">
+        <View pointerEvents="none" className="absolute -right-0.5 -top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-danger px-1">
+          <Text maxFontSizeMultiplier={1.1} className="text-[10px] leading-none text-danger-foreground" style={{ fontFamily: fonts.bold }}>
             {unreadCount > 99 ? "99+" : unreadCount}
           </Text>
         </View>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, Redirect } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,9 @@ export default function VerifyEmail() {
   const [error, setError] = useState<string | null>(null);
 
   if (!email) {
-    router.replace("/(auth)/register/step-1");
-    return null;
+    // Declarative: navigating imperatively during render crashes before the
+    // root navigator mounts (e.g. on a deep link or restored session).
+    return <Redirect href="/(auth)/register/step-1" />;
   }
 
   const handleVerify = async (value: string = code) => {
@@ -60,7 +61,7 @@ export default function VerifyEmail() {
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/verify")}
       footer={
-        <Button loading={loading} disabled={code.length !== 6} onPress={() => handleVerify()}>
+        <Button size="lg" loading={loading} disabled={code.length !== 6} onPress={() => handleVerify()}>
           Verify email
         </Button>
       }

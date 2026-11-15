@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Pressable, Text, View, useColorScheme } from "react-native";
+import { Pressable, View, useColorScheme } from "react-native";
 import { getPalette } from "@/lib/theme";
+import { usePalette } from "@/hooks/use-palette";
 
+import { Text } from "@/components/ui/text";
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
@@ -60,7 +62,7 @@ function DeadlineButton({
             paddingHorizontal: 16,
             borderWidth: 1,
             borderColor: palette.border,
-            backgroundColor: isDark ? "#1b1d21" : "#f6f7f9",
+            backgroundColor: getPalette(isDark).surfaceSecondary,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -97,6 +99,7 @@ function DeadlineButton({
 }
 
 export default function Screen_tasks() {
+  const palette = usePalette();
   const tasks = useGet<TaskOut[]>("/staff/tasks", ["task.changed"]);
   const [filter, setFilter] = useState<"open" | "done">("open");
   const [createOpen, setCreateOpen] = useState(false);
@@ -193,7 +196,7 @@ export default function Screen_tasks() {
               name="plus"
               android="add"
               size={26}
-              color="#ffffff"
+              className="text-accent-foreground"
               weight="semibold"
             />
           </View>
@@ -206,24 +209,21 @@ export default function Screen_tasks() {
         <DashboardError message={tasks.error} onRetry={refresh} />
       ) : (
         <>
-          <SectionCard
-            title={`${filter === "open" ? "Open" : "Done"} · ${shown.length}`}
-            action={
-              <View className="flex-row gap-2">
-                {(["open", "done"] as const).map((f) => (
-                  <Pressable key={f} onPress={() => setFilter(f)} hitSlop={8}>
-                    <Text
-                      className={`text-[13px] font-semibold ${filter === f ? "text-accent" : "text-muted"}`}
-                    >
-                      {f === "open" ? "Open" : "Done"}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            }
-          >
+          <View className="mb-4 flex-row gap-2">
+            {(["open", "done"] as const).map((f) => {
+              const on = filter === f;
+              const count = list.filter((t) => (f === "open" ? !t.done : t.done)).length;
+              return (
+                <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="tab" accessibilityState={{ selected: on }} className="min-h-[34px] flex-row items-center gap-1.5 rounded-full px-3.5" style={{ backgroundColor: on ? palette.ink : palette.surface, borderWidth: on ? 0 : 1, borderColor: palette.border }}>
+                  <Text type="body-xs" weight="semibold" style={{ color: on ? palette.inkForeground : palette.foreground }}>{f === "open" ? "Open" : "Done"}</Text>
+                  <Text type="body-xs" style={{ color: on ? palette.inkForeground : palette.muted }}>{count}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <SectionCard title={filter === "open" ? "To do" : "Completed"}>
             {shown.length === 0 ? (
-              <View className="rounded-2xl bg-surface p-5">
+              <View className="rounded-xl bg-surface p-5">
                 <Text type="body" weight="semibold" className="text-foreground">
                   {filter === "open" ? "Nothing open" : "Nothing done yet"}
                 </Text>
@@ -238,7 +238,7 @@ export default function Screen_tasks() {
                 {shown.map((t) => (
                   <View
                     key={t.id}
-                    className="mb-2 flex-row items-center gap-3 rounded-2xl bg-surface p-4 shadow-surface"
+                    className="mb-2 flex-row items-center gap-3 rounded-xl bg-surface p-4 shadow-surface"
                   >
                     <PressableScale
                       scale={0.85}
@@ -260,7 +260,7 @@ export default function Screen_tasks() {
                               name="checkmark"
                               android="check"
                               size={13}
-                              color="#ffffff"
+                              className="text-accent-foreground"
                               weight="bold"
                             />
                           ) : null}

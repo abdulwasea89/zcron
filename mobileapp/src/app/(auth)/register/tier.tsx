@@ -1,4 +1,4 @@
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -87,7 +87,7 @@ export default function TierScreen() {
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/tier")}
       footer={
-        <Button onPress={handleContinue} disabled={isEnterprise}>
+        <Button size="lg" onPress={handleContinue} disabled={isEnterprise}>
           {isEnterprise ? "Contact sales for Enterprise" : "Continue"}
         </Button>
       }

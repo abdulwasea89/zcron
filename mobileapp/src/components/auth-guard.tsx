@@ -24,8 +24,9 @@ export function routeForRole(role: UserRole | undefined | null): DashboardRoute 
  * - If there's no access token afterwards, bounce to the login screen.
  * - Otherwise render the children.
  */
-export function RequireAuth({ children }: { children: ReactNode }) {
+export function RequireAuth({ children, roles }: { children: ReactNode; roles?: UserRole[] }) {
   const accessToken = useAuthStore((s) => s.accessToken);
+  const role = useAuthStore((s) => s.user?.role);
   const isHydrated = useAuthStore((s) => s.isHydrated);
   const isLoading = useAuthStore((s) => s.isLoading);
 
@@ -39,6 +40,12 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (!accessToken) {
     return <Redirect href="/(auth)/login" />;
+  }
+
+  // A deep link into another role's area (e.g. a front-desk user opening an
+  // owner screen) lands on the user's own home instead.
+  if (roles && role && !roles.includes(role)) {
+    return <Redirect href={routeForRole(role)} />;
   }
 
   return <>{children}</>;

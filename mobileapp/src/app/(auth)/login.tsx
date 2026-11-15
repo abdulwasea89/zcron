@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { Redirect, router } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
@@ -24,6 +24,7 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Return advances to the next field rather than dismissing the keyboard.
+  const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
   const orgCodeRef = useRef<TextInput>(null);
 
@@ -102,36 +103,53 @@ export default function LoginScreen() {
   return (
     <AuthScreen
       title="Welcome back"
-      subtitle="Sign in with your email, password, and org code."
+      subtitle="Sign in to your gym."
       back
-      onBack={() => router.push("/")}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
       footer={
-        <View className="gap-3">
+        <View className="gap-1">
           <Button loading={loading} onPress={handleLogin}>
             Sign in
           </Button>
-          <Pressable
-            onPress={() => router.push("/(auth)/register/step-1")}
-            hitSlop={8}
-            className="items-center py-1 active:opacity-60"
-          >
-            <Text type="body-sm" color="muted">
-              New here? <Text className="font-semibold text-accent">Register your organization</Text>
+          <Pressable onPress={() => router.push("/(auth)/magic-link")} hitSlop={6} accessibilityRole="button" className="min-h-10 items-center justify-center active:opacity-60">
+            <Text type="body-sm" weight="semibold" className="text-foreground">Email me a sign-in link instead</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/(auth)/register/step-1")} hitSlop={6} accessibilityRole="button" className="items-center pb-1 active:opacity-60">
+            <Text type="body-xs" className="text-muted">
+              New here? <Text type="body-xs" weight="semibold" className="text-accent">Register your gym</Text>
             </Text>
           </Pressable>
         </View>
       }
     >
       {error ? (
-        <View className="mb-5">
+        <View className="mb-4">
           <Alert type="error" message={error} onDismiss={() => setError(null)} />
         </View>
       ) : null}
 
-      <FieldGroup caption="Your org code is on your welcome email — it looks like IRON-PULS-3K9.">
+      <FieldGroup>
         <Field
+          ref={orgCodeRef}
+          label="Gym code"
+          placeholder="IRON-PULS-3K9"
+          value={orgCode}
+          onChangeText={(t) => {
+            setOrgCode(t.toUpperCase());
+            clearError("org_code");
+          }}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          returnKeyType="next"
+          onSubmitEditing={() => emailRef.current?.focus()}
+          submitBehavior="submit"
+          error={fieldErrors.org_code}
+        />
+
+        <Field
+          ref={emailRef}
           label="Email"
-          placeholder="you@yourcompany.com"
+          placeholder="you@example.com"
           value={email}
           onChangeText={(t) => {
             setEmail(t);
@@ -157,58 +175,18 @@ export default function LoginScreen() {
           }}
           autoComplete="current-password"
           secure
-          returnKeyType="next"
-          onSubmitEditing={() => orgCodeRef.current?.focus()}
-          submitBehavior="submit"
-          error={fieldErrors.password}
-        />
-
-        <Field
-          ref={orgCodeRef}
-          label="Org code"
-          placeholder="IRON-PULS-3K9"
-          value={orgCode}
-          onChangeText={(t) => {
-            setOrgCode(t.toUpperCase());
-            clearError("org_code");
-          }}
-          autoCapitalize="characters"
-          autoCorrect={false}
           returnKeyType="go"
           onSubmitEditing={handleLogin}
-          error={fieldErrors.org_code}
+          error={fieldErrors.password}
         />
       </FieldGroup>
 
-      <View className="mt-6 gap-4 px-1">
-        <Pressable
-          onPress={() => router.push("/(auth)/forgot-password")}
-          hitSlop={6}
-          className="active:opacity-60"
-        >
-          <Text type="body-sm" className="text-accent">
-            Forgot your password?
-          </Text>
+      <View className="mt-3 flex-row items-center justify-between px-1">
+        <Pressable onPress={() => router.push("/(auth)/recover-codes")} hitSlop={8} accessibilityRole="button" className="active:opacity-60">
+          <Text type="body-xs" weight="semibold" className="text-muted">Forgot gym code?</Text>
         </Pressable>
-
-        <Pressable
-          onPress={() => router.push("/(auth)/recover-codes")}
-          hitSlop={6}
-          className="active:opacity-60"
-        >
-          <Text type="body-sm" className="text-accent">
-            Forgot your org code?
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => router.push("/(auth)/magic-link")}
-          hitSlop={6}
-          className="active:opacity-60"
-        >
-          <Text type="body-sm" className="text-accent">
-            Email me a sign-in link instead
-          </Text>
+        <Pressable onPress={() => router.push("/(auth)/forgot-password")} hitSlop={8} accessibilityRole="button" className="active:opacity-60">
+          <Text type="body-xs" weight="semibold" className="text-accent">Forgot password?</Text>
         </Pressable>
       </View>
     </AuthScreen>

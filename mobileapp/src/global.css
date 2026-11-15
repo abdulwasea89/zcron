@@ -5,11 +5,8 @@
 @source "../node_modules/heroui-native/lib";
 
 /*
-  Theme: HeroUI Native default.
-  All tokens (background, surface, accent, muted, success/warning/danger,
-  field, border, shadows) come from `heroui-native/styles` — the violet-accent
-  theme that ships with the library. Nothing is overridden here; this file only
-  wires up Tailwind/Uniwind and platform font faces.
+  Theme: HeroUI Native, with Acron's palette layered on top (below). The hex
+  mirror for native chrome lives in `src/lib/theme.ts`; keep the two in step.
 
   Semantic tokens available as utilities:
     bg-background / text-foreground / bg-surface / bg-accent / text-muted /
@@ -25,49 +22,137 @@
 */
 @layer theme {
   :root {
+    /* Soft, generous corners: rounded-lg ≈ 14px (controls), rounded-xl = 21px,
+       rounded-2xl = 28px (cards). Pills stay rounded-full. */
+    --radius: 0.875rem;
+    --field-radius: 0.875rem;
+
+    /* One family in four weights (registered in src/app/_layout.tsx). HeroUI's
+       Text reads these, so every component picks up the brand face. */
+    --font-normal: PlusJakartaSans-Regular;
+    --font-medium: PlusJakartaSans-Medium;
+    --font-semibold: PlusJakartaSans-SemiBold;
+    --font-bold: PlusJakartaSans-Bold;
+
     @variant light {
-      --info: oklch(0.5876 0.1389 241.9661); /* #0284c7 */
-      --info-foreground: oklch(0.9851 0 0);
+      /* Soft mint-grey canvas, white cards, black pill actions, green brand. */
+      --background: #eff2f0;
+      --foreground: #0f1412;
+      --surface: #ffffff;
+      --surface-foreground: var(--foreground);
+      --surface-secondary: #f4f6f5;
+      --surface-secondary-foreground: var(--foreground);
+      --surface-tertiary: #e6ebe8;
+      --surface-tertiary-foreground: var(--foreground);
+      --muted: #5b6862;
+      --border: #e2e7e4;
+      --separator: #cdd5d1;
+      --accent: #11744b;
+      --accent-foreground: #ffffff;
+      --accent-soft-foreground: var(--foreground);
+      --success: #0f7a45;
+      --success-foreground: #ffffff;
+      --warning: #a85d00;
+      --warning-foreground: #ffffff;
+      --danger: #cc1f2b;
+      --danger-foreground: #ffffff;
+      --info: #0a66b0;
+      --info-foreground: #ffffff;
+      --ink: #0f1412;
+      --ink-foreground: #ffffff;
+      --lime: #c6f36d;
+      --field-background: var(--surface);
+      --field-border: var(--border);
+      --default: #e6ebe8;
+      --default-foreground: var(--foreground);
+      --overlay: var(--surface);
+      --segment: var(--surface);
+      --focus: var(--accent);
+      /* Matches `elevation.card` in theme.ts — cards float, not outlined. */
+      --surface-shadow: 0 6px 18px 0 rgba(29, 42, 36, 0.06);
+      --overlay-shadow: 0 16px 40px 0 rgba(15, 20, 18, 0.16);
     }
 
     @variant dark {
-      --info: oklch(0.707 0.165 254.624); /* #60a5fa */
-      --info-foreground: oklch(0.145 0.02 250);
-
-      /* Gym operations palette: deep charcoal surfaces with blue/green signals. */
-      --background: oklch(0 0 0); /* #000000 */
-      --foreground: oklch(0.965 0.015 250); /* #f1f5f9 */
-      --surface: oklch(0.20 0.012 260); /* #202226 */
+      /* Neutral charcoal; same structure, brighter brand. */
+      --background: #0b0d0c;
+      --foreground: #f1f4f2;
+      --surface: #161a18;
       --surface-foreground: var(--foreground);
-      --surface-secondary: oklch(0.25 0.015 260); /* #2b2e34 */
+      --surface-secondary: #1e2321;
       --surface-secondary-foreground: var(--foreground);
-      --surface-tertiary: oklch(0.32 0.018 260); /* #3a3e46 */
+      --surface-tertiary: #2a302d;
       --surface-tertiary-foreground: var(--foreground);
-      --muted: oklch(0.68 0.035 250); /* #94a3b8 */
-      --border: oklch(0.36 0.02 260); /* #4b505a */
-      --separator: oklch(0.47 0.02 260); /* #656b76 */
-      --accent: oklch(0.62 0.19 255); /* #3b82f6 */
-      --accent-foreground: oklch(0.98 0.01 250);
-      --success: oklch(0.72 0.19 145); /* #22c55e */
-      --warning: oklch(0.75 0.16 75); /* #f59e0b */
-      --danger: oklch(0.64 0.22 25); /* #ef4444 */
+      --muted: #9aa6a0;
+      --border: #232926;
+      --separator: #3b433f;
+      --accent: #4fd394;
+      --accent-foreground: #04130b;
+      --accent-soft-foreground: var(--foreground);
+      --success: #3ddc97;
+      --success-foreground: #04130b;
+      --warning: #f8c062;
+      --warning-foreground: #1d1203;
+      --danger: #ff6b6b;
+      --danger-foreground: #1d0403;
+      --info: #6cb6f5;
+      --info-foreground: #03111d;
+      --ink: #f1f4f2;
+      --ink-foreground: #0b0d0c;
+      --lime: #c6f36d;
+      --field-background: var(--surface);
+      --field-border: var(--border);
+      --default: #2a302d;
+      --default-foreground: var(--foreground);
+      --overlay: var(--surface);
+      --segment: var(--surface-tertiary);
+      --focus: var(--accent);
     }
   }
 }
 
+/* A tighter type scale than Tailwind's defaults: phone screens read better at
+   15/13/12 than 16/14/12, and it leaves room when the system text size is
+   raised (body text also caps its growth — see components/ui/text.tsx). */
+@theme {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.78125rem;
+  --text-sm--line-height: 1.0625rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.1875rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-3xl: 1.625rem;
+  --text-3xl--line-height: 2rem;
+  --text-4xl: 1.875rem;
+  --text-4xl--line-height: 2.25rem;
+}
+
+/* HeroUI sets body line-heights from the spacing scale (28/24/20px), which is
+   airy for the smaller sizes above; match them to the scale instead. */
+.text__root--type-body { line-height: 1.25rem; }
+.text__root--type-body-sm { line-height: 1.0625rem; }
+.text__root--type-body-xs { line-height: 1rem; }
+
 @theme inline {
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-lime: var(--lime);
 }
 
-/* Platform display faces. `serif` is the display face, matching the web's
-   Georgia headings — used via `font-serif`. */
 @media android {
   :root {
     --font-mono: monospace;
     --font-rounded: normal;
     --font-serif: serif;
-    --font-sans: normal;
+    --font-sans: PlusJakartaSans-Regular;
   }
 }
 
@@ -75,7 +160,7 @@
   :root {
     --font-mono: ui-monospace;
     --font-serif: Georgia;
-    --font-sans: system-ui;
+    --font-sans: PlusJakartaSans-Regular;
     --font-rounded: ui-rounded;
   }
 }

@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
 import type { TabSymbol } from "@/components/tab-icon";
-import { tabScreenLayout, useTabIcon, useTabScreenOptions } from "@/components/tab-bar";
+import { DockTabBar, tabScreenLayout, useTabIcon, useTabScreenOptions } from "@/components/tab-bar";
 import { RequireAuth } from "@/components/auth-guard";
 import { getIndustry } from "@/lib/industries";
 import { useOrgStore } from "@/stores/org-store";
@@ -32,8 +32,8 @@ export default function MemberLayout() {
   const isOffice = getIndustry(activeOrg?.industry).key === "office";
 
   return (
-    <RequireAuth>
-      <Tabs screenOptions={screenOptions} screenLayout={tabScreenLayout}>
+    <RequireAuth roles={["member"]}>
+      <Tabs screenOptions={screenOptions} screenLayout={tabScreenLayout} tabBar={(props) => <DockTabBar {...props} />}>
         <Tabs.Screen
           name="dashboard"
           options={{ title: "Home", tabBarIcon: icon(SYMBOLS.dashboard) }}
@@ -57,6 +57,8 @@ export default function MemberLayout() {
         <Tabs.Screen name="onboarding" options={HIDDEN} />
         <Tabs.Screen name="membership-pause" options={HIDDEN} />
         <Tabs.Screen name="membership-change" options={HIDDEN} />
+        <Tabs.Screen name="renew" options={HIDDEN} />
+        <Tabs.Screen name="upload-receipt" options={HIDDEN} />
       </Tabs>
     </RequireAuth>
   );

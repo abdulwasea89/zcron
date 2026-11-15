@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, View, useColorScheme, type LayoutChangeEvent } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -66,11 +66,9 @@ export function Segmented({ label, options, value, onChange, error }: SegmentedP
     <View>
       {label ? (
         <Text
-          type="body-xs"
+          type="body-sm"
           weight="semibold"
-          color="muted"
-          className="mb-2 ml-4 uppercase"
-          style={{ letterSpacing: 0.5 }}
+          className="mb-2 ml-1 text-foreground"
         >
           {label}
         </Text>
@@ -79,7 +77,7 @@ export function Segmented({ label, options, value, onChange, error }: SegmentedP
       <View
         onLayout={onLayout}
         accessibilityRole="radiogroup"
-        className="flex-row rounded-2xl"
+        className="flex-row rounded-xl"
         style={{ backgroundColor: p.surfaceTertiary, padding: PAD }}
       >
         {/* Only drawn once the track has been measured — a zero-width pill
@@ -111,12 +109,12 @@ export function Segmented({ label, options, value, onChange, error }: SegmentedP
               onPress={() => onChange(opt.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected: active }}
-              className="flex-1 items-center justify-center py-2.5"
+              className="min-h-11 flex-1 items-center justify-center px-1 py-2.5"
             >
               <Text
                 type="body-sm"
                 weight={active ? "semibold" : "medium"}
-                style={{ color: active ? "#ffffff" : p.muted }}
+                style={{ color: active ? p.accentForeground : p.muted }}
               >
                 {opt.label}
               </Text>

@@ -29,22 +29,23 @@ export function ConfirmDialog({
   onOpenChange,
 }: ConfirmDialogProps) {
   return (
-    <Dialog isOpen={open} onOpenChange={onOpenChange}>
+    <Dialog isOpen={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
       <Dialog.Portal>
         <Dialog.Overlay />
-        <Dialog.Content>
-          <Dialog.Close variant="ghost" />
-          <View className="mb-5 gap-1.5">
-            <Dialog.Title>{title}</Dialog.Title>
-            {description ? <Dialog.Description>{description}</Dialog.Description> : null}
+        <Dialog.Content className="mx-4 rounded-3xl bg-surface p-5">
+          {!loading ? <Dialog.Close variant="ghost" /> : null}
+          <View className="mb-4 gap-2">
+            <Dialog.Title className="text-[17px] leading-[22px]">{title}</Dialog.Title>
+            {description ? <Dialog.Description className="text-[13px] leading-[18px]">{description}</Dialog.Description> : null}
           </View>
-          <View className="flex-row justify-end gap-3">
-            <Button variant="ghost" size="sm" onPress={() => onOpenChange(false)}>
+          <View className="flex-row gap-2">
+            <Button size="sm" className="flex-1" variant="secondary" disabled={loading} onPress={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>
             <Button
-              variant={destructive ? "danger" : "primary"}
               size="sm"
+              className="flex-1"
+              variant={destructive ? "danger" : "primary"}
               loading={loading}
               onPress={onConfirm}
             >

@@ -2,8 +2,8 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useOrgStore } from "@/stores/org-store";
 import { generateIdempotencyKey, markIdempotencyDone } from "@/lib/idempotency";
 
-const BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
-const PREFIX = "/api/v1";
+export const BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+export const PREFIX = "/api/v1";
 
 export class ApiError extends Error {
   status: number;
@@ -39,7 +39,7 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
   }
 }
 
-async function refreshTokens(): Promise<boolean> {
+export async function refreshTokens(): Promise<boolean> {
   const { refreshToken, setSession, clearSession } = useAuthStore.getState();
   const { activeOrg } = useOrgStore.getState();
 

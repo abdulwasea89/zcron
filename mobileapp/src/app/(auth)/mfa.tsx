@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
@@ -42,7 +42,7 @@ export default function MfaScreen() {
       back
       footer={
         <View className="gap-3">
-          <Button loading={loading} disabled={code.length !== 6} onPress={() => handleVerify()}>
+          <Button size="lg" loading={loading} disabled={code.length !== 6} onPress={() => handleVerify()}>
             Verify
           </Button>
           <Pressable
@@ -65,7 +65,7 @@ export default function MfaScreen() {
 
       <View className="items-center">
         <View
-          className="mb-6 h-14 w-14 items-center justify-center rounded-2xl"
+          className="mb-6 h-14 w-14 items-center justify-center rounded-xl"
           style={{ backgroundColor: `${p.accent}1f` }}
         >
           <Icon name="lock.shield.fill" android="shield" size={24} color={p.accent} />

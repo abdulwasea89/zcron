@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
@@ -14,9 +14,9 @@ import { humanize } from "@/components/status-chip";
 import type { OrganizationOut } from "@/types/api";
 
 const STATUSES = [
-  { value: "open", label: "Open", sub: "Accepting members & walk-ins", color: "bg-success", ring: "#16a34a" },
-  { value: "half_day", label: "Half day", sub: "Reduced hours today", color: "bg-warning", ring: "#d97706" },
-  { value: "closed", label: "Closed", sub: "Members see the gym as unavailable", color: "bg-danger", ring: "#dc2626" },
+  { value: "open", label: "Open", sub: "Accepting members & walk-ins", color: "bg-success", ring: "border-success" },
+  { value: "half_day", label: "Half day", sub: "Reduced hours today", color: "bg-warning", ring: "border-warning" },
+  { value: "closed", label: "Closed", sub: "Members see the gym as unavailable", color: "bg-danger", ring: "border-danger" },
 ] as const;
 
 export default function Screen_gym_status() {
@@ -100,12 +100,11 @@ function StaggerStatus({
         const active = s.value === current;
         return (
           <PressableScale key={s.value} scale={0.97} style={{ borderRadius: 20 }}>
-            <Pressable onPress={() => onPress(s.value)} disabled={disabled} className="active:opacity-80">
+            <Pressable onPress={() => onPress(s.value)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ selected: active, disabled }} className="active:opacity-80">
               <View
-                className={`flex-row items-center gap-3 rounded-2xl border p-4 ${
-                  active ? "border-accent bg-surface" : "border-border bg-surface"
+                className={`min-h-[72px] flex-row items-center gap-3 rounded-2xl bg-surface p-4 ${
+                  active ? `border-2 ${s.ring}` : "border border-border"
                 }`}
-                style={active ? { borderColor: s.ring, borderWidth: 2 } : undefined}
               >
                 <View className={`h-4 w-4 rounded-full ${active ? s.color : "bg-surface-tertiary"}`} />
                 <View className="flex-1">
@@ -128,7 +127,7 @@ function StaggerStatus({
 
 function InfoRow({ title, body }: { title: string; body: string }) {
   return (
-    <View className="rounded-2xl bg-surface p-4">
+    <View className="rounded-xl bg-surface p-4">
       <Text type="body" weight="semibold" className="text-foreground">{title}</Text>
       <Text type="body-sm" color="muted" className="mt-0.5">{body}</Text>
     </View>

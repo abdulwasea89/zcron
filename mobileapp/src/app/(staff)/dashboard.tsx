@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { AppScreen } from "@/components/app-screen";
@@ -15,8 +15,10 @@ import { Badge } from "@/components/ui/badge";
 import { Stagger } from "@/components/motion";
 import { useGet } from "@/hooks/use-api";
 import { useOrgStore } from "@/stores/org-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { QuickActions } from "@/components/surface";
 import { api } from "@/lib/api";
-import { formatTime, firstName, greeting, money, relativeDeadline } from "@/lib/format";
+import { formatTime, firstName, money, relativeDeadline } from "@/lib/format";
 import type {
   HeadlineMetrics,
   OrganizationOut,
@@ -28,6 +30,10 @@ import type {
 
 export default function Screen_dashboard() {
   const activeOrg = useOrgStore((s) => s.activeOrg);
+  // Front desk can review receipts and check members in; trainers can't
+  // (backend capabilities), so their home shows pay shortcuts instead.
+  const role = useAuthStore((s) => s.user?.role);
+  const isDesk = role === "front_desk";
 
   const realtime = ["shift.check_in", "shift.check_out", "receipt.processed", "task.changed", "gym_status.changed", "payment.recorded"];
 
@@ -35,7 +41,7 @@ export default function Screen_dashboard() {
   const org = useGet<OrganizationOut>("/organizations/me", realtime);
   const shift = useGet<ShiftOut | null>("/staff/shifts/current", realtime);
   const headline = useGet<HeadlineMetrics>("/analytics/headline", realtime);
-  const receipts = useGet<ReceiptReviewItem[]>("/receipts/review-queue", ["receipt.processed"]);
+  const receipts = useGet<ReceiptReviewItem[]>(isDesk ? "/receipts/review-queue" : null, ["receipt.processed"]);
   const tasks = useGet<TaskOut[]>("/staff/tasks", ["task.changed"]);
 
   const loading = profile.loading || shift.loading || headline.loading || receipts.loading;
@@ -58,8 +64,10 @@ export default function Screen_dashboard() {
 
   return (
     <AppScreen
-      title={`${greeting()}, ${firstName(profile.data?.full_name)}`}
+      title={firstName(profile.data?.full_name, "Welcome back")}
       subtitle={orgName || activeOrg?.org_code || "Your gym"}
+      onRefresh={refresh}
+      headerVariant="dashboard"
     >
       {loading ? (
         <DashboardSkeleton />
@@ -74,40 +82,51 @@ export default function Screen_dashboard() {
           {metrics ? (
             <View className="mb-6 flex-row gap-3">
               <StatCard
-                label="Today’s check-ins"
+                label="Check-ins"
+                hint="Today"
                 value={metrics.today_check_ins}
                 icon="person.2"
                 android="group"
-                tone="accent"
-              />
-              <StatCard
-                label="Today’s revenue"
-                value={money(metrics.today_revenue, currency)}
-                icon="banknote"
-                android="payments"
-                tone="success"
-              />
-            </View>
-          ) : null}
-          {metrics ? (
-            <View className="mb-6 flex-row gap-3">
-              <StatCard
-                label="Pending receipts"
-                value={metrics.pending_receipts}
-                icon="doc.text"
-                android="receipt_long"
-                tone="warning"
-              />
-              <StatCard
-                label="Active members"
-                value={metrics.active_members}
-                icon="person.3"
-                android="group"
                 tone="neutral"
               />
+              {/* Revenue is owner/manager/front-desk information (spec role table);
+                  trainers see their open tasks instead. */}
+              {isDesk ? (
+                <StatCard
+                  label="Revenue"
+                  hint="Collected today"
+                  value={money(metrics.today_revenue, currency)}
+                  icon="banknote"
+                  android="payments"
+                  tone="neutral"
+                />
+              ) : (
+                <StatCard
+                  label="Open tasks"
+                  hint="Assigned to you"
+                  value={(tasks.data ?? []).filter((t) => !t.done).length}
+                  icon="checklist"
+                  android="task_alt"
+                  pastel="lilac"
+                />
+              )}
             </View>
           ) : null}
+          <SectionCard title="Shortcuts">
+            <QuickActions
+              actions={isDesk ? [
+                { label: "Check in", hint: "Find a member, log the visit", icon: "person.crop.circle.badge.checkmark", android: "how_to_reg", tone: "accent", onPress: () => router.push("/check-in") },
+                { label: "Members", hint: "Search the directory", icon: "person.3", android: "group", onPress: () => router.push("/members") },
+                { label: "My pay", hint: "Pay stubs and advances", icon: "banknote", android: "payments", onPress: () => router.navigate("/pay") },
+                { label: "Pending receipts", hint: metrics ? `${metrics.pending_receipts} to review` : "Review queue", icon: "doc.text", android: "receipt_long", onPress: () => router.navigate("/receipts") },
+              ] : [
+                { label: "My pay", hint: "Pay stubs and history", icon: "banknote", android: "payments", tone: "accent", onPress: () => router.navigate("/pay") },
+                { label: "Request advance", hint: "Paid back from payroll", icon: "arrow.down.circle", android: "savings", onPress: () => router.navigate({ pathname: "/pay", params: { advance: "1" } }) },
+              ]}
+            />
+          </SectionCard>
 
+          {isDesk ? (
           <SectionCard
             title="Receipts to review"
             action={
@@ -117,14 +136,14 @@ export default function Screen_dashboard() {
             }
           >
             {receiptPreview.length === 0 ? (
-              <View className="rounded-2xl bg-surface p-5">
+              <View className="rounded-xl bg-surface p-5">
                 <Text type="body" weight="semibold" className="text-foreground">All caught up</Text>
                 <Text type="body-sm" color="muted" className="mt-1">
                   No receipts waiting for review.
                 </Text>
               </View>
             ) : (
-              <View className="overflow-hidden rounded-2xl bg-surface">
+              <View className="overflow-hidden rounded-xl bg-surface">
                 {receiptPreview.map((r, i) => (
                   <Pressable
                     key={r.id}
@@ -132,10 +151,10 @@ export default function Screen_dashboard() {
                     className="active:opacity-70"
                   >
                     <View
-                      className="flex-row items-center py-3.5"
+                      className="flex-row items-center border-border px-4 py-3.5"
                       style={
                         i > 0
-                          ? { borderTopWidth: 0.5, borderTopColor: "rgba(128,128,128,0.25)" }
+                          ? { borderTopWidth: 1 }
                           : undefined
                       }
                     >
@@ -164,10 +183,11 @@ export default function Screen_dashboard() {
               </View>
             )}
           </SectionCard>
+          ) : null}
 
           {!tasks.forbidden && taskPreview.length > 0 ? (
             <SectionCard title="My tasks">
-              <View className="overflow-hidden rounded-2xl bg-surface">
+              <View className="overflow-hidden rounded-xl bg-surface px-4">
                 {taskPreview.map((t, i) => (
                   <ListRow
                     key={t.id}
@@ -213,9 +233,9 @@ function ShiftCard({ shift, onChanged }: { shift: ShiftOut | null; onChanged: ()
   };
 
   return (
-    <View className="overflow-hidden rounded-3xl bg-surface p-4">
+    <View className="overflow-hidden rounded-2xl bg-surface shadow-surface p-5" style={{ borderCurve: "continuous" }}>
       <View className="flex-row items-center gap-3">
-        <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-surface-tertiary">
+        <View className="h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-tertiary">
           <Icon
             name={onShift ? "clock.fill" : "clock"}
             android={onShift ? "schedule" : "access_time"}

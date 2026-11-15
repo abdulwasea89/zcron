@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Code } from "@/components/ui/typography";
+import { Text } from "@/components/ui/text";
 import * as Clipboard from "expo-clipboard";
 
 import { AppScreen } from "@/components/app-screen";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icon";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
-import { getPalette } from "@/lib/theme";
+import { getPalette, getTone } from "@/lib/theme";
 import type { OrganizationOut } from "@/types/api";
 
 export default function RotateCode() {
@@ -63,13 +64,11 @@ export default function RotateCode() {
         <>
           <SectionCard title="Current code">
             <View
-              className="flex-row items-center justify-between rounded-2xl border border-border bg-surface px-4 py-4"
+              className="flex-row items-center justify-between rounded-2xl bg-surface shadow-surface px-4 py-4"
             >
-              <Text className="text-foreground" style={{ fontSize: 22, fontWeight: "700", letterSpacing: 1.2 }}>
-                {current}
-              </Text>
-              <View className="h-8 items-center justify-center rounded-full px-3" style={{ backgroundColor: `${p.accent}1a` }}>
-                <Text type="body-sm" weight="semibold" style={{ color: p.accent }}>
+              <Code className="min-w-0 flex-1 text-foreground">{current}</Code>
+              <View className="h-8 items-center justify-center rounded-full px-3" style={{ backgroundColor: getTone(isDark, "accent").fill }}>
+                <Text type="body-sm" weight="semibold" style={{ color: getTone(isDark, "accent").ink }}>
                   Active
                 </Text>
               </View>
@@ -100,12 +99,7 @@ export default function RotateCode() {
             <View className="mb-6">
               <SectionCard title="Your new code">
                 <View className="items-center">
-                  <Text
-                    className="text-foreground"
-                    style={{ fontSize: 28, fontWeight: "800", letterSpacing: 2 }}
-                  >
-                    {newCode}
-                  </Text>
+                  <Code className="text-foreground" style={{ fontSize: 22, lineHeight: 28 }}>{newCode}</Code>
                   <Text type="body-sm" color="muted" className="mt-2 text-center">
                     Share this with new members. Existing members must sign in again.
                   </Text>
@@ -119,7 +113,7 @@ export default function RotateCode() {
                       name="doc.on.doc"
                       android="content_copy"
                       size={17}
-                      color={copied ? p.accent : (isDark ? "#ffffff" : "#111111")}
+                      color={copied ? p.accent : p.foreground}
                     />
                     <Text
                       className={copied ? "" : "text-foreground"}

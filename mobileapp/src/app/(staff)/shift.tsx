@@ -1,20 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
-
+import { Eyebrow } from "@/components/ui/typography";
+import { fonts } from "@/lib/theme";
+import { Text } from "@/components/ui/text";
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
 import { SectionCard } from "@/components/section-card";
 import { Badge } from "@/components/ui/badge";
-import { PressableScale } from "@/components/motion";
+import { Button } from "@/components/ui/button";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
@@ -35,44 +29,11 @@ function elapsedSeconds(sinceIso: string, now: number) {
   return Math.max(0, Math.floor((now - new Date(sinceIso).getTime()) / 1000));
 }
 
-/** Breathing ring behind the clock that signals "live" while on shift. */
-function PulseRing({ active }: { active: boolean }) {
-  const p = useSharedValue(0);
-
-  useEffect(() => {
-    p.value = withRepeat(withTiming(1, { duration: 2000, easing: Easing.out(Easing.ease) }), -1, false);
-  }, [p]);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + p.value * 0.22 }],
-    opacity: active ? 0.25 - p.value * 0.12 : 0,
-  }));
-
-  const dot = useAnimatedStyle(() => ({
-    opacity: active ? 1 : 0,
-    transform: [{ scale: 0.85 + p.value * 0.15 }],
-  }));
-
-  return (
-    <>
-      {active && (
-        <Animated.View
-          style={[style, { position: "absolute", width: 196, height: 196, borderRadius: 98, backgroundColor: "#0485f7" }]}
-        />
-      )}
-      <Animated.View
-        style={[dot, { position: "absolute", top: 0, right: -4, width: 12, height: 12, borderRadius: 6, backgroundColor: "#16a34a" }]}
-      />
-    </>
-  );
-}
-
 export default function Screen_shift() {
   const org = useGet<OrganizationOut>("/organizations/me", ["gym_status.changed"]);
   const shift = useGet<ShiftOut | null>("/staff/shifts/current", ["shift.check_in", "shift.check_out"]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [justCheckedIn, setJustCheckedIn] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const onShift = Boolean(shift.data && !shift.data.checked_out_at);
@@ -94,8 +55,6 @@ export default function Screen_shift() {
         await api.post<ShiftOut>("/staff/shifts/check-out", undefined, { idempotent: true });
       } else {
         await api.post<ShiftOut>("/staff/shifts/check-in", undefined, { idempotent: true });
-        setJustCheckedIn(true);
-        setTimeout(() => setJustCheckedIn(false), 1200);
       }
       shift.refetch();
     } catch (e) {
@@ -116,39 +75,25 @@ export default function Screen_shift() {
         <DashboardError message={shift.error} onRetry={() => { shift.refetch(); org.refetch(); }} />
       ) : (
         <>
-          {/* Hero clock */}
-          <View className="mb-6 items-center rounded-3xl bg-surface p-8 shadow-surface">
-            <Text type="body-sm" color="muted" className="mb-1">
-              {formatDay(new Date().toISOString())}
-            </Text>
-            <View className="relative mt-2 h-[196px] w-[196px] items-center justify-center">
-              <PulseRing active={onShift} />
-              <View className="h-[176px] w-[176px] items-center justify-center rounded-full bg-surface-secondary">
-                <Text
-                  className={`text-[40px] font-bold tabular-nums tracking-tight ${overtime ? "text-danger" : "text-foreground"}`}
-                >
-                  {onShift ? formatClock(liveSeconds) : "0:00"}
-                </Text>
-                <Text type="body-xs" color="muted" className="mt-1">
-                  {onShift ? (overtime ? "Overtime" : "Time on clock") : "Ready"}
-                </Text>
-              </View>
+          <View className="mb-7 rounded-2xl bg-surface shadow-surface p-6">
+            <View className="flex-row items-center justify-between">
+              <Eyebrow>Your shift</Eyebrow>
+              <Badge tone={onShift ? "success" : "neutral"} dot={onShift} label={onShift ? "On the clock" : "Not started"} />
             </View>
-
-            <View className="mt-6 w-full">
-              <PressableScale scale={0.95} pop={justCheckedIn} onPress={toggle}>
-                <View
-                  className={`w-full items-center justify-center rounded-2xl py-4 ${onShift ? "bg-danger" : "bg-accent"}`}
-                >
-                  <Text className="text-[16px] font-bold text-white">
-                    {busy ? "Updating…" : onShift ? "Check out" : "Check in"}
-                  </Text>
-                </View>
-              </PressableScale>
+            <Text type="body-sm" className="mt-6 text-muted">{formatDay(new Date().toISOString())}</Text>
+            <Text accessibilityRole="timer" maxFontSizeMultiplier={1.15} className="mt-2 text-foreground" style={{ fontFamily: fonts.semibold, fontSize: 38, lineHeight: 44, letterSpacing: -1.2, fontVariant: ["tabular-nums"] }}>
+              {onShift ? formatClock(liveSeconds) : "00:00:00"}
+            </Text>
+            <Text type="body-sm" className={overtime ? "mt-1 text-danger" : "mt-1 text-muted"}>
+              {onShift ? (overtime ? "Overtime · more than 8 hours" : "Time worked this shift") : "Check in when you’re ready to start."}
+            </Text>
+            <View className="mt-7">
+              <Button size="lg" variant={onShift ? "secondary" : "primary"} loading={busy} onPress={toggle}>
+                {onShift ? "Finish my shift" : "Start my shift"}
+              </Button>
             </View>
 
             <View className="mt-4 flex-row items-center gap-2">
-              <Badge tone={onShift ? "success" : "neutral"} label={onShift ? "on shift" : "idle"} />
               {shift.data?.checked_out_at ? (
                 <Text type="body-xs" color="muted">
                   Checked out at {new Date(shift.data.checked_out_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
@@ -164,7 +109,7 @@ export default function Screen_shift() {
 
           <SectionCard title="What counts here">
             <View className="gap-3">
-              <View className="flex-row items-start gap-3 rounded-2xl bg-surface p-4">
+              <View className="flex-row items-start gap-3 rounded-xl bg-surface p-4">
                 <Text className="w-6 text-center text-[15px]">⏱</Text>
                 <View className="flex-1">
                   <Text type="body" weight="medium" className="text-foreground">
@@ -175,7 +120,7 @@ export default function Screen_shift() {
                   </Text>
                 </View>
               </View>
-              <View className="flex-row items-start gap-3 rounded-2xl bg-surface p-4">
+              <View className="flex-row items-start gap-3 rounded-xl bg-surface p-4">
                 <Text className="w-6 text-center text-[15px]">📋</Text>
                 <View className="flex-1">
                   <Text type="body" weight="medium" className="text-foreground">

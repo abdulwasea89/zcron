@@ -1,161 +1,137 @@
-import React from "react";
-import { Pressable, View, ScrollView } from "react-native";
+import React, { useState } from "react";
+import { Pressable, RefreshControl, View, ScrollView, useColorScheme } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Text } from "heroui-native";
 import { router } from "expo-router";
-
-import { useTabBarInset } from "@/components/tab-bar";
+import { Text } from "@/components/ui/text";
+import { Eyebrow, Title, TitleCompact } from "@/components/ui/typography";
+import { useDockLeadsWithAssistant, useTabBarInset } from "@/components/tab-bar";
 import { NotificationBell } from "@/components/notification-bell";
-import { Icon } from "@/components/icon";
+import { usePalette } from "@/hooks/use-palette";
+import { useThemeStore } from "@/stores/theme-store";
+import { elevation, space } from "@/lib/theme";
 
 interface AppScreenProps {
-  /** Bold screen title. */
   title?: string;
-  /** Muted supporting line under the title. */
   subtitle?: string;
-  /** Header actions rendered on the right of the title row. */
   headerRight?: React.ReactNode;
-  /** Hide the notifications bell (e.g. on the notifications screen itself). */
   showNotifications?: boolean;
-  /** Adds a visible in-app back affordance for stack screens. */
   showBackButton?: boolean;
-  /** Dashboard headers separate the page title from utility actions. */
   headerVariant?: "default" | "dashboard";
-  /** Fixed footer pinned to the bottom of the scroll content. */
   footer?: React.ReactNode;
-  /** Floating action pinned above the tab bar at the bottom-right. */
   fab?: React.ReactNode;
   children: React.ReactNode;
-  /** Disable bottom content inset padding (used when a sticky footer exists). */
   noBottomInset?: boolean;
+  onRefresh?: () => void;
+  /** Skip the title (the screen leads with its own hero, e.g. Profile). */
+  hideTitle?: boolean;
+}
+
+/** Round white utility control that floats on the canvas. */
+export function headerButton(label: string, onPress: () => void, children: React.ReactNode) {
+  return (
+    <Pressable
+      key={label}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      className="h-10 w-10 items-center justify-center rounded-full bg-surface active:opacity-60"
+      style={elevation.card}
+    >
+      {children}
+    </Pressable>
+  );
 }
 
 /**
- * Standard in-app screen: safe-area-aware scroll view with a native header
- * (bold title + optional subtitle + trailing actions). Uses HeroUI semantic
- * tokens, so light/dark theming is automatic.
+ * Screen frame. A compact header (context line, one-line title, bell) stays
+ * pinned while content scrolls beneath it; a hairline appears only once
+ * something is under it.
+ *
+ * - `dashboard`: a small context line (the club, with a live dot) above a bold
+ *   greeting.
+ * - `default`: title and optional subtitle; `showBackButton` adds a bare back
+ *   arrow and a compact title. `hideTitle` drops the title row text.
+ *
+ * `onRefresh` wires pull-to-refresh, and also a "Refresh page" accessibility
+ * action on the title row for screen-reader users.
  */
 export function AppScreen({
-  title,
-  subtitle,
-  headerRight,
-  showNotifications = true,
-  showBackButton = false,
-  headerVariant = "default",
-  footer,
-  fab,
-  children,
-  noBottomInset,
+  title, subtitle, headerRight, showNotifications, showBackButton = false,
+  headerVariant = "default", footer, fab, children, noBottomInset, onRefresh, hideTitle = false,
 }: AppScreenProps) {
   const insets = useSafeAreaInsets();
-  // The tab bar floats over the content, so it already covers the bottom inset.
   const tabBarInset = useTabBarInset();
+  const p = usePalette();
   const bottomInset = tabBarInset || insets.bottom;
+  // Inside the tab navigator the bell usually lives in the dock; owners and
+  // managers have the AI there instead, so their bell stays in the header.
+  const assistantInDock = useDockLeadsWithAssistant();
+  const bell = showNotifications ?? (tabBarInset === 0 || assistantInDock);
+  const isDark = useColorScheme() === "dark";
+  const setThemeMode = useThemeStore((s) => s.setMode);
+  const dashboard = headerVariant === "dashboard";
+  const Heading = showBackButton ? TitleCompact : Title;
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = onRefresh
+    ? () => {
+        setRefreshing(true);
+        onRefresh();
+        // Data hooks don't report completion; a short beat confirms the pull.
+        setTimeout(() => setRefreshing(false), 700);
+      }
+    : undefined;
 
   return (
     <View className="flex-1 bg-background">
+      <View
+        className="bg-background"
+        style={{ paddingTop: Math.max(insets.top, 16) + 6, paddingHorizontal: space.gutter, paddingBottom: 10 }}
+      >
+        {dashboard && subtitle ? (
+          <View className="mb-1.5 flex-row items-center gap-2">
+            <View className="h-2 w-2 rounded-full bg-accent" />
+            <Eyebrow numberOfLines={1} className="min-w-0 flex-1">{subtitle}</Eyebrow>
+          </View>
+        ) : null}
+        <View
+          className="flex-row items-center gap-3"
+          accessibilityActions={refresh ? [{ name: "refresh", label: "Refresh page" }] : undefined}
+          onAccessibilityAction={refresh ? (e) => { if (e.nativeEvent.actionName === "refresh") refresh(); } : undefined}
+        >
+          {showBackButton ? (
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={10} className="-ml-1 h-10 w-8 items-center justify-center active:opacity-50">
+              <Ionicons name="arrow-back" size={22} color={p.foreground} />
+            </Pressable>
+          ) : null}
+          {hideTitle ? <View className="flex-1" /> : <Heading accessibilityRole="header" className="min-w-0 flex-1 text-foreground" numberOfLines={1}>{title || "Acron"}</Heading>}
+          <View className="shrink-0 flex-row items-center gap-2">
+            {headerRight}
+            {/* Quick light/dark switch on home screens; Profile → Appearance
+                also offers "System". The icon shows where a tap takes you. */}
+            {dashboard
+              ? headerButton(isDark ? "Switch to light mode" : "Switch to dark mode", () => setThemeMode(isDark ? "light" : "dark"),
+                  <Ionicons name={isDark ? "sunny-outline" : "moon-outline"} size={19} color={p.foreground} />)
+              : null}
+            {bell ? <NotificationBell /> : null}
+          </View>
+        </View>
+        {!dashboard && subtitle ? <Text type="body-sm" className="mt-1.5 text-muted">{subtitle}</Text> : null}
+      </View>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-5"
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top, 24) + 28,
-          paddingBottom: noBottomInset ? 0 : bottomInset + 24,
-        }}
+        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: 12, paddingBottom: noBottomInset ? 0 : bottomInset + 28 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
+        refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={p.accent} colors={[p.accent]} /> : undefined}
       >
-        {(title || headerRight || showNotifications || showBackButton) &&
-          (headerVariant === "dashboard" ? (
-            <View className="mb-7">
-              <View className="mb-5 flex-row items-center justify-between">
-                <OrganizationIdentity name={subtitle || "Your gym"} />
-                {(showNotifications || headerRight) && (
-                  <View className="flex-row items-center gap-2">
-                    {showNotifications ? <NotificationBell /> : null}
-                    {headerRight}
-                  </View>
-                )}
-              </View>
-              {title ? (
-                <Text
-                  type="h1"
-                  className="text-foreground tracking-tight"
-                  style={{ fontSize: 30, lineHeight: 37, letterSpacing: -0.8 }}
-                >
-                  {title}
-                </Text>
-              ) : null}
-            </View>
-          ) : (
-            <View className="mb-5 flex-row items-center gap-3">
-              {showBackButton ? <HeaderBackButton /> : null}
-              <View className="flex-1">
-                {title && (
-                  <Text type="h2" className="text-foreground tracking-tight">
-                    {title}
-                  </Text>
-                )}
-                {subtitle && (
-                  <Text type="body-sm" color="muted" className="mt-1">
-                    {subtitle}
-                  </Text>
-                )}
-              </View>
-              {(showNotifications || headerRight) && (
-                <View className="flex-row items-center gap-2">
-                  {showNotifications ? <NotificationBell /> : null}
-                  {headerRight}
-                </View>
-              )}
-            </View>
-          ))}
-
         {children}
-
-        {footer && <View className="mt-auto pt-6">{footer}</View>}
+        {footer ? <View className="pt-6">{footer}</View> : null}
       </ScrollView>
-
-      {fab ? (
-        <View className="absolute right-5" style={{ bottom: bottomInset + 12 }}>
-          {fab}
-        </View>
-      ) : null}
+      {fab ? <View className="absolute" style={{ right: space.gutter, bottom: bottomInset + 16 }}>{fab}</View> : null}
     </View>
-  );
-}
-
-function OrganizationIdentity({ name }: { name: string }) {
-  const cleanName = name.trim() || "Your gym";
-  const displayName = cleanName === cleanName.toLowerCase()
-    ? `${cleanName.charAt(0).toUpperCase()}${cleanName.slice(1)}`
-    : cleanName;
-
-  return (
-    <View className="min-w-0 flex-1 flex-row items-center gap-2.5 pr-4">
-      <Text
-        type="body"
-        weight="semibold"
-        className="flex-1 text-foreground"
-        numberOfLines={1}
-        style={{ fontSize: 16, lineHeight: 21, letterSpacing: 0.7, textTransform: "uppercase" }}
-      >
-        {displayName}
-      </Text>
-    </View>
-  );
-}
-
-function HeaderBackButton() {
-  return (
-    <Pressable
-      onPress={() => router.back()}
-      accessibilityRole="button"
-      accessibilityLabel="Go back"
-      hitSlop={8}
-      className="h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-secondary"
-      style={({ pressed }) => ({ opacity: pressed ? 0.62 : 1 })}
-    >
-      <Icon name="chevron.left" android="chevron_left" size={20} className="text-foreground" weight="semibold" />
-    </Pressable>
   );
 }

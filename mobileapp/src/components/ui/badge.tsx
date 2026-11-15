@@ -1,31 +1,36 @@
 import React from "react";
-import { Chip } from "heroui-native";
+import { Text, View, useColorScheme } from "react-native";
+import { fonts, getTone } from "@/lib/theme";
 
-type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral";
+export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent";
 
 interface BadgeProps {
   tone?: BadgeTone;
   label: string;
+  /** Leading status dot — use for live states (active, open, checked in). */
+  dot?: boolean;
 }
 
-/*
-  Status pill — member states (active / grace / expired / frozen), receipt
-  verdicts, and the like. The `soft` variant gives a tonal background.
-
-  HeroUI has no `info` color, so informational badges borrow `accent`.
-*/
-const toneMap: Record<BadgeTone, React.ComponentProps<typeof Chip>["color"]> = {
-  success: "success",
-  warning: "warning",
-  danger: "danger",
-  info: "accent",
-  neutral: "default",
-};
-
-export function Badge({ tone = "neutral", label }: BadgeProps) {
+/**
+ * Status pill — member states, receipt verdicts, capacity. Colors come from
+ * the tone pairs in `theme.ts` (each ink ≥ 4.5:1 on its fill, checked by
+ * `scripts/check-ui-theme.cjs`), so a badge always means a status, never
+ * decoration. Labels are sentence case; the pill shape marks it as a tag.
+ */
+export function Badge({ tone = "neutral", label, dot = false }: BadgeProps) {
+  const t = getTone(useColorScheme() === "dark", tone);
+  const text = label.charAt(0).toUpperCase() + label.slice(1);
   return (
-    <Chip variant="soft" color={toneMap[tone]} size="sm">
-      <Chip.Label>{label}</Chip.Label>
-    </Chip>
+    <View
+      accessible
+      accessibilityLabel={text}
+      className="flex-row items-center gap-1 self-start rounded-full px-2"
+      style={{ backgroundColor: t.fill, minHeight: 22 }}
+    >
+      {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.ink }} /> : null}
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: t.ink, fontSize: 11, lineHeight: 14, fontFamily: fonts.semibold }}>
+        {text}
+      </Text>
+    </View>
   );
 }

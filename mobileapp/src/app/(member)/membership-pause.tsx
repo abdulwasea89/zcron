@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { SectionCard } from "@/components/section-card";
@@ -83,7 +83,7 @@ export default function Screen_membership_pause() {
             (requests.data ?? []).length === 0 ? <EmptyState title="No pause requests" message="You have not requested a membership pause." /> :
               <View className="gap-3">
                 {(requests.data ?? []).map((request) => (
-                  <View key={request.id} className="gap-2 rounded-2xl bg-surface p-4">
+                  <View key={request.id} className="gap-2 rounded-xl bg-surface p-4">
                     <View className="flex-row items-center justify-between gap-3">
                       <Badge tone={STATUS_TONE[request.status] ?? "neutral"} label={request.status} />
                       <Text type="body-xs" color="muted">{new Date(request.created_at).toLocaleDateString()}</Text>

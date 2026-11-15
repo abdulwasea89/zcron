@@ -1,6 +1,5 @@
-import React from "react";
-import { ProfileScreen } from "@/components/profile-screen";
+import { ProfileHub } from "@/components/profile-hub";
 
-export default function AdminProfileScreen() {
-  return <ProfileScreen />;
+export default function ProfileTab() {
+  return <ProfileHub />;
 }

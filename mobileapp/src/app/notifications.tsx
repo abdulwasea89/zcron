@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { AppScreen } from "@/components/app-screen";
@@ -11,21 +11,24 @@ import { Icon, type IconName } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTitle } from "@/components/ui/sheet";
 import { useGet } from "@/hooks/use-api";
+import { ToneIcon } from "@/components/surface";
+import { space, type Tone } from "@/lib/theme";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useAuthStore, type UserRole } from "@/stores/auth-store";
 import { useNotificationStore } from "@/stores/notification-store";
 import type { NotificationCategory, NotificationOut } from "@/types/api";
 
-const CATEGORY_META: Record<NotificationCategory, { icon: IconName; android: string; label: string; color: string; tile: string }> = {
-  approval: { icon: "person.crop.circle.badge.questionmark", android: "query_stats", label: "Approval", color: "#fcd34d", tile: "#442d08" },
-  receipt: { icon: "doc.text", android: "receipt_long", label: "Receipt", color: "#a78bfa", tile: "#2d1c49" },
-  receipt_review: { icon: "doc.text.magnifyingglass", android: "receipt_long", label: "Receipt review", color: "#fcd34d", tile: "#442d08" },
-  payment: { icon: "banknote", android: "payments", label: "Payment", color: "#86efac", tile: "#103b28" },
-  task: { icon: "checklist", android: "task_alt", label: "Task", color: "#93c5fd", tile: "#0b315c" },
-  membership: { icon: "figure.strengthtraining.traditional", android: "fitness_center", label: "Membership", color: "#f9a8d4", tile: "#4a1d33" },
-  cash: { icon: "dollarsign.circle", android: "payments", label: "Cash", color: "#86efac", tile: "#103b28" },
-  system: { icon: "bell", android: "bell", label: "System", color: "#93c5fd", tile: "#0b315c" },
+/** Category glyph + semantic tone. Tone follows meaning (money = success, review = warning), not decoration. */
+const CATEGORY_META: Record<NotificationCategory, { icon: IconName; android: string; label: string; tone: Tone }> = {
+  approval: { icon: "person.crop.circle.badge.questionmark", android: "query_stats", label: "Approval", tone: "warning" },
+  receipt: { icon: "doc.text", android: "receipt_long", label: "Receipt", tone: "info" },
+  receipt_review: { icon: "doc.text.magnifyingglass", android: "receipt_long", label: "Receipt review", tone: "warning" },
+  payment: { icon: "banknote", android: "payments", label: "Payment", tone: "success" },
+  task: { icon: "checklist", android: "task_alt", label: "Task", tone: "neutral" },
+  membership: { icon: "figure.strengthtraining.traditional", android: "fitness_center", label: "Membership", tone: "accent" },
+  cash: { icon: "dollarsign.circle", android: "payments", label: "Cash", tone: "success" },
+  system: { icon: "bell", android: "bell", label: "System", tone: "neutral" },
 };
 
 /** Route to deep-link from an alert, per recipient role. */
@@ -92,9 +95,16 @@ export default function Screen_notifications() {
 
   return (
     <AppScreen
+      title="Notifications"
+      subtitle={unreadCount > 0 ? `${unreadCount} unread` : "You’re all caught up"}
+      showBackButton
       showNotifications={false}
+      headerRight={unreadCount > 0 ? (
+        <Pressable onPress={markAllRead} accessibilityRole="button" accessibilityLabel="Mark all notifications read" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-surface active:opacity-60">
+          <Icon name="checkmark" android="check" size={18} weight="semibold" className="text-foreground" />
+        </Pressable>
+      ) : undefined}
     >
-      <NotificationsHeader unreadCount={unreadCount} onMarkAllRead={markAllRead} />
 
       {notifications.loading && !notifications.data ? (
         <DashboardSkeleton />
@@ -108,53 +118,57 @@ export default function Screen_notifications() {
           message="Payment updates, receipt verdicts and task assignments will land here."
         />
       ) : (
-        <View className="gap-2">
-          {list.map((n) => {
-            const meta = CATEGORY_META[n.category] ?? CATEGORY_META.system;
-            const unread = !n.read;
-            return (
-              <Pressable
-                key={n.id}
-                onPress={() => openDetail(n)}
-                className="active:opacity-70"
-                accessibilityLabel={`${n.title}. ${unread ? "Unread" : "Read"}`}
-              >
-                <View
-                  className={`flex-row items-center gap-3 rounded-2xl p-4 ${
-                    unread ? "bg-surface" : "bg-surface-secondary"
-                  }`}
-                >
-                  <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: meta.tile }}>
-                    <Icon name={meta.icon} android={meta.android} size={20} color={meta.color} />
-                  </View>
-                  <View className="flex-1">
-                    <View className="flex-row items-center gap-2">
-                      {unread ? <View className="h-2 w-2 rounded-full bg-accent" /> : null}
-                      <Text
-                        type="body"
-                        weight={unread ? "semibold" : "medium"}
-                        className="flex-1 text-foreground"
-                        numberOfLines={1}
-                      >
-                        {n.title}
-                      </Text>
-                    </View>
-                    <Text type="body-sm" color="muted" className="mt-0.5" numberOfLines={2}>
-                      {n.body}
-                    </Text>
-                    <Text type="body-xs" className="mt-1 text-muted">
-                      {timeAgo(n.created_at)}
-                    </Text>
-                  </View>
-                  {busyId === n.id ? (
-                    <Icon name="hourglass" android="schedule" size={16} className="text-muted" />
-                  ) : (
-                    <Icon name="chevron.right" android="chevron_right" size={16} className="text-muted" />
-                  )}
-                </View>
-              </Pressable>
-            );
-          })}
+        // Full-bleed list: rows run edge to edge, separated by hairlines,
+        // split into "New" and "Earlier" so unread items are found first.
+        <View style={{ marginHorizontal: -space.gutter }}>
+          {[
+            { key: "new", label: "New", items: list.filter((n) => !n.read) },
+            { key: "earlier", label: "Earlier", items: list.filter((n) => n.read) },
+          ].filter((g) => g.items.length > 0).map((group) => (
+            <View key={group.key} className="mb-5">
+              <Text accessibilityRole="header" type="body-sm" weight="semibold" className="mb-1 text-muted" style={{ paddingHorizontal: space.gutter }}>
+                {group.label}
+              </Text>
+              <View className="border-t border-border">
+                {group.items.map((n) => {
+                  const meta = CATEGORY_META[n.category] ?? CATEGORY_META.system;
+                  const unread = !n.read;
+                  return (
+                    <Pressable
+                      key={n.id}
+                      onPress={() => openDetail(n)}
+                      className="border-b border-border active:bg-surface-secondary"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${unread ? "Unread. " : ""}${meta.label}: ${n.title}. ${n.body}. ${timeAgo(n.created_at)}`}
+                      accessibilityHint="Opens the full notification"
+                    >
+                      <View className="flex-row items-start gap-3.5 py-4" style={{ paddingHorizontal: space.gutter }}>
+                        <ToneIcon icon={meta.icon} android={meta.android} tone={unread ? meta.tone : "neutral"} size={42} />
+                        <View className="min-w-0 flex-1">
+                          <View className="flex-row items-baseline gap-2">
+                            <Text type="body" weight={unread ? "semibold" : "medium"} className="flex-1 text-foreground" numberOfLines={1}>
+                              {n.title}
+                            </Text>
+                            <Text type="body-xs" className={unread ? "text-accent" : "text-muted"}>
+                              {timeAgo(n.created_at)}
+                            </Text>
+                          </View>
+                          <Text type="body-sm" className="mt-0.5 text-muted" numberOfLines={2}>
+                            {n.body}
+                          </Text>
+                          <View className="mt-2 flex-row items-center gap-2">
+                            <Text type="body-xs" weight="medium" className="text-muted">{meta.label}</Text>
+                            {busyId === n.id ? <Icon name="hourglass" android="schedule" size={12} className="text-muted" /> : null}
+                          </View>
+                        </View>
+                        {unread ? <View className="mt-2 h-2.5 w-2.5 rounded-full bg-accent" accessibilityElementsHidden importantForAccessibility="no" /> : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
         </View>
       )}
 
@@ -162,12 +176,12 @@ export default function Screen_notifications() {
         {selected ? (
           <>
             <View className="items-start">
-              <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: (CATEGORY_META[selected.category] ?? CATEGORY_META.system).tile }}>
-                <Icon
-                  name={(CATEGORY_META[selected.category] ?? CATEGORY_META.system).icon}
+              <View className="mb-3">
+                <ToneIcon
+                  icon={(CATEGORY_META[selected.category] ?? CATEGORY_META.system).icon}
                   android={(CATEGORY_META[selected.category] ?? CATEGORY_META.system).android}
-                  size={24}
-                  color={(CATEGORY_META[selected.category] ?? CATEGORY_META.system).color}
+                  tone={(CATEGORY_META[selected.category] ?? CATEGORY_META.system).tone}
+                  size={48}
                 />
               </View>
               <Text type="body-xs" className="mb-1 text-muted">
@@ -200,39 +214,3 @@ export default function Screen_notifications() {
   );
 }
 
-function NotificationsHeader({ unreadCount, onMarkAllRead }: { unreadCount: number; onMarkAllRead: () => void }) {
-  return (
-    <View className="mb-6">
-      <View className="relative h-11 items-center justify-center">
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={8}
-          className="absolute left-0 h-9 w-9 items-center justify-center rounded-full bg-surface-secondary"
-          style={({ pressed }) => ({ opacity: pressed ? 0.62 : 1 })}
-        >
-          <Icon name="chevron.left" android="chevron_left" size={20} color="#e2e8f0" weight="semibold" />
-        </Pressable>
-        <Text
-          type="h2"
-          weight="semibold"
-          className="text-foreground"
-          style={{ fontSize: 21, lineHeight: 26, letterSpacing: -0.25 }}
-        >
-          Notifications
-        </Text>
-      </View>
-
-      {unreadCount > 0 ? (
-        <View className="mt-2 flex-row justify-end px-1">
-          <Pressable onPress={onMarkAllRead} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.62 : 1 })}>
-            <Text type="body-sm" weight="semibold" className="text-accent">
-              Mark all read
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-    </View>
-  );
-}

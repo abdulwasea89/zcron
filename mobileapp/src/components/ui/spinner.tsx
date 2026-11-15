@@ -1,6 +1,7 @@
 import React from "react";
 import { View } from "react-native";
-import { Spinner as HSpinner, Text } from "heroui-native";
+import { Spinner as HSpinner } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 interface SpinnerProps {
   message?: string;
