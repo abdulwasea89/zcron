@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
+import { FigureSm } from "@/components/ui/typography";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -107,7 +108,7 @@ export function ChoiceCard({
               <Text
                 type="body-xs"
                 weight="bold"
-                style={{ color: "#ffffff", fontSize: 10, letterSpacing: 0.4 }}
+                style={{ color: p.accentForeground, fontSize: 10, letterSpacing: 0.4 }}
               >
                 POPULAR
               </Text>
@@ -115,13 +116,7 @@ export function ChoiceCard({
           ) : null}
 
           <View className="flex-row items-baseline gap-1">
-            <Text
-              type="h3"
-              className="text-foreground tabular-nums"
-              style={{ letterSpacing: -0.5 }}
-            >
-              {price}
-            </Text>
+            <FigureSm className="text-foreground">{price}</FigureSm>
             {period ? (
               <Text type="body-sm" color="muted">
                 {period}
@@ -149,7 +144,7 @@ export function ChoiceCard({
           }}
         >
           <Animated.View style={tickStyle}>
-            <Icon name="checkmark" android="check" size={14} weight="bold" color="#ffffff" />
+            <Icon name="checkmark" android="check" size={14} weight="bold" className="text-accent-foreground" />
           </Animated.View>
         </View>
       </View>

@@ -1,6 +1,6 @@
 import React from "react";
 import { View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import Animated, { FadeIn, useReducedMotion, ZoomIn } from "react-native-reanimated";
 
 import { Icon } from "@/components/icon";

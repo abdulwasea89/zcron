@@ -40,9 +40,10 @@ export function Sheet({
       <BottomSheet.Portal>
         <BottomSheet.Overlay isCloseOnPress />
         <BottomSheet.Content
+          backgroundStyle={{ borderTopLeftRadius: 12, borderTopRightRadius: 12 }}
           keyboardBehavior="interactive"
           keyboardBlurBehavior="restore"
-          android_keyboardInputMode="resize"
+          android_keyboardInputMode="adjustResize"
           enableContentPanningGesture={enableContentPanningGesture}
           handleIndicatorClassName="h-[5px] w-9 rounded-full bg-separator"
           contentContainerClassName="gap-4 px-6"
@@ -57,7 +58,7 @@ export function Sheet({
 /** Sheet heading: 20pt semibold, slightly tightened — Apple's Title 3 weight. */
 export function SheetTitle({ children }: { children: React.ReactNode }) {
   return (
-    <BottomSheet.Title className="text-[20px] font-semibold leading-[25px] tracking-[-0.4px] text-foreground">
+    <BottomSheet.Title className="text-[24px] font-semibold leading-[30px] tracking-[-0.5px] text-foreground">
       {children}
     </BottomSheet.Title>
   );

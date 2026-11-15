@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
-import { router } from "expo-router";
+import { router, Redirect } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,9 @@ export default function SetPassword() {
   const confirmRef = useRef<TextInput>(null);
 
   if (!email) {
-    router.replace("/(auth)/register/org-code");
-    return null;
+    // Declarative: navigating imperatively during render crashes before the
+    // root navigator mounts (e.g. on a deep link or restored session).
+    return <Redirect href="/(auth)/register/org-code" />;
   }
 
   const handleSubmit = async () => {
@@ -72,7 +73,7 @@ export default function SetPassword() {
       back
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/set-password")}
       footer={
-        <Button loading={loading} onPress={handleSubmit}>
+        <Button size="lg" loading={loading} onPress={handleSubmit}>
           Continue
         </Button>
       }

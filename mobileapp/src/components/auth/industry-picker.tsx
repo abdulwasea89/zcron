@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -126,7 +126,7 @@ function IndustryCard({
           }}
         >
           <Animated.View style={tickStyle}>
-            <Icon name="checkmark" android="check" size={13} weight="bold" color="#ffffff" />
+            <Icon name="checkmark" android="check" size={13} weight="bold" className="text-accent-foreground" />
           </Animated.View>
         </View>
       </View>

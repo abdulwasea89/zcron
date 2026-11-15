@@ -1,14 +1,13 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
-import type { AndroidSymbol } from "expo-symbols";
 import { Icon } from "@/components/icon";
 
 interface SwipeAction {
   /** Accessible label, rendered under the icon. */
   label: string;
   icon: "hand.thumbsup" | "xmark" | "checkmark" | "trash" | "questionmark.circle";
-  android: AndroidSymbol;
+  android: string;
   /** Tailwind surface classes, e.g. "bg-success". */
   bgClass: "bg-success" | "bg-danger" | "bg-warning" | "bg-info";
   onPress: () => void;
@@ -31,7 +30,7 @@ function ActionButton({ action }: { action: SwipeAction }) {
       onPress={action.onPress}
       className={`w-[76px] items-center justify-center gap-1 ${action.bgClass}`}
     >
-      <Icon name={action.icon} android={action.android} size={22} color="#ffffff" weight="medium" />
+      <Icon name={action.icon} android={action.android} size={22} className={`${action.bgClass.replace("bg-", "text-")}-foreground`} weight="medium" />
       <Text className="text-[11px] font-semibold text-white">{action.label}</Text>
     </Pressable>
   );

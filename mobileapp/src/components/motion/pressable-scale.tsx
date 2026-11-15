@@ -4,6 +4,7 @@ import type { PressableProps, ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
+  useReducedMotion,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
@@ -32,12 +33,13 @@ export function PressableScale({
   onPressOut: _onPressOut,
   ...rest
 }: PressableScaleProps) {
+  const reducedMotion = useReducedMotion();
   const pressed = useSharedValue(0);
   const popped = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => {
-    const base = popped.value > 0.5 ? 1 + 0.06 * popped.value : 1 - 0.04 * pressed.value;
-    return { transform: [{ scale: base }] };
+    const base = popped.value > 0.5 ? 1 + 0.06 * popped.value : 1 - (1 - scale) * pressed.value;
+    return { transform: [{ scale: reducedMotion ? 1 : base }] };
   });
 
   const handlePop = () => {

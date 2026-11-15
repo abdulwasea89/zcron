@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { AppScreen } from "@/components/app-screen";
 import { SectionCard } from "@/components/section-card";
 import { Alert, Badge, Button, Input } from "@/components/ui";
@@ -93,7 +93,7 @@ export default function Screen_membership_change() {
         <SectionCard title="Current plan">
           {options.loading && !options.data ? <Text type="body-sm" color="muted">Loading your plan…</Text> :
             options.data?.current_plan ? <View className="gap-1">
-              <Text type="body-md" className="text-foreground">{options.data.current_plan.name}</Text>
+              <Text type="body" className="text-foreground">{options.data.current_plan.name}</Text>
               <Text type="body-sm" color="muted">{money(options.data.current_plan.price, currency)} per billing period</Text>
             </View> : <Text type="body-sm" color="muted">No active plan found.</Text>}
         </SectionCard>
@@ -130,7 +130,7 @@ export default function Screen_membership_change() {
 
         <SectionCard title="Your requests">
           {requests.loading && !requests.data ? <Text type="body-sm" color="muted">Loading requests…</Text> :
-            requests.data?.length ? <View className="gap-3">{requests.data.map((request) => <View key={request.id} className="gap-2 rounded-2xl bg-surface p-4">
+            requests.data?.length ? <View className="gap-3">{requests.data.map((request) => <View key={request.id} className="gap-2 rounded-xl bg-surface p-4">
               <View className="flex-row items-center justify-between gap-3">
                 <Text type="body-sm" className="text-foreground">{request.request_type.replace("_", " ")}</Text>
                 <Badge tone={request.status === "approved" ? "success" : request.status === "rejected" ? "danger" : "warning"} label={request.status} />

@@ -1,8 +1,8 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
 import type { TextInputProps } from "react-native";
 
-import { getPalette } from "@/lib/theme";
+import { fonts, getPalette, getTone, radius } from "@/lib/theme";
 
 export interface InputProps extends TextInputProps {
   label?: string;
@@ -23,35 +23,44 @@ export interface InputProps extends TextInputProps {
   and renders it, which is how every calling screen already uses this.
 */
 export const Input = forwardRef<TextInput, InputProps>(
-  ({ label, error, hint, style, placeholderTextColor, ...props }, ref) => {
+  ({ label, error, hint, style, placeholderTextColor, onFocus, onBlur, editable = true, ...props }, ref) => {
     const isDark = useColorScheme() === "dark";
     const palette = getPalette(isDark);
     const isInvalid = Boolean(error);
+    const [focused, setFocused] = useState(false);
+    const accentInk = getTone(isDark, "accent").ink;
 
     return (
       <View style={styles.wrap}>
         {label ? (
-          <Text style={[styles.label, { color: palette.foreground }]}>{label}</Text>
+          <Text style={[styles.label, { color: isInvalid ? palette.danger : focused ? accentInk : palette.foreground }]}>{label}</Text>
         ) : null}
         <View
           style={[
             styles.box,
             {
-              backgroundColor: isDark ? "#1b1d21" : "#f6f7f9",
-              borderColor: isInvalid ? palette.danger : palette.border,
+              backgroundColor: editable ? palette.surface : palette.surfaceSecondary,
+              borderColor: isInvalid ? palette.danger : focused ? accentInk : palette.separator,
             },
           ]}
         >
           <TextInput
+            maxFontSizeMultiplier={1.25}
             ref={ref}
+            accessibilityLabel={label}
+            accessibilityHint={error || hint}
+            accessibilityState={{ disabled: !editable }}
+            editable={editable}
             placeholderTextColor={placeholderTextColor ?? palette.muted}
             selectionColor={palette.accent}
             style={[styles.input, { color: palette.foreground }, style]}
             {...props}
+            onFocus={(event) => { setFocused(true); onFocus?.(event); }}
+            onBlur={(event) => { setFocused(false); onBlur?.(event); }}
           />
         </View>
         {error ? (
-          <Text style={[styles.feedback, { color: palette.danger }]}>{error}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: palette.danger }]}>{error}</Text>
         ) : hint ? (
           <Text style={[styles.feedback, { color: palette.muted }]}>{hint}</Text>
         ) : null}
@@ -64,15 +73,17 @@ Input.displayName = "Input";
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  label: { fontSize: 14, fontWeight: "600" },
+  label: { fontSize: 14, lineHeight: 18, fontFamily: fonts.semibold },
   box: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radius.md,
   },
   input: {
-    fontSize: 16,
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    minHeight: 48,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  feedback: { fontSize: 13, marginTop: 2 },
+  feedback: { fontSize: 13, lineHeight: 18, marginTop: 2, fontFamily: fonts.regular },
 });

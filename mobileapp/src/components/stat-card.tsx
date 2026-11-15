@@ -1,137 +1,63 @@
 import React from "react";
-import { View } from "react-native";
-import { Card, Text } from "heroui-native";
-import { Icon, type IconName } from "@/components/icon";
-import { AnimatedNumber } from "@/components/motion";
-import type { AndroidSymbol } from "expo-symbols";
-
-type Tone = "accent" | "success" | "warning" | "danger" | "neutral";
-
-/**
- * Explicit native colors are used here because `currentColor` is not inherited
- * by `SymbolView` on Android. The previous 10% token washes also made the
- * glyphs disappear against dark cards.
- */
-const TONE_TILE: Record<Tone, { backgroundColor: string; iconColor: string }> = {
-  accent: { backgroundColor: "#0b315c", iconColor: "#93c5fd" },
-  success: { backgroundColor: "#103b28", iconColor: "#86efac" },
-  warning: { backgroundColor: "#442d08", iconColor: "#fcd34d" },
-  danger: { backgroundColor: "#4a1719", iconColor: "#fca5a5" },
-  neutral: { backgroundColor: "#2b2e34", iconColor: "#e2e8f0" },
-};
-
-const TONE_VALUE: Record<Tone, string> = {
-  accent: "text-accent",
-  success: "text-success",
-  warning: "text-foreground",
-  danger: "text-danger",
-  neutral: "text-foreground",
-};
-
-const TONE_VALUE_COLOR: Record<Tone, string> = {
-  accent: "#3b82f6",
-  success: "#22c55e",
-  warning: "#f1f5f9",
-  danger: "#ef4444",
-  neutral: "#f1f5f9",
-};
+import { View, useColorScheme } from "react-native";
+import { Text } from "@/components/ui/text";
+import type { IconName } from "@/components/icon";
+import { Icon } from "@/components/icon";
+import { fonts, getPalette, getPastel, radius, type Pastel, type Tone } from "@/lib/theme";
 
 interface StatCardProps {
   label: string;
   value: string | number;
   icon?: IconName;
   /** Material Symbol name for Android/web when `icon` has no cross-platform pair. */
-  android?: AndroidSymbol;
+  android?: string;
+  /** Status tone colors the figure (warning/danger/success). */
   tone?: Tone;
+  /** Soft tile color. Defaults by tone; pass explicitly to identify a metric. */
+  pastel?: Pastel;
   hint?: string;
-  /** Count up from zero on mount/change when `value` is numeric. */
+  /** Kept for call-site compatibility; values always render immediately. */
   animate?: boolean;
-  /** Formatter for the animated value (e.g. `money`). */
+  /** Formatter for a numeric `value` (e.g. `money`). */
   format?: (n: number) => string;
-  /** Full-width horizontal layout instead of the half-width vertical tile. */
+  /** Kept for call-site compatibility. */
   wide?: boolean;
 }
 
+const TONE_PASTEL: Record<Tone, Pastel> = { accent: "mint", success: "mint", warning: "peach", danger: "peach", info: "sky", neutral: "sky" };
+
 /**
- * Headline metric card — tonal icon tile + large tabular numeral + muted label.
- * Numerals use tight leading and negative tracking at display size (typography
- * scales with size, per Apple), and count up with a spring when `animate` is set.
+ * Metric tile — a soft pastel block (no border, no shadow) with a small label,
+ * a large figure and an icon disc. Pastels identify the metric; status still
+ * reads from the hint text, never from color alone.
  */
-export function StatCard({
-  label,
-  value,
-  icon,
-  android,
-  tone = "neutral",
-  hint,
-  animate = false,
-  format,
-  wide = false,
-}: StatCardProps) {
-  const tileTone = TONE_TILE[tone];
-  const tile = (
-    <View
-      className="h-9 w-9 items-center justify-center rounded-[10px]"
-      style={{ backgroundColor: tileTone.backgroundColor }}
-    >
-      {icon ? <Icon name={icon} android={android} size={18} color={tileTone.iconColor} /> : null}
-    </View>
-  );
-
-  const numeral = animate && typeof value === "number" ? (
-    <AnimatedNumber
-      value={value}
-      format={format}
-      style={{ color: TONE_VALUE_COLOR[tone], fontSize: 28, lineHeight: 30, fontWeight: "700", letterSpacing: -0.5, fontVariant: ["tabular-nums"] }}
-    />
-  ) : (
-    <Text
-      type="h2"
-      className={`${TONE_VALUE[tone]} tabular-nums tracking-tight`}
-      style={{ lineHeight: 30 }}
-      numberOfLines={1}
-    >
-      {value}
-    </Text>
-  );
-
-  if (wide) {
-    return (
-      <Card className="flex-1">
-        <Card.Body>
-          <View className="flex-row items-center gap-3">
-            {icon ? tile : null}
-            <View className="flex-1">
-              <Text type="body-xs" className="text-muted">
-                {label}
-              </Text>
-              <View className="mt-0.5 flex-row items-baseline gap-1">{numeral}</View>
-              {hint ? <Text type="body-xs" className="mt-0.5 text-muted">{hint}</Text> : null}
-            </View>
-          </View>
-        </Card.Body>
-      </Card>
-    );
-  }
+export function StatCard({ label, value, icon, android, tone = "neutral", pastel, hint, format }: StatCardProps) {
+  const isDark = useColorScheme() === "dark";
+  const p = getPalette(isDark);
+  const t = getPastel(isDark, pastel ?? TONE_PASTEL[tone]);
+  const display = typeof value === "number" && format ? format(value) : String(value);
 
   return (
-    <Card className="flex-1">
-      <Card.Body>
-        <View className="gap-3">
-          {icon ? tile : null}
-          <View className="gap-0.5">
-            {numeral}
-            <Text type="body-xs" className="mt-1 text-muted tracking-wide">
-              {label}
-            </Text>
-            {hint ? (
-              <Text type="body-xs" className="mt-0.5 text-muted">
-                {hint}
-              </Text>
-            ) : null}
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${display}${hint ? `. ${hint}` : ""}`}
+      className="min-h-[108px] min-w-0 flex-1 justify-between p-3.5"
+      style={{ backgroundColor: t.fill, borderRadius: radius.lg, borderCurve: "continuous" }}
+    >
+      <View className="flex-row items-start justify-between gap-2">
+        <Text type="body-sm" weight="medium" className="flex-1" style={{ color: t.ink }} numberOfLines={2}>{label}</Text>
+        {icon ? (
+          <View className="h-7 w-7 items-center justify-center rounded-full" style={{ backgroundColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.7)" }}>
+            <Icon name={icon} android={android} size={13} color={t.ink} weight="semibold" />
           </View>
-        </View>
-      </Card.Body>
-    </Card>
+        ) : null}
+      </View>
+      <View>
+        <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.5, color: tone === "danger" ? p.danger : t.ink, fontVariant: ["tabular-nums"] }} numberOfLines={1} adjustsFontSizeToFit>
+          {display}
+        </Text>
+        {hint ? <Text type="body-xs" style={{ color: t.ink, opacity: 0.8 }}>{hint}</Text> : null}
+      </View>
+    </View>
   );
 }

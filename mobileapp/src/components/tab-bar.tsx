@@ -1,250 +1,214 @@
 import React, { use, useEffect, useState } from "react";
-import {
-  AccessibilityInfo,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  useColorScheme,
-} from "react-native";
+import { Keyboard, Platform, Pressable, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import {
-  BottomTabBarHeightContext,
-  type BottomTabBarButtonProps,
-  type BottomTabNavigationOptions,
-} from "@react-navigation/bottom-tabs";
-
-import { CELL_HEIGHT, CELL_WIDTH, TabIcon } from "@/components/tab-icon";
+import { BottomTabBarHeightContext, type BottomTabBarProps, type BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import { router } from "expo-router";
+import { TabIcon } from "@/components/tab-icon";
+import { Ionicons } from "@expo/vector-icons";
+import { Text } from "@/components/ui/text";
+import { useNotificationStore } from "@/stores/notification-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { useDisplayName } from "@/hooks/use-display-name";
 import type { TabSymbol } from "@/components/tab-icon";
-import { ANDROID_BLUR, ScreenBlurTarget } from "@/components/blur-target";
-import { getPalette } from "@/lib/theme";
+import { fonts, getPalette } from "@/lib/theme";
+
+/** Dock geometry: button size, pill padding, gap above the home indicator. */
+const BUTTON_MAX = 48;
+const PAD = 5;
+export const DOCK_HEIGHT = BUTTON_MAX + PAD * 2;
+const BOTTOM_GAP = 12;
 
 /**
- * Tab bar chrome. The bar is a floating glass capsule that content scrolls
- * underneath — not an opaque strip welded to the bottom edge. Icons carry it
- * alone; one-word labels under unambiguous glyphs are noise.
- */
-
-/** Bar height, excluding the safe-area gap it floats above. */
-const BAR_HEIGHT = 58;
-/** Clearance between the capsule and the home indicator / screen edge. */
-const FLOAT_GAP = 12;
-/** Inset from the left and right screen edges. */
-const SIDE_INSET = 20;
-
-/**
- * Bottom padding a screen needs so its last row clears the floating bar.
- * Returns `0` outside a tab navigator, so `AppScreen` works on stack screens
- * too — hence reading the context directly rather than `useBottomTabBarHeight`,
- * which throws when the context is absent.
+ * Space content must leave at the bottom so the last row clears the floating
+ * dock. Zero outside a tab navigator (pushed screens use the safe area).
  */
 export function useTabBarInset() {
-  const height = use(BottomTabBarHeightContext) ?? 0;
+  const inTabs = use(BottomTabBarHeightContext) !== undefined;
   const insets = useSafeAreaInsets();
-
-  // The context only carries the bar's own height; the gap it floats above is
-  // ours, so add it back.
-  return height ? height + insets.bottom + FLOAT_GAP : 0;
+  return inTabs ? DOCK_HEIGHT + BOTTOM_GAP + insets.bottom + 8 : 0;
 }
 
-export function useTabBarTheme() {
-  const isDark = useColorScheme() === "dark";
-  const accent = getPalette(isDark).accent;
+/**
+ * Owners and managers get the AI assistant in the dock's left slot (where
+ * Shopify puts search); their bell lives in the pinned header instead.
+ * Everyone else keeps the bell in the dock.
+ */
+export function useDockLeadsWithAssistant() {
+  const role = useAuthStore((s) => s.user?.role);
+  return role === "owner" || role === "manager";
+}
 
+export function useTabIcon() {
+  return (symbol: TabSymbol) =>
+    function TabBarIcon({ focused }: { focused: boolean }) {
+      return <TabIcon symbol={symbol} focused={focused} />;
+    };
+}
+
+export const tabScreenLayout = ({ children }: { children: React.ReactElement }) => children;
+
+/** Screen options shared by the role navigators; the dock itself is `DockTabBar`. */
+export function useTabScreenOptions(): BottomTabNavigationOptions {
+  const p = getPalette(useColorScheme() === "dark");
   return {
-    isDark,
-    // The selected tab fills + tints with the brand accent over the bar's
-    // white/dark material. The inactive glyph stays a muted gray so the
-    // brightness jump alone marks focus.
-    active: accent,
-    inactive: isDark ? "rgba(235,235,245,0.50)" : "rgba(60,60,67,0.48)",
-    /** Bright rim where light catches the edge of the bar. */
-    rim: isDark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.65)",
-    /** Fallback fill when the material is unavailable or opted out of. */
-    solid: isDark ? "rgba(32,32,36,0.98)" : "rgba(252,252,252,0.98)",
-    /** Tints the material so it never disappears against a matching background. */
-    veil: isDark ? "rgba(30,30,34,0.55)" : "rgba(255,255,255,0.55)",
+    headerShown: false,
+    sceneStyle: { backgroundColor: p.background },
   };
 }
 
-/**
- * Reduce Transparency drops the material for a solid fill — legibility beats
- * the effect. Only iOS reports this setting; on Android the blur stays.
- */
-function useReduceTransparency() {
-  const [reduce, setReduce] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS !== "ios") return;
-
-    let cancelled = false;
-    AccessibilityInfo.isReduceTransparencyEnabled().then((enabled) => {
-      if (!cancelled) setReduce(enabled);
-    });
-    const sub = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setReduce);
-
-    return () => {
-      cancelled = true;
-      sub.remove();
-    };
-  }, []);
-
-  return reduce;
+/** A route the current user isn't offered (hidden via `tabBarItemStyle: display none`). */
+function isHidden(options: BottomTabNavigationOptions) {
+  const style = options.tabBarItemStyle as { display?: string } | undefined;
+  return style?.display === "none";
 }
 
-function TabBarBackground() {
-  const { isDark, solid, rim, veil } = useTabBarTheme();
-  const reduceTransparency = useReduceTransparency();
+/**
+ * Floating dock, built like Shopify's: three outlined white shapes —
+ *   [ notifications ]  [ main tabs pill ]  [ profile ]
+ * The bell (with its unread badge) is always one tap away on every tab; the
+ * current tab sits on a light grey disc with a filled glyph; the profile
+ * button shows the user's initials. Each control is named for assistive tech.
+ */
+export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const isDark = useColorScheme() === "dark";
+  const p = getPalette(isDark);
+  const insets = useSafeAreaInsets();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Android resizes the window for the keyboard, which would lift the dock
+  // over the field being typed into; hide it while the keyboard is up.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  const { width } = useWindowDimensions();
+  const visible = state.routes
+    .map((route, index) => ({ route, index, options: descriptors[route.key].options }))
+    .filter(({ options }) => !isHidden(options));
+  const profile = visible.find(({ route }) => route.name === "profile");
+  const main = visible.filter((v) => v !== profile);
+  // Size buttons so the pill (tabs + menu) and the two circles always fit:
+  // (n + 2) buttons, plus pill padding, borders, gaps and screen margins.
+  const pillCount = main.length + 1;
+  const BUTTON = Math.max(38, Math.min(BUTTON_MAX, Math.floor((width - 66) / (pillCount + 2))));
+
+  const OUTER = BUTTON + PAD * 2;
+  const unread = useNotificationStore((s) => s.unreadCount);
+  const assistantFirst = useDockLeadsWithAssistant();
+  const fullName = useDisplayName();
+  const initials = (fullName ?? "").trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
+
+  // Thin outline + faint lift, as in the reference: shapes read on any content.
+  const surface = {
+    backgroundColor: p.surface,
+    borderWidth: 1,
+    borderColor: isDark ? "#2c3330" : "#e3e6e4",
+    shadowColor: "#000",
+    shadowOpacity: isDark ? 0.35 : 0.07,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  };
+  const round = { width: OUTER, height: OUTER, borderRadius: OUTER / 2, alignItems: "center" as const, justifyContent: "center" as const };
+
+  const button = ({ route, index, options }: (typeof visible)[number]) => {
+    const focused = state.index === index;
+    const label = options.title ?? route.name;
+    const onPress = () => {
+      const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+    };
+    return (
+      <Pressable
+        key={route.key}
+        onPress={onPress}
+        onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: focused }}
+        accessibilityLabel={label}
+        hitSlop={2}
+        style={({ pressed }) => ({
+          width: BUTTON,
+          height: BUTTON,
+          borderRadius: BUTTON / 2,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: focused ? (isDark ? p.surfaceTertiary : "#eef0ef") : pressed ? p.surfaceSecondary : "transparent",
+        })}
+      >
+        {options.tabBarIcon?.({ focused, color: p.foreground, size: 24 })}
+      </Pressable>
+    );
+  };
+
+  if (keyboardOpen) return null;
 
   return (
     <View
-      style={styles.capsule}
-      className="h-full w-full bg-black rounded-md bg-clip-padding backdrop-filter backdrop-blur-md bg-opacity-0 border border-[#383838]"
+      pointerEvents="box-none"
+      style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + BOTTOM_GAP, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingHorizontal: 12 }}
     >
-      {/* Android has no stable blur backend in expo-blur 15.x: the only native
-          option (`dimezisBlurView`) crashes on emulators using software
-          rendering ("software rendering doesn't support hardware bitmaps"), and
-          `none` is just a flat tint. A translucent fill reads the same frosted
-          capsule without the crash. iOS keeps the system material. */}
-      {reduceTransparency || ANDROID_BLUR ? (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: ANDROID_BLUR ? veil : solid }]} />
-      ) : isLiquidGlassAvailable() ? (
-        <GlassView style={StyleSheet.absoluteFill} glassEffectStyle="regular" />
+      {assistantFirst ? (
+        <Pressable
+          onPress={() => router.push("/assistant")}
+          accessibilityRole="button"
+          accessibilityLabel="Ask Acron AI"
+          accessibilityHint="Ask questions about your gym's data"
+          style={({ pressed }) => [round, surface, pressed ? { backgroundColor: p.surfaceSecondary } : null]}
+        >
+          <View style={{ width: BUTTON - 6, height: BUTTON - 6, borderRadius: (BUTTON - 6) / 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0c3b2b" }}>
+            <Ionicons name="sparkles" size={19} color="#c6f36d" />
+          </View>
+        </Pressable>
       ) : (
-        <>
-          <BlurView
-            style={StyleSheet.absoluteFill}
-            tint={isDark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"}
-            intensity={70}
-          />
-          {/* Blur alone vanishes over a flat background — the veil keeps the
-              capsule readable as a distinct surface. */}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: veil }]} />
-        </>
+        <Pressable
+          onPress={() => router.push("/notifications")}
+          accessibilityRole="button"
+          accessibilityLabel={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`}
+          style={({ pressed }) => [round, surface, pressed ? { backgroundColor: p.surfaceSecondary } : null]}
+        >
+          <Ionicons name="notifications-outline" size={23} color={p.foreground} />
+          {unread > 0 ? (
+            <View pointerEvents="none" style={{ position: "absolute", top: OUTER * 0.22, right: OUTER * 0.24, minWidth: 10, height: 10, borderRadius: 5, backgroundColor: p.danger, borderWidth: 2, borderColor: p.surface }} />
+          ) : null}
+        </Pressable>
       )}
-      <View style={[styles.rim, { borderColor: rim }]} />
+      <View accessibilityRole="tablist" style={[{ flexDirection: "row", padding: PAD - 1, borderRadius: OUTER / 2 }, surface]}>
+        {main.map(button)}
+        <Pressable
+          onPress={() => router.push("/more")}
+          accessibilityRole="button"
+          accessibilityLabel="More"
+          accessibilityHint="Opens the full menu"
+          hitSlop={2}
+          style={({ pressed }) => ({ width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? p.surfaceSecondary : "transparent" })}
+        >
+          <Ionicons name="menu-outline" size={24} color={p.foreground} />
+        </Pressable>
+      </View>
+      {profile ? (
+        <Pressable
+          onPress={() => {
+            const event = navigation.emit({ type: "tabPress", target: profile.route.key, canPreventDefault: true });
+            if (!event.defaultPrevented) navigation.navigate(profile.route.name, profile.route.params);
+          }}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: state.index === profile.index }}
+          accessibilityLabel={profile.options.title ?? "Profile"}
+          style={({ pressed }) => [round, surface, pressed ? { backgroundColor: p.surfaceSecondary } : null]}
+        >
+          <View style={{ width: BUTTON - 6, height: BUTTON - 6, borderRadius: (BUTTON - 6) / 2, alignItems: "center", justifyContent: "center", backgroundColor: state.index === profile.index ? p.foreground : (isDark ? p.surfaceTertiary : "#eef0ef") }}>
+            {initials ? (
+              <Text maxFontSizeMultiplier={1} style={{ fontFamily: fonts.bold, fontSize: 15, color: state.index === profile.index ? p.background : p.foreground }}>{initials}</Text>
+            ) : (
+              profile.options.tabBarIcon?.({ focused: state.index === profile.index, color: p.foreground, size: 22 })
+            )}
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
-
-/**
- * Builds a `tabBarIcon` renderer. React Navigation hands the icon a single
- * resolved `color`, but the cross-fade needs both states at once, so the colors
- * come from the theme instead.
- */
-export function useTabIcon() {
-  const { active, inactive } = useTabBarTheme();
-
-  return (symbol: TabSymbol) =>
-    function TabBarIcon({ focused }: { focused: boolean }) {
-      return (
-        <TabIcon symbol={symbol} focused={focused} activeColor={active} inactiveColor={inactive} />
-      );
-    };
-}
-
-/**
- * The tab's pressable. Exists only to override react-navigation's built-in one,
- * which hardcodes `justifyContent: 'flex-start'` and 5px of padding — the
- * reason icons sat at the top of the bar. Their style is dropped rather than
- * merged, since merging would re-inherit the alignment being fixed. No ripple:
- * a borderless ripple on a transparent cell reads as a stray square.
- */
-function TabBarButton({
-  children,
-  style: _navigationStyle,
-  ref: _navigationRef,
-  ...props
-}: BottomTabBarButtonProps) {
-  return (
-    <Pressable {...props} android_ripple={null} style={styles.button}>
-      {children}
-    </Pressable>
-  );
-}
-
-/**
- * Wraps every tab screen in the blur host the Android bar samples. Pass as the
- * navigator's `screenLayout`. A no-op on iOS, where `ScreenBlurTarget` renders
- * its children straight through.
- */
-export const tabScreenLayout = ({ children }: { children: React.ReactElement }) => (
-  <ScreenBlurTarget>{children}</ScreenBlurTarget>
-);
-
-/** Shared `screenOptions` for every role's tab layout. */
-export function useTabScreenOptions(): BottomTabNavigationOptions {
-  const { active, inactive, isDark } = useTabBarTheme();
-  const insets = useSafeAreaInsets();
-
-  return {
-    headerShown: false,
-    tabBarShowLabel: false,
-    // Screens are transparent until their own view paints; without this the
-    // navigator's default light gray shows through in dark mode.
-    sceneStyle: { backgroundColor: getPalette(isDark).background },
-    tabBarActiveTintColor: active,
-    tabBarInactiveTintColor: inactive,
-    tabBarBackground: () => <TabBarBackground />,
-    tabBarHideOnKeyboard: Platform.OS === "android",
-    tabBarStyle: {
-      // Absolute so screen content passes under the capsule rather than
-      // stopping at it. Screens pad for it via `useTabBarInset`.
-      position: "absolute",
-      bottom: insets.bottom + FLOAT_GAP,
-      // `start`/`end`, not `left`/`right` — react-navigation's own bar style
-      // sets the logical properties, and those win over the physical ones.
-      start: SIDE_INSET,
-      end: SIDE_INSET,
-      height: BAR_HEIGHT,
-      backgroundColor: "transparent",
-      borderTopWidth: 0,
-      // The bar lifts off the bottom edge, so it owns no safe-area padding —
-      // otherwise react-navigation's default inset would squash the icons.
-      paddingBottom: 0,
-      // A surface this size reads as thick: deeper shadow than a small chip.
-      shadowColor: "#000",
-      shadowOpacity: isDark ? 0.45 : 0.14,
-      shadowRadius: 24,
-      shadowOffset: { width: 0, height: 10 },
-      elevation: 16,
-    },
-    // `tabBarItemStyle` only reaches the outer wrapper; the pressable inside it
-    // is hardcoded to `justifyContent: 'flex-start'` with 5px padding, which
-    // pins every icon to the top of the bar. Replacing the button is the only
-    // way to center them.
-    tabBarButton: (props) => <TabBarButton {...props} />,
-    // React Navigation wraps every icon in a fixed 31x28 box; size it to the
-    // cell so the glyph isn't clipped or nudged off-center.
-    tabBarIconStyle: {
-      alignSelf: "center",
-      width: CELL_WIDTH,
-      height: CELL_HEIGHT,
-    },
-  };
-}
-
-const styles = StyleSheet.create({
-  button: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  capsule: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: BAR_HEIGHT / 2,
-    borderCurve: "continuous",
-    // Clips the material to the capsule.
-    overflow: "hidden",
-  },
-  rim: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: BAR_HEIGHT / 2,
-    borderCurve: "continuous",
-    // A real 1px light rim — the glass edge your class string's `border`
-    // wanted. `hairlineWidth` was too faint to read as a glass boundary.
-    borderWidth: 1,
-  },
-});

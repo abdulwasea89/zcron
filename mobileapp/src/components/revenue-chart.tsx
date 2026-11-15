@@ -1,18 +1,9 @@
 import React from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { money } from "@/lib/format";
 import { humanize } from "@/components/status-chip";
 
-const METHOD_COLORS: Record<string, string> = {
-  card: "#3b82f6",
-  cash: "#22c55e",
-  bank_transfer: "#a78bfa",
-  mobile_wallet: "#f59e0b",
-};
-
-/** Fallback for any method the backend reports that we don't have a color for. */
-const FALLBACK_COLOR = "#94a3b8";
 
 interface BarRowProps {
   label: string;
@@ -20,10 +11,9 @@ interface BarRowProps {
   /** Share of the total (0–1) used to size the bar. */
   fraction: number;
   currency: string;
-  color: string;
 }
 
-function BarRow({ label, amount, fraction, currency, color }: BarRowProps) {
+function BarRow({ label, amount, fraction, currency }: BarRowProps) {
   return (
     <View className="gap-1">
       <View className="flex-row items-center justify-between">
@@ -34,8 +24,8 @@ function BarRow({ label, amount, fraction, currency, color }: BarRowProps) {
           {money(amount, currency)}
         </Text>
       </View>
-      <View className="h-2 overflow-hidden rounded-full bg-surface-tertiary">
-        <View style={{ backgroundColor: color, width: `${Math.max(0, Math.min(100, fraction * 100))}%` }} className="h-full rounded-full" />
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="h-2 overflow-hidden rounded-full bg-surface-tertiary">
+        <View style={{ width: `${Math.max(0, Math.min(100, fraction * 100))}%` }} className="h-full rounded-full bg-accent" />
       </View>
     </View>
   );
@@ -60,13 +50,12 @@ export function RevenueByMethodChart({
       method,
       amount,
       fraction: total > 0 ? amount / total : 0,
-      color: METHOD_COLORS[method] ?? FALLBACK_COLOR,
     }))
     .sort((a, b) => b.amount - a.amount);
 
   if (rows.length === 0) {
     return (
-      <View className="rounded-2xl bg-surface p-5">
+      <View className="rounded-xl bg-surface p-5">
         <Text type="body" weight="semibold" className="text-foreground">
           No payments recorded yet
         </Text>
@@ -83,7 +72,6 @@ export function RevenueByMethodChart({
           amount={row.amount}
           fraction={row.fraction}
           currency={currency}
-          color={row.color}
         />
       ))}
     </View>

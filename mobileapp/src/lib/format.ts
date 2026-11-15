@@ -12,6 +12,9 @@ function moneyFormat(currency: string): Intl.NumberFormat {
     fmt = new Intl.NumberFormat(undefined, {
       style: "currency",
       currency: key,
+      // "$" rather than "US$" on non-US locales; the gym's own currency is
+      // implied by context, and other currencies keep their own symbol.
+      currencyDisplay: "narrowSymbol",
       maximumFractionDigits: 2,
     });
     moneyCache.set(key, fmt);
@@ -22,7 +25,9 @@ function moneyFormat(currency: string): Intl.NumberFormat {
 /** Currency-formatted amount, e.g. `$149.00`. Falls back to a bare `$` prefix. */
 export function money(amount: number, currency?: string | null): string {
   try {
-    return moneyFormat(currency ?? "USD").format(amount);
+    // Some engines (Hermes on Android) ignore `narrowSymbol` and print "US$";
+    // strip the country prefix so dollars always read "$".
+    return moneyFormat(currency ?? "USD").format(amount).replace(/\bUS\$/, "$");
   } catch {
     return `$${amount.toFixed(2)}`;
   }

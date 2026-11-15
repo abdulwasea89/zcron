@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
-import { router } from "expo-router";
+import { Text } from "@/components/ui/text";
+import { router, Redirect } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -53,8 +53,9 @@ export default function JoinPay() {
   }, [orgCode, email, selectedPlanId, promoCode]);
 
   if (!orgCode || !email || !selectedPlanId) {
-    router.replace("/(auth)/register/org-code");
-    return null;
+    // Declarative: navigating imperatively during render crashes before the
+    // root navigator mounts (e.g. on a deep link or restored session).
+    return <Redirect href="/(auth)/register/org-code" />;
   }
 
   const handlePay = async () => {
@@ -108,7 +109,7 @@ export default function JoinPay() {
       back
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/pay")}
       footer={
-        <Button loading={loading} disabled={!quote} onPress={handlePay}>
+        <Button size="lg" loading={loading} disabled={!quote} onPress={handlePay}>
           {amount ? (quote?.total === 0 ? "Activate membership" : `Pay ${amount}`) : "Loading total…"}
         </Button>
       }
@@ -120,7 +121,7 @@ export default function JoinPay() {
       ) : null}
       {quoteError ? <View className="mb-5"><Alert type="error" message={quoteError} onDismiss={() => setQuoteError(null)} /></View> : null}
 
-      <View className="gap-3 rounded-2xl bg-surface p-5">
+      <View className="gap-3 rounded-xl bg-surface p-5">
         <View className="flex-row items-center justify-between">
           <Text type="body-sm" color="muted">
             Organization
@@ -156,7 +157,7 @@ export default function JoinPay() {
 
       <View className="mt-5"><Input label="Promo code (optional)" value={promoCode} onChangeText={setPromoCode} autoCapitalize="characters" placeholder="Enter a code" /></View>
 
-      <View className="mt-5 flex-row items-start gap-3 rounded-2xl bg-surface p-4">
+      <View className="mt-5 flex-row items-start gap-3 rounded-xl bg-surface p-4">
         <Icon name="lock.fill" android="lock" size={17} color={p.muted} />
         <Text type="body-sm" color="muted" className="flex-1">
           Tapping twice can&rsquo;t charge you twice — each payment carries a one-time key that

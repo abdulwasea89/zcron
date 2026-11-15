@@ -1,7 +1,9 @@
 import React from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
-import { Icon, type IconName } from "@/components/icon";
+import { Text } from "@/components/ui/text";
+import type { IconName } from "@/components/icon";
+import { ToneIcon } from "@/components/surface";
+import { elevation, radius } from "@/lib/theme";
 
 interface EmptyStateProps {
   title: string;
@@ -18,20 +20,17 @@ export function EmptyState({ title, message, icon = "tray", showIcon = true, ton
   const isAccent = tone === "accent";
 
   return (
-    <View className="items-center px-6 py-12">
+    <View className="items-center bg-surface px-5 py-6" style={[{ borderRadius: radius.lg, borderCurve: "continuous" }, elevation.card]}>
       {showIcon ? (
-        <View
-          className="mb-4 h-14 w-14 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: isAccent ? "#0b315c" : "#3a3e46" }}
-        >
-          <Icon name={icon} android="inbox" size={26} color={isAccent ? "#93c5fd" : "#cbd5e1"} />
+        <View className="mb-4">
+          <ToneIcon icon={icon} android="inbox" tone={isAccent ? "accent" : "neutral"} size={44} />
         </View>
       ) : null}
-      <Text type="body" weight="semibold" className="text-foreground">
+      <Text type="body" weight="semibold" className="text-center text-foreground">
         {title}
       </Text>
       {message ? (
-        <Text type="body-sm" color="muted" className="mt-1 text-center">
+        <Text type="body-sm" color="muted" className="mt-1.5 text-center">
           {message}
         </Text>
       ) : null}

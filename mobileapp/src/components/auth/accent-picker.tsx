@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -105,14 +105,14 @@ export function AccentPicker({ value, onChange }: AccentPickerProps) {
         type="body-xs"
         weight="semibold"
         color="muted"
-        className="mb-2 ml-4 uppercase"
+        className="mb-2 ml-1"
         style={{ letterSpacing: 0.5 }}
       >
         Brand color
       </Text>
 
       <View
-        className="flex-row flex-wrap justify-between gap-y-3 rounded-2xl p-4"
+        className="flex-row flex-wrap justify-between gap-y-3 rounded-xl p-4"
         style={{ backgroundColor: p.surface }}
         accessibilityRole="radiogroup"
       >
@@ -128,7 +128,7 @@ export function AccentPicker({ value, onChange }: AccentPickerProps) {
       </View>
 
       <Text type="body-xs" color="muted" className="mt-2 ml-4">
-        Used across your members' app. You can change it later in settings.
+        Used across your members’ app. You can change it later in settings.
       </Text>
     </View>
   );

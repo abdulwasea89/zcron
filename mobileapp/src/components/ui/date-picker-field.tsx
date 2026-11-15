@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Text, Label } from "heroui-native";
+import { Label } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { Icon } from "@/components/icon";
 
 interface DatePickerFieldProps {

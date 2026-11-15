@@ -99,11 +99,11 @@ export default function JoinVerifyEmail() {
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/verify-email")}
       footer={
         onEmailStep ? (
-          <Button loading={loading} onPress={handleRequestCode}>
+          <Button size="lg" loading={loading} onPress={handleRequestCode}>
             Send code
           </Button>
         ) : (
-          <Button loading={loading} disabled={code.length !== 6} onPress={() => handleVerify()}>
+          <Button size="lg" loading={loading} disabled={code.length !== 6} onPress={() => handleVerify()}>
             Verify email
           </Button>
         )

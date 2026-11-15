@@ -78,7 +78,7 @@ export default function RedeemInvite() {
       subtitle="Your organization emailed you a code that's tied to your address."
       back
       footer={
-        <Button loading={loading} onPress={handleSubmit}>
+        <Button size="lg" loading={loading} onPress={handleSubmit}>
           Redeem invite
         </Button>
       }

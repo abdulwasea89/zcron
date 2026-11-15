@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
@@ -126,7 +126,7 @@ export default function Screen_space() {
                   const slotFull = s.booked_count >= s.capacity;
                   return (
                     <Pressable key={s.id} onPress={() => openSheet(s)} className="active:opacity-80">
-                      <View className="rounded-2xl bg-surface p-4 shadow-surface">
+                      <View className="rounded-xl bg-surface p-4 shadow-surface">
                         <View className="flex-row items-center justify-between">
                           <Text type="body" weight="semibold" className="flex-1 text-foreground" numberOfLines={1}>
                             {s.title}

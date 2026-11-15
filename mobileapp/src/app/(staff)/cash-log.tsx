@@ -1,6 +1,7 @@
 import React, { useState } from "react";
+import { usePlaceholderColor } from "@/hooks/use-palette";
 import { Alert as NativeAlert, Pressable, TextInput, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { SectionCard } from "@/components/section-card";
@@ -38,6 +39,7 @@ export default function Screen_cash_log() {
   const org = useGet<OrganizationOut>("/organizations/me", ["payment.recorded", "plan.changed"]);
   const plans = useGet<PlanOut[]>("/plans", ["plan.changed"]);
   const [q, setQ] = useState("");
+  const placeholderColor = usePlaceholderColor();
   const [results, setResults] = useState<CashMemberOut[]>([]);
   const [searching, setSearching] = useState(false);
   const [logSheetOpen, setLogSheetOpen] = useState(false);
@@ -163,8 +165,7 @@ export default function Screen_cash_log() {
       {/* Search + new log */}
       <SectionCard title="Log a payment">
         <View
-          className="mb-4 flex-row items-center rounded-2xl bg-surface px-3"
-          style={{ borderWidth: 1, borderColor: "rgba(128,128,128,0.2)" }}
+          className="mb-4 min-h-12 flex-row items-center rounded-[10px] border border-border bg-surface px-3"
         >
           <Icon
             name="magnifyingglass"
@@ -175,7 +176,7 @@ export default function Screen_cash_log() {
           <TextInput
             className="ml-2 flex-1 py-3 text-[15px] text-foreground"
             placeholder="Search member by name, email or phone"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={placeholderColor}
             value={q}
             onChangeText={search}
             autoCapitalize="none"
@@ -201,7 +202,7 @@ export default function Screen_cash_log() {
                 onPress={() => openLog(m)}
                 className="active:opacity-80"
               >
-                <View className="rounded-2xl bg-surface p-4 shadow-surface">
+                <View className="rounded-xl bg-surface p-4 shadow-surface">
                   <View className="flex-row items-center gap-3">
                     <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-tertiary">
                       <Text className="text-[15px] font-bold text-accent">
@@ -251,7 +252,7 @@ export default function Screen_cash_log() {
 
       {lastPayment ? (
         <SectionCard title="Last recorded">
-          <View className="rounded-2xl bg-surface p-4 shadow-surface">
+          <View className="rounded-xl bg-surface p-4 shadow-surface">
             <View className="flex-row items-center justify-between">
               <View>
                 <Text type="body" weight="semibold" className="text-foreground">
@@ -290,7 +291,7 @@ export default function Screen_cash_log() {
         }
       >
         {reconResult ? (
-          <View className="rounded-2xl bg-surface p-5 shadow-surface">
+          <View className="rounded-xl bg-surface p-5 shadow-surface">
             <Text type="body" weight="semibold" className="text-foreground">
               {formatDay(reconResult.business_date)}
             </Text>
@@ -331,7 +332,7 @@ export default function Screen_cash_log() {
             ) : null}
           </View>
         ) : (
-          <View className="rounded-2xl bg-surface p-5 shadow-surface">
+          <View className="rounded-xl bg-surface p-5 shadow-surface">
             <Text type="body-sm" color="muted">
               Compare today&apos;s counted cash against what the system logged.
             </Text>

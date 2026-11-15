@@ -69,7 +69,7 @@ export default function MagicLink() {
       subtitle="We'll send a link that signs you in — no password needed."
       back
       footer={
-        <Button loading={loading} onPress={handleSend}>
+        <Button size="lg" loading={loading} onPress={handleSend}>
           Send sign-in link
         </Button>
       }

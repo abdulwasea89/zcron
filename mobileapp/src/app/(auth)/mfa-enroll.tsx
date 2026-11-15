@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, View, useColorScheme } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
@@ -137,7 +137,7 @@ export default function MfaEnroll() {
         back
         onBack={() => setEnrollData(null)}
         footer={
-          <Button loading={confirming} disabled={code.length !== 6} onPress={handleConfirm}>
+          <Button size="lg" loading={confirming} disabled={code.length !== 6} onPress={handleConfirm}>
             Enable two-factor
           </Button>
         }
@@ -154,7 +154,7 @@ export default function MfaEnroll() {
           onPress={handleCopy}
           accessibilityRole="button"
           accessibilityLabel="Copy setup key"
-          className="rounded-2xl bg-surface p-4 active:opacity-70"
+          className="rounded-xl bg-surface p-4 active:opacity-70"
         >
           <View className="flex-row items-center justify-between">
             <Text type="body-xs" weight="semibold" color="muted" className="uppercase">
@@ -206,7 +206,7 @@ export default function MfaEnroll() {
       back
       footer={
         <View className="gap-3">
-          <Button onPress={handleEnroll}>Set up two-factor</Button>
+          <Button size="lg" onPress={handleEnroll}>Set up two-factor</Button>
           <Pressable
             onPress={() => router.back()}
             hitSlop={8}
@@ -225,7 +225,7 @@ export default function MfaEnroll() {
         </View>
       ) : null}
 
-      <View className="overflow-hidden rounded-2xl bg-surface">
+      <View className="overflow-hidden rounded-xl bg-surface">
         <Benefit
           icon="lock.shield.fill"
           android="shield"

@@ -6,7 +6,7 @@ import {
   useColorScheme,
   type TextInputProps,
 } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -16,7 +16,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { Icon } from "@/components/icon";
-import { getPalette, spring } from "@/lib/theme";
+import { getPalette, getTone, spring, elevation, fonts } from "@/lib/theme";
 
 /**
  * Grouped inset form fields, in the style of iOS Settings.
@@ -43,17 +43,15 @@ export function FieldGroup({ title, caption, children }: FieldGroupProps) {
     <View>
       {title ? (
         <Text
-          type="body-xs"
+          type="body-sm"
           weight="semibold"
-          color="muted"
-          className="mb-2 ml-4 uppercase"
-          style={{ letterSpacing: 0.5 }}
+          className="mb-2 ml-1 text-foreground"
         >
           {title}
         </Text>
       ) : null}
 
-      <View className="overflow-hidden rounded-2xl bg-surface">
+      <View className="overflow-hidden rounded-2xl bg-surface" style={[{ borderCurve: "continuous" }, elevation.card]}>
         {rows.map((row, i) => (
           <View key={i}>
             {i > 0 ? <View className="ml-4 h-px bg-border" /> : null}
@@ -63,7 +61,7 @@ export function FieldGroup({ title, caption, children }: FieldGroupProps) {
       </View>
 
       {caption ? (
-        <Text type="body-xs" color="muted" className="mt-2 ml-4">
+        <Text type="body-xs" color="muted" className="mx-4 mt-2" style={{ lineHeight: 17 }}>
           {caption}
         </Text>
       ) : null}
@@ -92,6 +90,7 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
   const isDark = useColorScheme() === "dark";
   const p = getPalette(isDark);
   const reducedMotion = useReducedMotion();
+  const accentInk = getTone(isDark, "accent").ink;
 
   const [masked, setMasked] = React.useState(secure);
   const focus = useSharedValue(0);
@@ -104,7 +103,7 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
   /* The label brightens on focus. It's a small signal, but it's the one that
      tells you which row the keyboard is typing into when several are visible. */
   const labelStyle = useAnimatedStyle(() => ({
-    color: error ? p.danger : focus.value > 0.5 ? p.accent : p.muted,
+    color: error ? p.danger : focus.value > 0.5 ? accentInk : p.muted,
     opacity: 1,
   }));
 
@@ -133,17 +132,20 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
         ]}
       />
 
-      <View className="flex-row items-center px-4 py-2.5">
+      <View className="flex-row items-center px-4 py-3">
         <View className="flex-1">
           <Animated.Text
-            style={[{ fontSize: 12, fontWeight: "600", marginBottom: 1 }, labelStyle]}
+            style={[{ fontSize: 13, fontFamily: fonts.semibold, marginBottom: 3 }, labelStyle]}
           >
             {label}
           </Animated.Text>
 
           <TextInput
+            maxFontSizeMultiplier={1.25}
             ref={ref}
-            placeholderTextColor={p.muted}
+            accessibilityLabel={label}
+            accessibilityHint={error}
+            placeholderTextColor={p.placeholder}
             selectionColor={p.accent}
             onFocus={(e) => {
               focus.value = animate(1);
@@ -156,11 +158,9 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
             secureTextEntry={masked}
             style={{
               color: p.foreground,
-              fontSize: 17,
-              // A fixed height keeps every row the same regardless of platform
-              // font metrics; without it iOS and Android rows differ by ~3px
-              // and the separators stop looking evenly spaced.
-              height: 26,
+              fontSize: 15,
+              fontFamily: fonts.regular,
+              minHeight: 26,
               padding: 0,
             }}
             {...props}
@@ -173,7 +173,7 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={masked ? "Show password" : "Hide password"}
-            className="ml-3 active:opacity-50"
+            className="ml-1 h-11 w-11 items-center justify-center rounded-full active:opacity-50"
           >
             <Icon
               name={masked ? "eye" : "eye.slash"}
@@ -190,7 +190,7 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
       {error ? (
         <View className="flex-row items-center gap-1.5 px-4 pb-2.5">
           <Icon name="exclamationmark.circle.fill" android="error" size={13} color={p.danger} />
-          <Text type="body-xs" className="flex-1 text-danger">
+          <Text type="body-xs" accessibilityLiveRegion="polite" className="flex-1 text-danger">
             {error}
           </Text>
         </View>

@@ -45,7 +45,7 @@ export default function RecoverCodes() {
           title="Check your email"
           message={`If ${email} belongs to a member or staff account, we've sent a list of your organizations and their codes.`}
           action={
-            <Button onPress={() => router.replace("/(auth)/login")}>Back to sign in</Button>
+            <Button size="lg" onPress={() => router.replace("/(auth)/login")}>Back to sign in</Button>
           }
         />
       </AuthScreen>
@@ -58,7 +58,7 @@ export default function RecoverCodes() {
       subtitle="We'll email you every organization you belong to, with its code."
       back
       footer={
-        <Button loading={loading} onPress={handleSubmit}>
+        <Button size="lg" loading={loading} onPress={handleSubmit}>
           Email me my codes
         </Button>
       }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
-import { router } from "expo-router";
+import { Text } from "@/components/ui/text";
+import { router, Redirect } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 
 import { AuthScreen } from "@/components/auth-screen";
@@ -59,8 +59,9 @@ export default function PaymentScreen() {
   const p = getPalette(isDark);
 
   if (!email || !gymDetails || !selectedTier) {
-    router.replace("/(auth)/register/step-1");
-    return null;
+    // Declarative: navigating imperatively during render crashes before the
+    // root navigator mounts (e.g. on a deep link or restored session).
+    return <Redirect href="/(auth)/register/step-1" />;
   }
 
   const handlePay = async () => {
@@ -144,7 +145,7 @@ export default function PaymentScreen() {
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/payment")}
       footer={
-        <Button loading={loading} onPress={handlePay}>
+        <Button size="lg" loading={loading} onPress={handlePay}>
           {`Start subscription · ${price}`}
         </Button>
       }
@@ -155,7 +156,7 @@ export default function PaymentScreen() {
         </View>
       ) : null}
 
-      <View className="gap-3 rounded-2xl bg-surface p-5">
+      <View className="gap-3 rounded-xl bg-surface p-5">
         <SummaryRow
           label={capitalize(getIndustry(gymDetails.industry).shortNoun)}
           value={gymDetails.name}
@@ -169,7 +170,7 @@ export default function PaymentScreen() {
         <SummaryRow label="Due today" value={price} emphasis />
       </View>
 
-      <View className="mt-5 flex-row items-start gap-3 rounded-2xl bg-surface p-4">
+      <View className="mt-5 flex-row items-start gap-3 rounded-xl bg-surface p-4">
         <Icon name="lock.fill" android="lock" size={17} color={p.muted} />
         <Text type="body-sm" color="muted" className="flex-1">
           {"You'll enter your card on Stripe's secure checkout page. This app never sees or stores your card number."}

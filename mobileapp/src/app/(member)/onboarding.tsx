@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardError } from "@/components/dashboard-states";
@@ -63,13 +63,13 @@ export default function MemberOnboardingScreen() {
       {journey.loading ? <DashboardSkeleton /> : journey.error && !missingJourney ? (
         <DashboardError message={journey.error} onRetry={journey.refetch} />
       ) : missingJourney ? (
-        <View className="rounded-2xl bg-surface-secondary p-5">
+        <View className="rounded-xl bg-surface-secondary p-5">
           <Text type="body" weight="semibold" className="text-foreground">Your journey is getting ready</Text>
           <Text type="body-sm" color="muted" className="mt-2">Your gym will add your 90-day milestones once your membership is active.</Text>
         </View>
       ) : journey.data ? (
         <>
-          <View className="mb-5 rounded-2xl bg-surface p-5">
+          <View className="mb-5 rounded-xl bg-surface p-5">
             <View className="flex-row items-start justify-between gap-3">
               <View className="flex-1">
                 <Text type="body-sm" color="muted">YOUR PROGRESS</Text>
@@ -97,7 +97,7 @@ export default function MemberOnboardingScreen() {
                 const done = milestone.status === "completed" || milestone.status === "skipped";
                 const locked = milestone.status === "locked";
                 return (
-                  <View key={milestone.code} className="rounded-2xl bg-surface p-4">
+                  <View key={milestone.code} className="rounded-xl bg-surface p-4">
                     <View className="flex-row items-start justify-between gap-3">
                       <View className="flex-1">
                         <Text type="body-xs" color="muted">DAY {milestone.day}</Text>

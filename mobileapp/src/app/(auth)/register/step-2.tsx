@@ -90,7 +90,7 @@ export default function RegisterStep2() {
       subtitle="Organizations handle money and member records, so we verify who runs them."
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/step-2")}
-      footer={<Button onPress={handleContinue}>Continue</Button>}
+      footer={<Button size="lg" onPress={handleContinue}>Continue</Button>}
     >
       <FieldGroup>
         <Field

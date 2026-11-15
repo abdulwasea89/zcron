@@ -1,6 +1,9 @@
 import React, { useState } from "react";
+import { usePlaceholderColor } from "@/hooks/use-palette";
 import { Pressable, TextInput, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
+import { router } from "expo-router";
+import { Button } from "@/components/ui/button";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
@@ -8,11 +11,9 @@ import { DashboardError } from "@/components/dashboard-states";
 import { SectionCard } from "@/components/section-card";
 import { EmptyState } from "@/components/empty-state";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { SwipeableRow, Stagger } from "@/components/motion";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
-import { humanize, memberStatusTone, StatusChip } from "@/components/status-chip";
 import { formatDay } from "@/lib/format";
 import type { MemberDirectoryItem, ReceiptReviewItem } from "@/types/api";
 
@@ -65,10 +66,10 @@ export default function Screen_approvals() {
                 { label: "Approve", icon: "checkmark", android: "check", bgClass: "bg-success", onPress: () => decide(m, true) },
               ]}
             >
-              <View className="mb-3 rounded-2xl bg-surface p-4 shadow-surface">
+              <View className="mb-3 rounded-xl bg-surface p-4 shadow-surface">
                 <View className="flex-row items-center gap-3">
                   <View className="h-11 w-11 items-center justify-center rounded-full bg-surface-tertiary">
-                    <Text className="text-[16px] font-bold text-accent">
+                    <Text type="body-sm" weight="bold" className="text-foreground">
                       {(m.full_name || "?").charAt(0).toUpperCase()}
                     </Text>
                   </View>
@@ -77,19 +78,15 @@ export default function Screen_approvals() {
                       <Text type="body" weight="semibold" className="text-foreground" numberOfLines={1}>
                         {m.full_name || "Unnamed member"}
                       </Text>
-                      <Badge tone="info" label={m.role === "member" ? "new member" : humanize(m.role)} />
                     </View>
                     <Text type="body-sm" color="muted">{m.email}</Text>
                     {m.phone ? <Text type="body-xs" color="muted">{m.phone}</Text> : null}
                   </View>
                 </View>
 
-                <View className="mt-3 flex-row items-center justify-between">
-                  <Text type="body-xs" color="muted">
-                    Requested {formatDay(m.created_at)}
-                  </Text>
-                  <StatusChip status={m.member_status} tone={memberStatusTone(m.member_status)} />
-                </View>
+                <Text type="body-xs" color="muted" className="mt-3">
+                  Wants to join · requested {formatDay(m.created_at)}
+                </Text>
 
                 <View className="mt-3 flex-row gap-2">
                   <View className="flex-1">
@@ -107,11 +104,12 @@ export default function Screen_approvals() {
 
       {receiptsPending > 0 ? (
         <SectionCard title="Also waiting">
-          <View className="rounded-2xl bg-surface p-4 shadow-surface">
-            <Text type="body-sm" color="muted">
-              {receiptsPending} receipt{receiptsPending > 1 ? "s" : ""} in the review queue.
+          <Pressable onPress={() => router.navigate("/receipts-review")} accessibilityRole="button" className="flex-row items-center gap-3 rounded-2xl bg-surface p-4 shadow-surface active:opacity-80">
+            <Text type="body-sm" weight="medium" className="flex-1 text-foreground">
+              {receiptsPending} receipt{receiptsPending > 1 ? "s" : ""} to review
             </Text>
-          </View>
+            <Text type="body-sm" weight="semibold" className="text-accent">Review</Text>
+          </Pressable>
         </SectionCard>
       ) : null}
 
@@ -143,14 +141,12 @@ function ActionBtn({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  // Approve is the filled primary; reject is quiet (it opens a reason dialog,
+  // so it is never a one-tap destructive action).
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      className={`rounded-xl py-2.5 ${tone === "success" ? "bg-success" : "bg-danger"} active:opacity-80`}
-    >
-      <Text className="text-center text-[13px] font-semibold text-white">{label}</Text>
-    </Pressable>
+    <Button variant={tone === "success" ? "primary" : "secondary"} disabled={disabled} onPress={onPress} accessibilityLabel={label}>
+      {label}
+    </Button>
   );
 }
 
@@ -166,11 +162,12 @@ function ReasonDialog({
   busy: boolean;
 }) {
   const [reason, setReason] = useState("");
+  const placeholderColor = usePlaceholderColor();
 
   if (!member) return null;
   return (
     <View className="absolute inset-0 z-50 items-center justify-center bg-black/40 px-6">
-      <View className="w-full rounded-3xl bg-surface p-5 shadow-overlay">
+      <View className="w-full rounded-xl bg-surface p-5 shadow-overlay">
         <Text type="body" weight="semibold" className="text-foreground">
           Reject {member.full_name || "this member"}?
         </Text>
@@ -178,12 +175,11 @@ function ReasonDialog({
           The applicant will see this reason.
         </Text>
         <TextInput
-          className="mt-4 rounded-xl border px-4 py-3 text-[15px] text-foreground"
+          className="mt-4 min-h-12 rounded-[10px] border border-border bg-surface px-4 py-3 text-[15px] text-foreground"
           placeholder="Reason (optional)"
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor={placeholderColor}
           value={reason}
           onChangeText={setReason}
-          style={{ borderColor: "rgba(128,128,128,0.3)" }}
         />
         <View className="mt-4 flex-row justify-end gap-3">
           <Pressable onPress={onClose} className="py-2 px-4">

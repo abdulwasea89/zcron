@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { OtpInput } from "@/components/ui/otp-input";
 import { Icon } from "@/components/icon";
@@ -61,7 +61,7 @@ export function CodeEntry({
   return (
     <View className="items-center">
       <View
-        className="mb-5 h-14 w-14 items-center justify-center rounded-2xl"
+        className="mb-5 h-14 w-14 items-center justify-center rounded-xl"
         style={{ backgroundColor: `${p.accent}1f` }}
       >
         <Icon name="envelope.fill" android="mail" size={24} color={p.accent} />

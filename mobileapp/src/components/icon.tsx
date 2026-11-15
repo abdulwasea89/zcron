@@ -40,10 +40,12 @@ const MATERIAL_FALLBACK: Record<string, MaterialGlyph> = {
   fitness_center: "fitness-center",
   group: "group",
   inbox: "inbox",
+  wifi_off: "wifi-off",
   lock: "lock",
   logout: "logout",
   mail: "mail",
   payments: "payments",
+  arrow_forward: "arrow-forward",
   person: "person",
   query_stats: "query-stats",
   receipt_long: "receipt-long",
@@ -56,6 +58,39 @@ const MATERIAL_FALLBACK: Record<string, MaterialGlyph> = {
   visibility: "visibility",
   visibility_off: "visibility-off",
   warning: "warning",
+  desk: "desk",
+  bolt: "bolt",
+  flag: "flag",
+  share: "share",
+  trending_up: "trending-up",
+  how_to_reg: "how-to-reg",
+  savings: "savings",
+  qr_code_scanner: "qr-code-scanner",
+  devices: "devices",
+  help: "help-outline",
+  language: "language",
+  swap_vert: "swap-vert",
+  open_in_new: "open-in-new",
+  toggle_on: "toggle-on",
+  campaign: "campaign",
+  person_add: "person-add",
+  qr_code: "qr-code",
+  login: "login",
+  today: "today",
+  insights: "insights",
+  groups: "groups",
+  edit_note: "edit-note",
+  image: "image",
+  photo_camera: "photo-camera",
+  history: "history",
+  swap_horiz: "swap-horiz",
+  pause: "pause-circle-outline",
+  upload: "file-upload",
+  event: "event",
+  add_card: "add-card",
+  north_east: "north-east",
+  arrow_back: "arrow-back",
+  refresh: "refresh",
 };
 
 interface IconProps {
@@ -76,10 +111,14 @@ interface IconProps {
 function semanticIconColor(className: string | undefined, palette: Palette): string {
   const classes = className ?? "";
 
-  if (classes.includes("text-accent-foreground") || classes.includes("text-white")) return "#ffffff";
+  // Ink for any filled status/brand surface: white in light mode, deep ink on
+  // the brighter dark-mode fills.
+  if (/text-(accent|success|danger|warning|info)-foreground/.test(classes)) return palette.accentForeground;
+  if (classes.includes("text-white")) return "#ffffff";
   if (classes.includes("text-danger")) return palette.danger;
   if (classes.includes("text-warning")) return palette.warning;
   if (classes.includes("text-success")) return palette.success;
+  if (classes.includes("text-info")) return palette.info;
   if (classes.includes("text-accent")) return palette.accent;
   if (classes.includes("text-muted")) return palette.muted;
 

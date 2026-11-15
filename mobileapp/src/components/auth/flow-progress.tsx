@@ -1,6 +1,6 @@
 import React from "react";
 import { View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Eyebrow } from "@/components/ui/typography";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -13,7 +13,7 @@ import { getPalette, spring } from "@/lib/theme";
 import type { FlowPosition } from "@/lib/flow";
 
 /** Rail thickness. Thin enough to read as a hairline, thick enough to see. */
-const TRACK_HEIGHT = 3;
+const TRACK_HEIGHT = 4;
 
 interface FlowProgressProps {
   position: FlowPosition;
@@ -56,18 +56,15 @@ export function FlowProgress({ position }: FlowProgressProps) {
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: step }}
     >
-      <View className="flex-row items-baseline justify-between">
-        <Text type="body-sm" weight="semibold" className="text-foreground">
-          {label}
-        </Text>
-        <Text type="body-xs" color="muted" className="tabular-nums">
-          Step {step} of {total}
-        </Text>
-      </View>
+      {/* The screen's own title names the step, so the rail only says where
+          you are. The label stays available to screen readers. */}
+      <Eyebrow className="text-muted" accessibilityLabel={`${label}, step ${step} of ${total}`}>
+        Step {step} of {total} · {label}
+      </Eyebrow>
 
       <View
         className="overflow-hidden rounded-full"
-        style={{ height: TRACK_HEIGHT, backgroundColor: p.border }}
+        style={{ height: TRACK_HEIGHT, backgroundColor: p.surfaceTertiary }}
       >
         <Animated.View
           style={[

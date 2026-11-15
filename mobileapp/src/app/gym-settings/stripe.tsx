@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import * as WebBrowser from "expo-web-browser";
 
 import { AppScreen } from "@/components/app-screen";
@@ -56,10 +56,10 @@ export default function StripeSetup() {
       ) : (
         <>
           <SectionCard title="Connection status">
-            <View className="flex-row items-center justify-between rounded-2xl border border-border bg-surface px-4 py-4">
+            <View className="flex-row items-center justify-between rounded-2xl bg-surface shadow-surface px-4 py-4">
               <View className="flex-row items-center gap-3">
                 <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-tertiary">
-                  <Icon name="creditcard" android="credit_card" size={20} color={connected ? "#16a34a" : "#94a3b8"} />
+                  <Icon name="creditcard" android="credit_card" size={20} className={connected ? "text-success" : "text-muted"} />
                 </View>
                 <View>
                   <Text type="body" weight="semibold" className="text-foreground">

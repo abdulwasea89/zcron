@@ -1,31 +1,57 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
-import { SectionCard } from "@/components/section-card";
-import { Badge } from "@/components/ui/badge";
+import { ClassCard } from "@/components/class-card";
+import { usePalette } from "@/hooks/use-palette";
+import { elevation } from "@/lib/theme";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/empty-state";
-import { Stagger } from "@/components/motion";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
 import { formatTime, formatDay } from "@/lib/format";
 import type { ClassSessionOut, MyBookingOut } from "@/types/api";
 
-function groupByDay(sessions: ClassSessionOut[]) {
-  const map = new Map<string, ClassSessionOut[]>();
-  for (const s of sessions) {
-    const key = formatDay(s.starts_at);
-    const arr = map.get(key) ?? [];
-    arr.push(s);
-    map.set(key, arr);
-  }
-  return Array.from(map.entries());
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Seven-day picker: black pill for the selected day, a dot on days with classes. */
+function WeekStrip({ days, selected, onSelect, hasClasses }: { days: Date[]; selected: string; onSelect: (k: string) => void; hasClasses: (k: string) => boolean }) {
+  const palette = usePalette();
+  return (
+    <View className="mb-5 flex-row justify-between gap-1.5" accessibilityRole="tablist">
+      {days.map((d) => {
+        const k = dayKey(d);
+        const on = k === selected;
+        const dot = hasClasses(k);
+        return (
+          <Pressable
+            key={k}
+            onPress={() => onSelect(k)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}${dot ? "" : ", no classes"}`}
+            className={`min-h-[68px] flex-1 items-center justify-center rounded-full py-2 ${on ? "bg-ink" : "bg-surface"}`}
+            style={on ? { backgroundColor: palette.ink } : elevation.card}
+          >
+            <Text type="body-xs" maxFontSizeMultiplier={1.2} style={{ color: on ? palette.inkForeground : palette.muted }}>
+              {d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 3)}
+            </Text>
+            <Text type="body" weight="bold" maxFontSizeMultiplier={1.2} className="tabular-nums" style={{ color: on ? palette.inkForeground : palette.foreground }}>
+              {d.getDate()}
+            </Text>
+            <View className="mt-0.5 h-1 w-1 rounded-full" style={{ backgroundColor: dot ? (on ? palette.lime : palette.accent) : "transparent" }} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 export default function Screen_classes() {
@@ -41,7 +67,21 @@ export default function Screen_classes() {
     () => (sessions.data ?? []).filter((s) => !s.cancelled && new Date(s.ends_at ?? s.starts_at).getTime() > now - 3600e3),
     [sessions.data, now],
   );
-  const groups = useMemo(() => groupByDay(future), [future]);
+  const byDay = useMemo(() => {
+    const map = new Map<string, ClassSessionOut[]>();
+    for (const x of future) {
+      const k = dayKey(new Date(x.starts_at));
+      map.set(k, [...(map.get(k) ?? []), x]);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    return map;
+  }, [future]);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(now + i * 86400e3)), [now]);
+  const [day, setDay] = useState<string | null>(null);
+  // Default to the first day in the strip that has classes.
+  const activeDay = day ?? days.map(dayKey).find((k) => byDay.has(k)) ?? dayKey(days[0]);
+  const dayList = byDay.get(activeDay) ?? [];
+  const nextDay = [...byDay.keys()].sort().find((k) => k > activeDay) ?? null;
 
   const bookedIds = useMemo(
     () => new Set((mine.data ?? []).filter((b) => b.status === "booked").map((b) => b.class_session.id)),
@@ -56,6 +96,7 @@ export default function Screen_classes() {
   const openSheet = (s: ClassSessionOut) => {
     setSelected(s);
     setError(null);
+    setJustBooked(false);
   };
 
   const myBooking = selected ? (mine.data ?? []).find((b) => b.class_session.id === selected.id && b.status === "booked") : null;
@@ -69,7 +110,6 @@ export default function Screen_classes() {
     try {
       await api.post("/classes/book", { class_session_id: selected.id }, { idempotent: true });
       setJustBooked(true);
-      setTimeout(() => setJustBooked(false), 900);
       setSelected(null);
       refresh();
     } catch (e) {
@@ -101,6 +141,7 @@ export default function Screen_classes() {
       title="Classes"
       subtitle="Book your next session"
     >
+      {justBooked ? <View className="mb-4"><Alert type="success" message="Your class is booked. See you there!" onDismiss={() => setJustBooked(false)} /></View> : null}
       {loading ? (
         <DashboardSkeleton />
       ) : sessions.error ? (
@@ -108,59 +149,30 @@ export default function Screen_classes() {
       ) : future.length === 0 ? (
         <EmptyState title="No upcoming classes" message="Check back soon — new sessions are added here." icon="figure.run" />
       ) : (
-        groups.map(([day, list]) => (
-          <SectionCard key={day} title={day}>
-            <View className="gap-2">
-              <Stagger gap={44}>
-                {list.map((s) => {
-                  const booked = bookedIds.has(s.id);
-                  const sessionFull = s.booked_count >= s.capacity;
-                  return (
-                    <Pressable key={s.id} onPress={() => openSheet(s)} className="active:opacity-80">
-                      <View className="rounded-2xl bg-surface p-4 shadow-surface">
-                        <View className="flex-row items-center justify-between">
-                          <Text type="body" weight="semibold" className="flex-1 text-foreground" numberOfLines={1}>
-                            {s.title}
-                          </Text>
-                          {booked ? <Badge tone="success" label="booked" /> : sessionFull ? <Badge tone="danger" label="full" /> : <Badge tone="neutral" label="open" />}
-                        </View>
-                        <View className="mt-2 flex-row items-center gap-3">
-                          <Text type="body-sm" className="text-muted">{formatTime(s.starts_at)}</Text>
-                          <Text type="body-sm" className="text-muted">·</Text>
-                          <Text type="body-sm" className="text-muted">
-                            {s.booked_count}/{s.capacity} spots
-                          </Text>
-                        </View>
-                        <View className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary">
-                          <View
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${Math.min(100, Math.round((s.booked_count / s.capacity) * 100))}%`,
-                              backgroundColor: sessionFull ? "#dc2626" : "#0485f7",
-                            }}
-                          />
-                        </View>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </Stagger>
+        <>
+          <WeekStrip days={days} selected={activeDay} onSelect={setDay} hasClasses={(k) => byDay.has(k)} />
+          {dayList.length === 0 ? (
+            <EmptyState
+              title="Nothing on this day"
+              message={nextDay ? `The next classes are on ${formatDay(byDay.get(nextDay)![0].starts_at)}.` : "Check back soon — new sessions are added here."}
+              icon="calendar"
+              action={nextDay ? <Button variant="secondary" onPress={() => setDay(nextDay)}>Show that day</Button> : undefined}
+            />
+          ) : (
+            <View className="gap-3">
+              {dayList.map((s) => (
+                <ClassCard key={s.id} session={s} booked={bookedIds.has(s.id)} onPress={() => openSheet(s)} />
+              ))}
             </View>
-          </SectionCard>
-        ))
+          )}
+        </>
       )}
-
-      {error ? (
-        <View className="mb-4">
-          <Alert type="error" message={error} onDismiss={() => setError(null)} />
-        </View>
-      ) : null}
 
       <Sheet isOpen={selected !== null} onOpenChange={(o: boolean) => { if (!o) setSelected(null); }}>
         {selected && (
           <>
             <SheetTitle>{selected.title}</SheetTitle>
-            <View className="gap-1">
+            <View className="gap-2.5 rounded-xl bg-surface-secondary p-4">
               <Row label="Day" value={formatDay(selected.starts_at)} />
               <Row label="Starts" value={formatTime(selected.starts_at)} />
               <Row label="Capacity" value={`${selected.booked_count} / ${selected.capacity} booked`} />
@@ -168,6 +180,7 @@ export default function Screen_classes() {
             {selected.trainer_checked_in ? (
               <Text type="body-xs" className="text-success">Trainer checked in</Text>
             ) : null}
+            {error ? <Alert type="error" message={error} onDismiss={() => setError(null)} /> : null}
 
             {isMine ? (
               <Button variant="secondary" loading={busy} onPress={cancel}>
@@ -178,7 +191,6 @@ export default function Screen_classes() {
                 {full ? "Class is full" : "Book this class"}
               </Button>
             )}
-            {justBooked ? <Text type="body-sm" className="text-center text-success">Booked!</Text> : null}
           </>
         )}
       </Sheet>

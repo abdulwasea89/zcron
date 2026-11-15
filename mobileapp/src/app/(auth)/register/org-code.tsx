@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, View, useColorScheme } from "react-native";
-import { Text } from "heroui-native";
+import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
@@ -70,7 +70,7 @@ export default function OrgCodeScreen() {
       progress={flowPosition(JOIN_FLOW, "/(auth)/register/org-code")}
       footer={
         <View className="gap-3">
-          <Button loading={loading} onPress={handleSubmit}>
+          <Button size="lg" loading={loading} onPress={handleSubmit}>
             Find organization
           </Button>
           <Pressable
