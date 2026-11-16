@@ -8,6 +8,8 @@ import "./dashboard.css";
 import { WorkspaceAction } from "@/components/WorkspaceAction";
 import { DashboardTaskList } from "@/components/DashboardTaskList";
 import { backend } from "@/lib/backend";
+import { redirect } from "next/navigation";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
 import {
   fmtDate,
   dateKeyInTimeZone,
@@ -104,6 +106,14 @@ function paymentTrend(payments: PaymentOut[], timeZone: string): PaymentTrendPoi
 }
 
 export default async function DashboardPage() {
+  // Trainers and front desk have no owner dashboard: open their main page.
+  try {
+    const me = await backend<{ role: string }>("/auth/me");
+    if (me.role === "trainer") redirect("/app/classes");
+    if (me.role === "front_desk") redirect("/app/attendance");
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+  }
   const currentUser = await safe(backend<{ role: string; user_id: string; member_id: string | null }>("/auth/me"));
   const canManageWorkspace = currentUser?.role === "owner" || currentUser?.role === "manager";
   const [metrics, checklist, saas, org, payments, profile, tasks] = await Promise.all([

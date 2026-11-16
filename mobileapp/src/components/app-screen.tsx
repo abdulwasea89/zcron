@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, RefreshControl, View, ScrollView, useColorScheme } from "react-native";
+import { Pressable, RefreshControl, View, ScrollView, useColorScheme, type GestureResponderEvent } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -28,7 +28,7 @@ interface AppScreenProps {
 }
 
 /** Round white utility control that floats on the canvas. */
-export function headerButton(label: string, onPress: () => void, children: React.ReactNode) {
+export function headerButton(label: string, onPress: (e: GestureResponderEvent) => void, children: React.ReactNode) {
   return (
     <Pressable
       key={label}
@@ -70,7 +70,7 @@ export function AppScreen({
   const assistantInDock = useDockLeadsWithAssistant();
   const bell = showNotifications ?? (tabBarInset === 0 || assistantInDock);
   const isDark = useColorScheme() === "dark";
-  const setThemeMode = useThemeStore((s) => s.setMode);
+  const changeTheme = useThemeStore((s) => s.changeWithReveal);
   const dashboard = headerVariant === "dashboard";
   const Heading = showBackButton ? TitleCompact : Title;
   const [refreshing, setRefreshing] = useState(false);
@@ -112,7 +112,7 @@ export function AppScreen({
             {/* Quick light/dark switch on home screens; Profile → Appearance
                 also offers "System". The icon shows where a tap takes you. */}
             {dashboard
-              ? headerButton(isDark ? "Switch to light mode" : "Switch to dark mode", () => setThemeMode(isDark ? "light" : "dark"),
+              ? headerButton(isDark ? "Switch to light mode" : "Switch to dark mode", (e) => changeTheme(isDark ? "light" : "dark", e.nativeEvent.pageX, e.nativeEvent.pageY),
                   <Ionicons name={isDark ? "sunny-outline" : "moon-outline"} size={19} color={p.foreground} />)
               : null}
             {bell ? <NotificationBell /> : null}

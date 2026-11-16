@@ -30,6 +30,8 @@ class MemberDirectoryItem(BaseModel):
     # Display names of the trainers currently assigned to this member.
     assigned_trainers: list[str] = []
     tags: list[str] = []
+    # Plan on the member's latest subscription (directory list only).
+    plan_name: str | None = None
 
     @field_serializer(
         "fixed_monthly_salary", "hourly_rate", "per_class_rate", "commission_rate", when_used="json"

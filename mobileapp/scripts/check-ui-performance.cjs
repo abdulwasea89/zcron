@@ -52,13 +52,13 @@ async function checkStartup({ token, fontReady = true, fontError = null }) {
     "react-native": { useColorScheme: () => "light" },
     "react-native-gesture-handler": {}, "react-native-safe-area-context": {},
     "heroui-native": {}, "@stripe/stripe-react-native": {},
-    "@/stores/auth-store": { useAuthStore: (selector) => selector({ isHydrated: true, isLoading: false, accessToken: token }) },
+    "@/stores/auth-store": { useAuthStore: Object.assign((selector) => selector({ isHydrated: true, isLoading: false, accessToken: token }), { getState: () => ({ user: null }) }) },
     "@/stores/org-store": { useOrgStore: orgStore, toOrgSummary: (org) => org },
     "@/stores/notification-store": { useNotificationStore: () => () => {} },
     "@/lib/api": { api: { get: () => { requests++; return request; } } },
     "@/lib/realtime": { restartRealtime() {}, stopRealtime() {} },
     "@/lib/idempotency": { cleanupStaleKeys() {} },
-    "@/components/blur-target": {}, "@/components/brand-splash": {},
+    "@/components/blur-target": {}, "@/components/brand-splash": {}, "@/components/theme-reveal": {}, "@/components/assistant/assistant-overlay": {}, "@/components/gym-switcher": {},
     "@/lib/theme": { getPalette: () => ({}) },
   };
   const tree = load("src/app/_layout.tsx", mocks).default();

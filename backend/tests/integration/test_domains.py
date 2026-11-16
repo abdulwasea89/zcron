@@ -141,7 +141,7 @@ async def test_cash_reconciliation_discrepancy(client):
 @pytest.mark.asyncio
 async def test_cash_member_search_allows_front_desk(client, monkeypatch):
     """Front-desk staff can search members for cash logging and list plans,
-    but still can't read the admin directory (which exposes salaries)."""
+    and read the member directory — members only, never staff or salaries."""
 
     from app.services import organizations_service
 
@@ -183,9 +183,13 @@ async def test_cash_member_search_allows_front_desk(client, monkeypatch):
     assert r.status_code == 200, r.text
     assert any(p["id"] == plan_id for p in r.json())
 
-    # ...but the admin directory (with salary fields) stays owner/manager-only.
+    # The directory is readable by front desk, but members only: no staff
+    # (so no employee enumeration) and no salary fields.
     r = await client.get("/api/v1/members", headers=th)
-    assert r.status_code == 403
+    assert r.status_code == 200, r.text
+    assert r.json() and all(row["role"] == "member" for row in r.json())
+    r = await client.get("/api/v1/members", headers=th, params={"role": "front_desk"})
+    assert all(row["role"] == "member" for row in r.json())
 
 
 # ------------------------------------------------------------------ receipts

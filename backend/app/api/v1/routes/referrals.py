@@ -37,6 +37,8 @@ async def get_program(
         reward_description=program.reward_description if program else "A referral reward",
         reward_amount=Decimal(program.reward_amount_minor if program else 0) / 100,
         reward_currency=program.reward_currency if program else "USD",
+        reward_limit=program.reward_limit if program else None,
+        reward_limit_period=program.reward_limit_period if program else None,
     )
 
 
@@ -61,6 +63,8 @@ async def update_program(
         enabled=program.enabled, reward_description=program.reward_description,
         reward_amount=Decimal(program.reward_amount_minor) / 100,
         reward_currency=program.reward_currency,
+        reward_limit=program.reward_limit,
+        reward_limit_period=program.reward_limit_period,
     )
     await idempotency_service.complete(session, claim.record, code=200, body=result.model_dump_json())
     return result

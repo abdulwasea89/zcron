@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Dialog } from "heroui-native";
 
+import { DialogHeader } from "@/components/confirm-dialog";
 import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
@@ -84,7 +85,7 @@ export default function GymSettingsScreen() {
   return (
     <AppScreen title="Gym settings" showBackButton showNotifications={false}>
       {org.loading && !org.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : org.error || !org.data ? (
         <DashboardError message={org.error ?? "Couldn't load your gym."} onRetry={org.refetch} />
       ) : (
@@ -122,13 +123,9 @@ export default function GymSettingsScreen() {
       <Dialog isOpen={enrollOpen} onOpenChange={setEnrollOpen}>
         <Dialog.Portal>
           <Dialog.Overlay />
-          <Dialog.Content className="rounded-2xl bg-surface p-6">
-            <Dialog.Close variant="ghost" />
+          <Dialog.Content className="mx-4 rounded-3xl bg-surface p-5">
+            <DialogHeader title="Enrollment mode" description="Choose how new members can join your gym." onClose={() => setEnrollOpen(false)} />
             <View className="gap-4">
-              <View className="gap-1">
-                <Dialog.Title>Enrollment mode</Dialog.Title>
-                <Dialog.Description>Choose how new members can join your gym.</Dialog.Description>
-              </View>
               <View className="overflow-hidden rounded-xl bg-surface-secondary">
                 {ENROLLMENT_OPTIONS.map((opt, i) => {
                   const selected = opt.value === (pending ?? current);

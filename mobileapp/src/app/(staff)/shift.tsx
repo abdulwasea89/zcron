@@ -70,7 +70,7 @@ export default function Screen_shift() {
       subtitle={org.data?.name}
     >
       {shift.loading && !shift.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="detail" />
       ) : shift.error ? (
         <DashboardError message={shift.error} onRetry={() => { shift.refetch(); org.refetch(); }} />
       ) : (

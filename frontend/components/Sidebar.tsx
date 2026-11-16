@@ -57,6 +57,26 @@ const NAV: NavItem[] = [
 /** Registry-driven nav for an org's industry. gym (the reference) is returned
  *  byte-for-byte unchanged; office/academy drop routes whose module is off and
  *  relabel venue-specific pages. */
+/** Pages each staff role can actually open (the backend enforces the same
+ *  rules; this just stops the sidebar offering pages that would refuse them).
+ *  Owners and managers see everything their industry enables. */
+const ROLE_PAGES: Record<string, Set<string>> = {
+  trainer: new Set(["/app/classes", "/app/tasks", "/app/my-pay"]),
+  front_desk: new Set(["/app/attendance", "/app/members", "/app/front-desk", "/app/cash", "/app/receipts", "/app/inbox", "/app/classes", "/app/tasks", "/app/my-pay"]),
+};
+const MY_PAY: NavItem = { href: "/app/my-pay", label: "My pay", icon: "M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75" };
+
+function navForRole(industry: string | undefined, role: string | undefined): NavItem[] {
+  if (!role || !ROLE_PAGES[role]) return navFor(industry);
+  const allowed = ROLE_PAGES[role];
+  // Staff tools that owners reach through Settings are top-level for staff.
+  const meta = getIndustry(industry);
+  const overrides = NAV_LABEL_OVERRIDES[meta.key] ?? {};
+  const items = NAV.filter((item) => allowed.has(item.href) && meta.modules.includes(NAV_MODULE_BY_HREF[item.href]))
+    .map((item) => ({ ...item, label: overrides[item.href] ?? item.label }));
+  return [...items, MY_PAY];
+}
+
 function navFor(industry?: string): NavItem[] {
   const meta = getIndustry(industry);
   const overrides = NAV_LABEL_OVERRIDES[meta.key] ?? {};
@@ -111,6 +131,8 @@ interface SidebarProps {
   industry?: string;
   /** SaaS tier key (starter | pro | enterprise), shown in the workspace menu. */
   tier?: string;
+  /** The signed-in person's role in this org; trims the nav for staff. */
+  role?: string;
 }
 
 /** Shared sign-out handler for the desktop sidebar strip and the mobile header. */
@@ -123,9 +145,9 @@ function useLogout() {
   }, [router]);
 }
 
-export function Sidebar({ orgName, orgCode, orgId, industry, tier }: SidebarProps) {
+export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: SidebarProps) {
   const pathname = usePathname();
-  const items = useMemo(() => navFor(industry), [industry]);
+  const items = useMemo(() => navForRole(industry, role), [industry, role]);
   const logout = useLogout();
   const settings = useSettingsDialog();
   const chats = useAssistantChats();

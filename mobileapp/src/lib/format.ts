@@ -92,7 +92,10 @@ export function firstName(fullName?: string | null, fallback = "there"): string 
 
 /** Relative time like `just now` / `5m ago` / `3h ago` / `2d ago`. */
 export function timeAgo(input: string | Date | number): string {
-  const then = new Date(input).getTime();
+  // Some API timestamps are naive UTC ("2026-11-16T06:01:00"); without a zone
+  // the browser/Hermes would read them as local time and be hours off.
+  const value = typeof input === "string" && /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(input) ? `${input}Z` : input;
+  const then = new Date(value).getTime();
   if (Number.isNaN(then)) return "";
   const secs = Math.max(0, Math.floor((Date.now() - then) / 1000));
   if (secs < 60) return "just now";

@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Stagger } from "@/components/motion";
 import { useGet } from "@/hooks/use-api";
-import { useOrgStore } from "@/stores/org-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { QuickActions } from "@/components/surface";
 import { api } from "@/lib/api";
@@ -29,7 +28,6 @@ import type {
 } from "@/types/api";
 
 export default function Screen_dashboard() {
-  const activeOrg = useOrgStore((s) => s.activeOrg);
   // Front desk can review receipts and check members in; trainers can't
   // (backend capabilities), so their home shows pay shortcuts instead.
   const role = useAuthStore((s) => s.user?.role);
@@ -48,7 +46,6 @@ export default function Screen_dashboard() {
   const error = profile.error ?? shift.error ?? headline.error ?? receipts.error;
 
   const currency = org.data?.currency || "USD";
-  const orgName = org.data?.name || activeOrg?.name || "";
   const metrics = headline.data;
   const receiptPreview = (receipts.data ?? []).slice(0, 3);
   const taskPreview = (tasks.data ?? []).filter((t) => !t.done).slice(0, 3);
@@ -65,7 +62,6 @@ export default function Screen_dashboard() {
   return (
     <AppScreen
       title={firstName(profile.data?.full_name, "Welcome back")}
-      subtitle={orgName || activeOrg?.org_code || "Your gym"}
       onRefresh={refresh}
       headerVariant="dashboard"
     >

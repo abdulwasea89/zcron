@@ -18,6 +18,7 @@ type MaterialGlyph = ComponentProps<typeof MaterialIcons>["name"];
  */
 const MATERIAL_FALLBACK: Record<string, MaterialGlyph> = {
   account_balance: "account-balance",
+  work: "work",
   access_time: "access-time",
   add: "add",
   bell: "notifications",

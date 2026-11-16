@@ -3,23 +3,22 @@ import { Pressable, Share, View, useColorScheme } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Dialog } from "heroui-native";
+import { useAssistantStore } from "@/stores/assistant-store";
 
 import { AppScreen } from "@/components/app-screen";
 import { HeroArt } from "@/components/summary-card";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetTitle } from "@/components/ui/sheet";
+import { useGymSwitcherUi } from "@/components/gym-switcher";
 import { Badge } from "@/components/ui/badge";
 import { memberStatusTone } from "@/components/status-chip";
 import { useGet } from "@/hooks/use-api";
 import { usePalette } from "@/hooks/use-palette";
 import { useDisplayName } from "@/hooks/use-display-name";
-import { api, ApiError } from "@/lib/api";
 import { elevation, fonts, getPastel, pastelFor, summaryPalette } from "@/lib/theme";
 import { useAuthStore, type UserRole } from "@/stores/auth-store";
-import { toOrgSummary, useOrgStore } from "@/stores/org-store";
-import { routeForRole } from "@/components/auth-guard";
-import type { LoginResponse, MeResponse, OrgSummaryResponse } from "@/types/api";
+import { useOrgStore } from "@/stores/org-store";
+import type { MeResponse } from "@/types/api";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 interface Row { icon: IconName; label: string; value?: string; onPress: () => void; danger?: boolean }
@@ -57,20 +56,13 @@ export function ProfileHub() {
   const p = usePalette();
   const isDark = useColorScheme() === "dark";
   const user = useAuthStore((s) => s.user);
-  const setSession = useAuthStore((s) => s.setSession);
   const clearSession = useAuthStore((s) => s.clearSession);
   const activeOrg = useOrgStore((s) => s.activeOrg);
-  const orgs = useOrgStore((s) => s.orgs);
-  const setOrgs = useOrgStore((s) => s.setOrgs);
-  const setActiveOrg = useOrgStore((s) => s.setActiveOrg);
   const name = useDisplayName();
   const me = useGet<MeResponse>("/auth/me", ["membership.changed"]);
   const referrals = useGet<{ enabled: boolean; code: string | null; organization_code: string; reward_description: string }>(user?.role === "member" ? "/referrals/me" : null);
 
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [switchOpen, setSwitchOpen] = useState(false);
-  const [switching, setSwitching] = useState<string | null>(null);
-  const [switchError, setSwitchError] = useState<string | null>(null);
 
   const role = user?.role as UserRole | undefined;
   const isMember = role === "member";
@@ -78,35 +70,7 @@ export function ProfileHub() {
   const isStaff = role === "trainer" || role === "front_desk";
   const avatarTone = getPastel(isDark, pastelFor(name ?? user?.email ?? "a"));
 
-  const openSwitcher = async () => {
-    setSwitchError(null);
-    setSwitchOpen(true);
-    try {
-      const rows = await api.get<OrgSummaryResponse[]>("/auth/my-organizations");
-      setOrgs(rows.map(toOrgSummary));
-    } catch { /* keep the cached list */ }
-  };
-
-  const switchTo = async (orgId: string) => {
-    if (orgId === activeOrg?.id) return setSwitchOpen(false);
-    setSwitching(orgId);
-    setSwitchError(null);
-    try {
-      const res = await api.post<LoginResponse>("/auth/switch-org", { organization_id: orgId });
-      const target = orgs.find((o) => o.id === orgId);
-      if (target) setActiveOrg(target);
-      setSession(
-        { accessToken: res.access_token, refreshToken: res.refresh_token },
-        { user_id: res.user.user_id, email: res.user.email, role: res.user.role as UserRole, org_id: res.user.org_id, member_id: res.user.member_id, member_status: res.user.member_status, full_name: user?.full_name },
-      );
-      setSwitchOpen(false);
-      router.replace(routeForRole(res.user.role as UserRole));
-    } catch (e) {
-      setSwitchError(e instanceof ApiError ? e.message : "Couldn't switch gyms. Try again.");
-    } finally {
-      setSwitching(null);
-    }
-  };
+  const openSwitcher = () => useGymSwitcherUi.getState().show();
 
   const highlight = isMember
     ? referrals.data?.enabled && referrals.data.code
@@ -114,7 +78,7 @@ export function ProfileHub() {
       : { title: "Your gym pass", body: "Show the QR code at the front desk to check in.", icon: "qr-code-outline" as IconName, onPress: () => router.push("/pass") }
     : isStaff
       ? { title: "My pay", body: "Pay statements, breakdowns and advances.", icon: "wallet-outline" as IconName, onPress: () => router.navigate("/pay") }
-      : { title: "Ask Acron AI", body: "Questions about revenue, members and classes — answered from your data.", icon: "sparkles" as IconName, onPress: () => router.push("/assistant") };
+      : { title: "Ask Acron AI", body: "Questions about revenue, members and classes — answered from your data.", icon: "sparkles" as IconName, onPress: () => useAssistantStore.getState().openSheet() };
 
   return (
     <AppScreen
@@ -169,29 +133,6 @@ export function ProfileHub() {
 
       <RowGroup rows={[{ icon: "log-out-outline", label: "Sign out", danger: true, onPress: () => setSignOutOpen(true) }]} />
 
-      <Sheet isOpen={switchOpen} onOpenChange={setSwitchOpen}>
-        <SheetTitle>Switch gym</SheetTitle>
-        <Text type="body-sm" className="mb-3 text-muted">Each gym has its own membership, payments and data.</Text>
-        <View className="overflow-hidden rounded-2xl bg-surface-secondary">
-          {orgs.map((o, i) => {
-            const current = o.id === activeOrg?.id;
-            return (
-              <Pressable key={o.id} onPress={() => switchTo(o.id)} disabled={switching !== null} accessibilityRole="radio" accessibilityState={{ selected: current }} className={`min-h-[56px] flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${i > 0 ? "border-t border-border" : ""}`}>
-                <View className="h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: summaryPalette.background }}>
-                  <Text type="body-xs" weight="bold" style={{ color: summaryPalette.accent }}>{o.name.charAt(0).toUpperCase()}</Text>
-                </View>
-                <View className="min-w-0 flex-1">
-                  <Text type="body-sm" weight="semibold" className="text-foreground" numberOfLines={1}>{o.name}</Text>
-                  <Text type="body-xs" className="text-muted">{o.role?.replace(/_/g, " ")} · {o.org_code}</Text>
-                </View>
-                {switching === o.id ? <Text type="body-xs" className="text-muted">Switching…</Text> : current ? <Ionicons name="checkmark-circle" size={20} color={p.accent} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-        {orgs.length <= 1 ? <Text type="body-xs" className="mt-3 text-muted">You belong to one gym. Join another with its gym code from the welcome screen.</Text> : null}
-        {switchError ? <Text type="body-sm" accessibilityLiveRegion="polite" className="mt-3 text-danger">{switchError}</Text> : null}
-      </Sheet>
 
       <Dialog isOpen={signOutOpen} onOpenChange={setSignOutOpen}>
         <Dialog.Portal>

@@ -333,6 +333,11 @@ async def _connect_payment_succeeded(session: AsyncSession, obj: dict, account_i
         actor = await session.get(OrganizationMember, payment.member_id) if payment.member_id else None
         await _complete_upgrade(session, request=change_request, payment=payment,
                                 actor_id=actor.user_id if actor else None)
+    elif payment.note == "member_manual_renewal":
+        from app.services.memberships_service import finalize_manual_renewal
+        await session.flush()  # the finalizer re-reads the payment under a row lock
+        await finalize_manual_renewal(session, payment)
+        return {"handled": "payment_intent.succeeded", "renewal_payment_id": payment.id}
     elif payment.note == "web_member_signup" and not payment.subscription_id:
         from app.services.memberships_service import finalize_web_signup_payment
         await finalize_web_signup_payment(session, payment)

@@ -56,6 +56,9 @@ class CheckInOut(BaseModel):
     hint: str | None = None
     credit_consumed: bool = False
     access_warning: str | None = None
+    # True when the member had already checked in today: this is that first
+    # visit, returned again, and nothing new was recorded or charged.
+    already_checked_in: bool = False
 
 
 class AttendanceOut(BaseModel):

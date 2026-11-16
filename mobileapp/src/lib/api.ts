@@ -84,10 +84,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const { accessToken, clearSession } = useAuthStore.getState();
   const { activeOrg } = useOrgStore.getState();
 
-  const headers: Record<string, string> = {
-    "ngrok-skip-browser-warning": "true",
-    ...extraHeaders,
-  };
+  const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" };
 
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
@@ -98,6 +95,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!isFormData) {
     headers["Content-Type"] = "application/json";
   }
+  // Headers a caller passes win: a flow acting for another gym (creating or
+  // switching to one) sends that gym's token and id explicitly.
+  Object.assign(headers, extraHeaders);
+  const ownAuth = Boolean(extraHeaders?.Authorization);
 
   let idempotencyKey: string | undefined;
   if (idempotent && method !== "GET") {
@@ -113,7 +114,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   let res = await fetchWithRetry(`${BASE_URL}${PREFIX}${path}`, fetchOptions);
 
-  if (res.status === 401) {
+  // A 401 for a caller-supplied token says nothing about the signed-in
+  // session, so don't refresh or sign out over it.
+  // Likewise a 401 from a sign-in / join / invite step means "wrong
+  // credentials", not "your session expired" — and with no session there is
+  // nothing to refresh. Show the server's message in those cases.
+  const credentialStep = /^\/(auth\/(login|member-login|magic-link|password-reset|register|verify-email|resend-code|recover-codes|mfa)|staff\/invites\/redeem|memberships\/(signup|invite)\/)/.test(path);
+  if (res.status === 401 && !ownAuth && accessToken && !credentialStep) {
     const refreshed = await refreshTokens();
     if (refreshed) {
       const newToken = useAuthStore.getState().accessToken;

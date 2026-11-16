@@ -12,7 +12,7 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 import { useModuleGate } from "@/hooks/useModuleGate";
 import { api, ApiError } from "@/lib/api";
 
-type Program = { enabled: boolean; reward_description: string; reward_amount: string; reward_currency: string };
+type Program = { enabled: boolean; reward_description: string; reward_amount: string; reward_currency: string; reward_limit?: number | null; reward_limit_period?: "month" | "year" | null };
 type Reward = { id: string; recipient_member_id: string; description: string; status: string; amount_minor: number; currency: string };
 type Referral = {
   id: string;
@@ -56,7 +56,10 @@ export default function ReferralsPage() {
     e.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      await api.put<Program>("/referrals/program", program, { "Idempotency-Key": crypto.randomUUID() });
+      // A limit needs both a number and a period; otherwise send "unlimited".
+      const limited = !!program.reward_limit && !!program.reward_limit_period;
+      const body = { ...program, reward_limit: limited ? program.reward_limit : null, reward_limit_period: limited ? program.reward_limit_period : null };
+      await api.put<Program>("/referrals/program", body, { "Idempotency-Key": crypto.randomUUID() });
       await load(); setNotice(program.enabled ? "Referral program is live." : "Referral program paused."); setShowProgram(false);
     } catch (e) { setError((e as ApiError).message); }
     finally { setBusy(false); }
@@ -107,6 +110,31 @@ export default function ReferralsPage() {
         <label className="mt-5 block max-w-xl text-sm font-medium">Reward description<Input className="mt-2" value={program.reward_description} maxLength={200} onChange={(e) => setProgram({ ...program, reward_description: e.target.value })} placeholder="A free class for both members" required minLength={3} /></label>
         <label className="mt-4 block max-w-xs text-sm font-medium">Wallet credit per member<Input className="mt-2" type="number" min="0" max="100000" step="0.01" value={program.reward_amount} onChange={(e) => setProgram({ ...program, reward_amount: e.target.value })} /></label>
         <p className="mt-2 text-xs text-muted-foreground">Currency: {program.reward_currency}. Enter 0 for a non-cash reward. Positive amounts are issued as wallet credit only when an owner or manager fulfills each reward.</p>
+        <fieldset className="mt-4 max-w-xl">
+          <legend className="text-sm font-medium">Referral limit</legend>
+          <p className="mt-1 text-xs text-muted-foreground">Cap how many rewards one member can earn for bringing friends. Friends who join are always rewarded.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <select
+              className="h-9 rounded-md border border-border bg-background px-2"
+              value={program.reward_limit_period ?? "none"}
+              onChange={(e) => {
+                const period = e.target.value === "none" ? null : (e.target.value as "month" | "year");
+                setProgram({ ...program, reward_limit_period: period, reward_limit: period ? program.reward_limit || 3 : null });
+              }}
+            >
+              <option value="none">No limit</option>
+              <option value="month">Per month</option>
+              <option value="year">Per year</option>
+            </select>
+            {program.reward_limit_period ? (
+              <>
+                <span className="text-muted-foreground">up to</span>
+                <Input className="h-9 w-20" type="number" min="1" max="1000" step="1" required value={program.reward_limit ?? ""} onChange={(e) => setProgram({ ...program, reward_limit: e.target.value ? Number(e.target.value) : null })} />
+                <span className="text-muted-foreground">rewards per member</span>
+              </>
+            ) : null}
+          </div>
+        </fieldset>
         <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save program"}</Button></div>
       </form>
           </SheetBody>

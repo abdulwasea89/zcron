@@ -57,7 +57,7 @@ export default function RotateCode() {
   return (
     <AppScreen title="Rotate join code" subtitle="A fresh code for new members" showBackButton>
       {org.loading && !org.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : org.error ? (
         <DashboardError message={org.error} onRetry={() => org.refetch()} />
       ) : (

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.constants import MemberStatus, Role, ShiftStatus
-from app.core.security import hash_password, now_utc
+from app.core.security import hash_password, now_utc, verify_password
 from app.models.membership import OrganizationMember
 from app.models.organization import Organization
 from app.models.staff import Shift, StaffInvite, Task
@@ -140,6 +140,17 @@ async def redeem_invite(
                     hashed_password=hash_password(password), email_verified=True)
         session.add(user)
         await session.flush()
+    elif not user.hashed_password or not verify_password(password, user.hashed_password):
+        # The email already has an account (e.g. they own or work at another
+        # gym). Holding the invite code is not proof of owning that account —
+        # the inviting gym can see its own codes — so the redeemer must sign in
+        # with the account's existing password. Without this, an invite bound
+        # to someone else's email would hand over a session for their account,
+        # and /auth/switch-org would then open every other gym they belong to.
+        raise HTTPException(
+            status_code=401,
+            detail="This email already has an Acron account. Enter that account's password to accept the invite.",
+        )
 
     existing = (
         await session.execute(

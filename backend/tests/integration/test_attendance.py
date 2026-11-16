@@ -90,14 +90,25 @@ async def _provision_front_desk(client, headers, org_code, email="desk@att.com")
 # --------------------------------------------------------------- member search
 @pytest.mark.asyncio
 async def test_front_desk_can_search_members(client):
-    """The check-in box must work for front desk, who cannot read /members."""
+    """Front desk can search for check-in and read (not edit) the directory."""
 
     headers, _org_id, org_code, plan_id = await _provision_gym(client)
     await _signup_member(client, org_code, plan_id, "findme@att.com")
     desk = await _provision_front_desk(client, headers, org_code)
 
-    # Front desk is blocked from the admin directory...
-    assert (await client.get("/api/v1/members", headers=desk)).status_code == 403
+    # Front desk can read the directory (read-only; staff pay stays hidden)...
+    r = await client.get("/api/v1/members", headers=desk)
+    assert r.status_code == 200, r.text
+    assert all(row["fixed_monthly_salary"] is None and row["hourly_rate"] is None for row in r.json())
+    found = next(row for row in r.json() if row["email"] == "findme@att.com")
+    assert found["plan_name"]
+    # ...can open a member's profile, but private notes stay owner/manager-only...
+    detail = await client.get(f"/api/v1/members/{found['member_id']}", headers=desk)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["profile"]["health_notes"] is None
+    # ...and still can't change anything.
+    assert (await client.patch(f"/api/v1/members/{found['member_id']}/status", headers=desk,
+                               json={"status": "frozen"})).status_code in (403, 405, 422)
 
     # ...but the attendance search works and finds the member.
     r = await client.get("/api/v1/attendance/members", headers=desk, params={"q": "find"})
@@ -261,21 +272,28 @@ async def test_check_in_records_visit_and_status(client):
 
 
 @pytest.mark.asyncio
-async def test_second_visit_reports_days_since(client):
+async def test_second_check_in_same_day_returns_first_visit(client):
+    """One gym entry per member per day: a repeat returns the first visit."""
     headers, _org_id, org_code, plan_id = await _provision_gym(client)
     member = await _signup_member(client, org_code, plan_id, "m2@att.com")
 
-    await client.post("/api/v1/attendance/check-in", headers=headers,
-                      json={"member_id": member["member_id"], "method": "manual"})
-    # A different method ("qr" vs "manual") is not the same double-tap, so a
-    # genuine second visit is recorded.
-    r = await client.post("/api/v1/attendance/check-in", headers=headers,
-                          json={"member_id": member["member_id"], "method": "qr"},
-                          )
-    assert r.status_code == 201, r.text
-    assert r.json()["days_since_last_visit"] == 0
-    assert r.json()["visits_today"] == 2
-    assert r.json()["method"] == "qr"
+    r1 = await client.post("/api/v1/attendance/check-in", headers=headers,
+                           json={"member_id": member["member_id"], "method": "manual"})
+    assert r1.status_code == 201, r1.text
+    assert r1.json()["already_checked_in"] is False
+
+    # A different method (not a double-tap) on the same day still collapses.
+    r2 = await client.post("/api/v1/attendance/check-in", headers=headers,
+                           json={"member_id": member["member_id"], "method": "qr"})
+    assert r2.status_code == 201, r2.text
+    body = r2.json()
+    assert body["id"] == r1.json()["id"]
+    assert body["already_checked_in"] is True
+    assert body["visits_today"] == 1
+    assert body["hint"].startswith("Already checked in today")
+
+    r = await client.get("/api/v1/attendance/today", headers=headers)
+    assert len(r.json()) == 1
 
 
 @pytest.mark.asyncio

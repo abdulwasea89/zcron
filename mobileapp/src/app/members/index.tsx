@@ -22,6 +22,8 @@ interface DirectoryItem {
   role: string;
   member_status: string;
   phone: string | null;
+  /** Plan on their latest subscription. */
+  plan_name?: string | null;
 }
 
 const FILTERS = [
@@ -52,7 +54,7 @@ export default function MembersScreen() {
     const term = q.trim().toLowerCase();
     return (members.data ?? [])
       .filter((m) => filter === "all" || m.member_status === filter)
-      .filter((m) => !term || [m.full_name, m.display_name, m.email, m.phone].some((v) => v?.toLowerCase().includes(term)))
+      .filter((m) => !term || [m.full_name, m.display_name, m.email, m.phone, m.plan_name].some((v) => v?.toLowerCase().includes(term)))
       .sort((a, b) => (a.display_name || a.full_name || a.email).localeCompare(b.display_name || b.full_name || b.email));
   }, [members.data, q, filter]);
 
@@ -66,7 +68,7 @@ export default function MembersScreen() {
     <AppScreen title="Members" subtitle={members.data ? `${members.data.length} members` : undefined} showBackButton onRefresh={members.refetch}>
       <View className="mb-3 min-h-[44px] flex-row items-center gap-2 rounded-full bg-surface px-4" style={{ borderWidth: 1, borderColor: p.border }}>
         <Ionicons name="search" size={17} color={p.muted} />
-        <TextInput value={q} onChangeText={setQ} placeholder="Search name, email or phone" placeholderTextColor={p.placeholder} autoCorrect={false} accessibilityLabel="Search members" maxFontSizeMultiplier={1.25} className="flex-1 text-foreground" style={{ fontFamily: fonts.regular, fontSize: 15, paddingVertical: 10 }} />
+        <TextInput value={q} onChangeText={setQ} placeholder="Search name, plan, email or phone" placeholderTextColor={p.placeholder} autoCorrect={false} accessibilityLabel="Search members" maxFontSizeMultiplier={1.25} className="flex-1 text-foreground" style={{ fontFamily: fonts.regular, fontSize: 15, paddingVertical: 10 }} />
         {q ? <Pressable onPress={() => setQ("")} hitSlop={8} accessibilityLabel="Clear search"><Ionicons name="close-circle" size={17} color={p.muted} /></Pressable> : null}
       </View>
 
@@ -83,7 +85,7 @@ export default function MembersScreen() {
       </ScrollView>
 
       {members.loading && !members.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : members.error ? (
         <DashboardError message={members.error} onRetry={members.refetch} />
       ) : rows.length === 0 ? (
@@ -99,7 +101,10 @@ export default function MembersScreen() {
                 </View>
                 <View className="min-w-0 flex-1">
                   <Text type="body-sm" weight="semibold" className="text-foreground" numberOfLines={1}>{name}</Text>
-                  <Text type="body-xs" className="text-muted" numberOfLines={1}>{m.phone || m.email}</Text>
+                  <Text type="body-xs" className="text-muted" numberOfLines={1}>
+                    {m.plan_name ? <Text type="body-xs" weight="semibold" className="text-foreground">{m.plan_name}</Text> : <Text type="body-xs" className="text-muted">No plan</Text>}
+                    {` · ${m.phone || m.email}`}
+                  </Text>
                 </View>
                 <Badge tone={memberStatusTone(m.member_status)} label={m.member_status.replace(/_/g, " ")} />
               </Pressable>

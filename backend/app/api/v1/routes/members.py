@@ -159,9 +159,12 @@ async def _item_with_trainers(
 async def list_directory(
     status: MemberStatus | None = None,
     role: Role | None = None,
-    ctx: TenantContext = Depends(require_capability(Capability.MANAGE_MEMBERS)),
+    ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):
+    # Read-only roles (front desk) see members only — never the staff list.
+    if not role_has(ctx.role, Capability.MANAGE_MEMBERS):
+        role = Role.MEMBER
     rows = await members.directory(session, org_id=ctx.org_id, status=status, role=role)
     names = await _trainer_names(session, ctx.org_id)
     if rows and role_has(ctx.role, Capability.VIEW_STAFF_COMPENSATION):
@@ -170,7 +173,28 @@ async def list_directory(
             actor_user_id=ctx.user_id, entity_type="member_directory",
             metadata={"record_count": len(rows)},
         )
-    return [_item(m, u, trainers=names.get(m.id), include_compensation=role_has(ctx.role, Capability.VIEW_STAFF_COMPENSATION)) for m, u in rows]
+    plans = await _current_plan_names(session, ctx.org_id)
+    out = []
+    for m, u in rows:
+        item = _item(m, u, trainers=names.get(m.id), include_compensation=role_has(ctx.role, Capability.VIEW_STAFF_COMPENSATION))
+        item.plan_name = plans.get(m.id)
+        out.append(item)
+    return out
+
+
+async def _current_plan_names(session: AsyncSession, org_id: str) -> dict[str, str]:
+    """member_id -> name of the plan on their most recent subscription."""
+    from app.models.plan import MembershipPlan
+    from app.models.subscription import Subscription
+
+    rows = (await session.execute(
+        select(Subscription.member_id, MembershipPlan.name, Subscription.started_at)
+        .join(MembershipPlan, MembershipPlan.id == Subscription.plan_id)
+        .where(Subscription.organization_id == org_id)
+        .order_by(Subscription.started_at)
+    )).all()
+    # Ordered oldest first, so the latest subscription wins.
+    return {member_id: name for member_id, name, _started in rows}
 
 
 @router.get("/assigned-to-me", response_model=list[ClientAssignment])
@@ -262,11 +286,13 @@ async def decide_freeze_request(
 async def member_detail(
     member_id: str,
     request: Request,
-    ctx: TenantContext = Depends(require_capability(Capability.MANAGE_MEMBERS)),
+    ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):
     data = await members.member_detail(session, org_id=ctx.org_id, member_id=member_id)
     member, user = data["member"], data["user"]
+    if member.role != Role.MEMBER and not role_has(ctx.role, Capability.MANAGE_MEMBERS):
+        raise HTTPException(status_code=404, detail="Member not found.")
     sub = data["subscription"]
     plan = data["plan"]
     family_owner = None
@@ -367,7 +393,7 @@ async def member_activity(
     types: str | None = None,
     cursor: str | None = None,
     limit: int = 50,
-    ctx: TenantContext = Depends(require_capability(Capability.MANAGE_MEMBERS)),
+    ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):
     """One newest-first stream of everything recorded about this member.

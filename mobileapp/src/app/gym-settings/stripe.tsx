@@ -50,7 +50,7 @@ export default function StripeSetup() {
   return (
     <AppScreen title="Stripe payments" subtitle="Get paid by members" showBackButton>
       {org.loading && !org.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : org.error ? (
         <DashboardError message={org.error} onRetry={() => org.refetch()} />
       ) : (

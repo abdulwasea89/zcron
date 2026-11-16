@@ -1,6 +1,6 @@
-# Acron mobile design system — "soft premium"
+# Acron mobile design system — ChatGPT theme
 
-The look of the references the owner picked (Zenvest, the meditation app, the fitness planner, Shopify's dock): a soft tinted canvas, white cards that float with no outlines, one friendly geometric sans, black pill actions, a deep-green gradient hero card, pastel tiles, and a floating dock. Research and history: [`UI_RESEARCH.md`](./UI_RESEARCH.md). Screens: [`screenshots/`](./screenshots).
+Since 2026-11-16 the app uses the web portal's **ChatGPT** theme: an almost-black canvas (white in light mode), graphite surfaces, hairline borders, and neutral primary buttons (white in dark, black in light). Purple (`#a376ed` dark / `#7c4ddc` light) is the only accent: links, focus, progress and the assistant. Everything is flat: no gradients on hero cards, the splash or anywhere else. The layout and components from the earlier "soft premium" pass stay the same: Plus Jakarta Sans, the Shopify-style dock and the Sidekick-style assistant. Older notes below may still mention green; `src/lib/theme.ts` is the source of truth.
 
 **Sources of truth**
 - `src/lib/theme.ts`: hex palette, tones, pastels, type roles, spacing, radii, elevation, springs.

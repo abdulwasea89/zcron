@@ -143,7 +143,7 @@ export default function Screen_classes() {
     >
       {justBooked ? <View className="mb-4"><Alert type="success" message="Your class is booked. See you there!" onDismiss={() => setJustBooked(false)} /></View> : null}
       {loading ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="cards" />
       ) : sessions.error ? (
         <DashboardError message={sessions.error} onRetry={refresh} />
       ) : future.length === 0 ? (

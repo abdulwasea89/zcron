@@ -31,6 +31,8 @@ class Capability(str, Enum):
     MANAGE_EXPENSES = "manage_expenses"
     MANAGE_SETTINGS = "manage_settings"
     MANAGE_MEMBERS = "manage_members"
+    # Read-only: browse the member directory and open a member's profile.
+    VIEW_MEMBERS = "view_members"
     VIEW_PRIVATE_MEMBER_PROFILE = "view_private_member_profile"
     VIEW_STAFF_COMPENSATION = "view_staff_compensation"
     ASSIGN_TRAINERS = "assign_trainers"
@@ -83,6 +85,9 @@ _MATRIX: dict[Capability, set[Role]] = {
     Capability.MANAGE_GYM_INVOICES: {Role.OWNER, Role.MANAGER},
     Capability.MANAGE_SETTINGS: {Role.OWNER},
     Capability.MANAGE_MEMBERS: {Role.OWNER, Role.MANAGER},
+    # Front desk searches members to check them in and log cash, so it can
+    # read the directory too; private notes and staff pay stay gated below.
+    Capability.VIEW_MEMBERS: {Role.OWNER, Role.MANAGER, Role.FRONT_DESK},
     Capability.VIEW_PRIVATE_MEMBER_PROFILE: {Role.OWNER, Role.MANAGER},
     Capability.VIEW_STAFF_COMPENSATION: {Role.OWNER},
     Capability.ASSIGN_TRAINERS: {Role.OWNER, Role.MANAGER},

@@ -35,6 +35,8 @@ from app.schemas.memberships import (
     WebSignupPaymentConfirm,
     RecurringSetupConfirm,
     RecurringSetupConsent,
+    RenewalConfirmIn,
+    RenewalPaymentIn,
 )
 from app.services import memberships_service as members
 from app.services import members_service as member_admin
@@ -409,6 +411,43 @@ async def start_web_signup_payment(
         session, org_id=ctx.org_id, user_id=ctx.user_id,
         plan_id=data.plan_id, promo_code=data.promo_code, auto_renew=data.auto_renew,
     )
+
+
+@router.get("/me/renewal")
+async def renewal_options(
+    ctx: TenantContext = Depends(get_tenant),
+    session: AsyncSession = Depends(get_session),
+):
+    """Plans a member can renew on, with what each costs today."""
+
+    if ctx.role != Role.MEMBER:
+        raise HTTPException(status_code=403, detail="Member access required.")
+    return await members.renewal_options(session, org_id=ctx.org_id, user_id=ctx.user_id)
+
+
+@router.post("/me/renewal/payment-intent", dependencies=[Depends(require_writable_org)])
+async def start_renewal_payment(
+    data: RenewalPaymentIn,
+    ctx: TenantContext = Depends(get_tenant),
+    session: AsyncSession = Depends(get_session),
+):
+    """Card payment for the next term, on the gym's own Stripe account."""
+
+    if ctx.role != Role.MEMBER:
+        raise HTTPException(status_code=403, detail="Member access required.")
+    return await members.create_renewal_payment(session, org_id=ctx.org_id, user_id=ctx.user_id, plan_id=data.plan_id)
+
+
+@router.post("/me/renewal/confirm-payment")
+async def confirm_renewal_payment(
+    data: RenewalConfirmIn,
+    ctx: TenantContext = Depends(get_tenant),
+    session: AsyncSession = Depends(get_session),
+):
+    if ctx.role != Role.MEMBER:
+        raise HTTPException(status_code=403, detail="Member access required.")
+    return await members.confirm_renewal_payment(
+        session, org_id=ctx.org_id, user_id=ctx.user_id, payment_intent_id=data.payment_intent_id)
 
 
 @router.post("/me/signup/confirm-payment")

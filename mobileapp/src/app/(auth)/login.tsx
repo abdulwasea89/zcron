@@ -103,7 +103,7 @@ export default function LoginScreen() {
   return (
     <AuthScreen
       title="Welcome back"
-      subtitle="Sign in to your gym."
+      subtitle="For owners, managers, trainers, front desk and members: sign in with your gym's code."
       back
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
       footer={
@@ -114,11 +114,18 @@ export default function LoginScreen() {
           <Pressable onPress={() => router.push("/(auth)/magic-link")} hitSlop={6} accessibilityRole="button" className="min-h-10 items-center justify-center active:opacity-60">
             <Text type="body-sm" weight="semibold" className="text-foreground">Email me a sign-in link instead</Text>
           </Pressable>
-          <Pressable onPress={() => router.push("/(auth)/register/step-1")} hitSlop={6} accessibilityRole="button" className="items-center pb-1 active:opacity-60">
-            <Text type="body-xs" className="text-muted">
-              New here? <Text type="body-xs" weight="semibold" className="text-accent">Register your gym</Text>
-            </Text>
-          </Pressable>
+          {/* Not signed up yet: one tap to the right start for each kind of person. */}
+          <Text type="body-xs" className="mt-1 text-center text-muted">New here?</Text>
+          <View className="flex-row flex-wrap justify-center gap-x-3 gap-y-1 pb-1">
+            {([
+              { label: "I have a code", href: "/(auth)/code" },
+              { label: "Register a gym", href: "/(auth)/register/step-1" },
+            ] as const).map((l) => (
+              <Pressable key={l.label} onPress={() => router.push(l.href)} hitSlop={6} accessibilityRole="link" className="min-h-8 justify-center active:opacity-60">
+                <Text type="body-xs" weight="semibold" className="text-accent">{l.label}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       }
     >

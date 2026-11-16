@@ -145,3 +145,11 @@ class MemberOut(BaseModel):
     role: str
     member_status: str
     profile_complete: bool
+
+
+class RenewalPaymentIn(BaseModel):
+    plan_id: str = Field(min_length=1, max_length=64)
+
+
+class RenewalConfirmIn(BaseModel):
+    payment_intent_id: str = Field(min_length=8, max_length=128)

@@ -27,6 +27,9 @@ import { restartRealtime, stopRealtime } from "@/lib/realtime";
 import { cleanupStaleKeys } from "@/lib/idempotency";
 import { BlurTargetProvider } from "@/components/blur-target";
 import { BrandSplash } from "@/components/brand-splash";
+import { ThemeReveal } from "@/components/theme-reveal";
+import { AssistantOverlay } from "@/components/assistant/assistant-overlay";
+import { GymSwitcherHost } from "@/components/gym-switcher";
 import { getPalette } from "@/lib/theme";
 import type { OrgSummaryResponse, UnreadCountOut } from "@/types/api";
 
@@ -97,8 +100,12 @@ export default function RootLayout() {
         if (cancelled) return;
         const orgs = rows.map(toOrgSummary);
         setOrgs(orgs);
+        // The session token belongs to one gym; that gym must be the active
+        // one, or every request would pair this token with another gym's id
+        // (e.g. right after joining or creating a gym while signed in).
+        const tokenOrgId = useAuthStore.getState().user?.org_id;
         const selectedId = useOrgStore.getState().activeOrg?.id;
-        const selected = orgs.find((org) => org.id === selectedId) ?? orgs[0];
+        const selected = orgs.find((org) => org.id === tokenOrgId) ?? orgs.find((org) => org.id === selectedId) ?? orgs[0];
         if (selected) setActiveOrg(selected);
       } catch {
         // The app remains usable offline; organization data can load on retry.
@@ -138,8 +145,8 @@ export default function RootLayout() {
   return (
     <StripeProvider publishableKey={process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "pk_test_placeholder"}>
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.background }}>
-      <HeroUINativeProvider>
-        <SafeAreaProvider>
+      <SafeAreaProvider>
+        <HeroUINativeProvider>
           <ThemeProvider value={navTheme}>
             <BlurTargetProvider>
               <StatusBar style={isDark ? "light" : "dark"} />
@@ -160,16 +167,19 @@ export default function RootLayout() {
                 <Stack.Screen name="gym-settings/stripe" options={{ animation: "slide_from_right" }} />
                 <Stack.Screen name="gym-settings/revenue" options={{ animation: "slide_from_right" }} />
                 <Stack.Screen name="notifications" options={{ animation: "slide_from_right" }} />
-                <Stack.Screen name="assistant" options={{ animation: "slide_from_bottom" }} />
+                <Stack.Screen name="assistant" options={{ animation: "none" }} />
                 <Stack.Screen name="receipts-review" />
-                <Stack.Screen name="more" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom" }} />
+                <Stack.Screen name="more" options={{ presentation: "transparentModal", animation: "fade", animationDuration: 220 }} />
               </Stack>
               {/* Animated brand splash over the first screen; removes itself. */}
               <BrandSplash />
+              <AssistantOverlay />
+              <GymSwitcherHost />
+              <ThemeReveal />
             </BlurTargetProvider>
           </ThemeProvider>
-        </SafeAreaProvider>
-      </HeroUINativeProvider>
+        </HeroUINativeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
     </StripeProvider>
   );

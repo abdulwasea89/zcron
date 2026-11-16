@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,11 @@ import type { SignupSetPasswordOut } from "@/types/api";
 
 export default function RedeemInvite() {
   const { setOrg, setEmail: setJoinEmail } = useJoinStore();
+  const params = useLocalSearchParams<{ code?: string }>();
   const [form, setForm] = useState({
     org_code: "",
     email: "",
-    code: "",
+    code: params.code ?? "",
     password: "",
     confirm_password: "",
   });

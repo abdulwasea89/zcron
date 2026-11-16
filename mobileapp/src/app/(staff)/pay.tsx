@@ -117,7 +117,7 @@ export default function PayScreen() {
   return (
     <AppScreen title="Pay" subtitle="Your pay statements and advances" onRefresh={() => { statements.refetch(); advances.refetch(); }}>
       {loading ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="detail" />
       ) : err ? (
         <DashboardError message={err} onRetry={() => { statements.refetch(); advances.refetch(); }} />
       ) : (

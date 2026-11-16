@@ -55,6 +55,11 @@ async def test_directory_compensation_reads_are_owner_only_and_audited(monkeypat
     monkeypatch.setattr(members.members, "directory", directory)
     monkeypatch.setattr(members, "_trainer_names", names)
     monkeypatch.setattr(members, "record_audit", record)
+
+    async def plan_names(*_args, **_kwargs):
+        return {}
+
+    monkeypatch.setattr(members, "_current_plan_names", plan_names)
     result = await members.list_directory(status=None, role=None, ctx=TenantContext("actor", "org", role), session=SimpleNamespace())
     assert (result[0].hourly_rate is not None) == (role == Role.OWNER)
     assert bool(audits) == (role == Role.OWNER)

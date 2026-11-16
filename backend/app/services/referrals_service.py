@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import secrets
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -43,11 +45,15 @@ async def set_program(session: AsyncSession, *, org_id: str, actor_id: str,
         program = ReferralProgram(organization_id=org_id, updated_by=actor_id,
                                   enabled=data.enabled, reward_description=data.reward_description.strip(),
                                   reward_amount_minor=int(data.reward_amount * 100),
+                                  reward_limit=data.reward_limit,
+                                  reward_limit_period=data.reward_limit_period,
                                   reward_currency=organization.default_currency.upper() if organization else "USD")
     else:
         program.enabled = data.enabled
         program.reward_description = data.reward_description.strip()
         program.reward_amount_minor = int(data.reward_amount * 100)
+        program.reward_limit = data.reward_limit
+        program.reward_limit_period = data.reward_limit_period
         program.reward_currency = organization.default_currency.upper() if organization else program.reward_currency
         program.updated_by = actor_id
         program.updated_at = now_utc()
@@ -58,8 +64,47 @@ async def set_program(session: AsyncSession, *, org_id: str, actor_id: str,
                        new_values={"enabled": program.enabled,
                                    "reward_description": program.reward_description,
                                    "reward_amount_minor": program.reward_amount_minor,
-                                   "reward_currency": program.reward_currency})
+                                   "reward_currency": program.reward_currency,
+                                   "reward_limit": program.reward_limit,
+                                   "reward_limit_period": program.reward_limit_period})
     return program
+
+
+def _period_start(period: str | None) -> datetime | None:
+    """Start (naive UTC) of the current calendar month or year."""
+    now = now_utc()
+    if period == "month":
+        return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if period == "year":
+        return now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    return None
+
+
+async def rewards_earned_as_referrer(session: AsyncSession, *, org_id: str, member_id: str,
+                                     since: datetime) -> int:
+    """Rewards a member earned for bringing friends in (not for joining) since ``since``."""
+    return int((await session.execute(
+        select(func.count()).select_from(ReferralReward)
+        .join(Referral, Referral.id == ReferralReward.referral_id)
+        .where(
+            ReferralReward.organization_id == org_id,
+            ReferralReward.recipient_member_id == member_id,
+            Referral.referrer_member_id == member_id,
+            ReferralReward.earned_at >= since,
+        )
+    )).scalar_one() or 0)
+
+
+async def rewards_left(session: AsyncSession, *, org_id: str, member_id: str,
+                       program: ReferralProgram | None) -> int | None:
+    """How many more referrer rewards this member can earn this period (None = no cap)."""
+    if program is None or not program.reward_limit or not program.reward_limit_period:
+        return None
+    since = _period_start(program.reward_limit_period)
+    if since is None:
+        return None
+    used = await rewards_earned_as_referrer(session, org_id=org_id, member_id=member_id, since=since)
+    return max(0, program.reward_limit - used)
 
 
 async def validate_code(session: AsyncSession, *, org_id: str, code: str) -> ReferralCode:
@@ -112,7 +157,12 @@ async def qualify_referral_for_member(
     referral.qualified_at = now_utc()
     session.add(referral)
     program = await program_for_org(session, org_id=org_id)
-    for recipient_id in {referral.referrer_member_id, referral.referred_member_id}:
+    recipients = {referral.referrer_member_id, referral.referred_member_id}
+    # Over the program's monthly/yearly cap, the referrer earns nothing more
+    # this period; the friend who joined is still rewarded.
+    if (await rewards_left(session, org_id=org_id, member_id=referral.referrer_member_id, program=program)) == 0:
+        recipients.discard(referral.referrer_member_id)
+    for recipient_id in recipients:
         reward = ReferralReward(
             organization_id=org_id,
             referral_id=referral.id,
@@ -237,6 +287,9 @@ async def member_overview(session: AsyncSession, *, org_id: str, user_id: str) -
         "code": code,
         "organization_code": organization.org_code if organization else "",
         "reward_description": program.reward_description if program else "A referral reward",
+        "reward_limit": program.reward_limit if program else None,
+        "reward_limit_period": program.reward_limit_period if program else None,
+        "rewards_left": await rewards_left(session, org_id=org_id, member_id=member.id, program=program),
         "referrals": [{
             "id": referral.id,
             "referred_name": referred.display_name or user.full_name or user.email,
@@ -295,6 +348,8 @@ async def admin_overview(session: AsyncSession, *, org_id: str, program: Referra
             "reward_description": program.reward_description if program else "A referral reward",
             "reward_amount": Decimal(program.reward_amount_minor if program else 0) / 100,
             "reward_currency": program.reward_currency if program else "USD",
+            "reward_limit": program.reward_limit if program else None,
+            "reward_limit_period": program.reward_limit_period if program else None,
         },
         "referrals": result,
         "pending_rewards": pending_rewards,

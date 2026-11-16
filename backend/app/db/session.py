@@ -181,6 +181,8 @@ def _upgrade_sqlite_late_migration_columns(connection) -> None:
         "referral_programs": {
             "reward_amount_minor": "INTEGER NOT NULL DEFAULT 0",
             "reward_currency": "VARCHAR NOT NULL DEFAULT 'USD'",
+            "reward_limit": "INTEGER",
+            "reward_limit_period": "VARCHAR",
         },
         "referral_rewards": {
             "amount_minor": "INTEGER NOT NULL DEFAULT 0",

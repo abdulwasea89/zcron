@@ -70,7 +70,7 @@ export default function MemberProfileScreen() {
   return (
     <AppScreen title={name} showBackButton onRefresh={() => { detail.refetch(); activity.refetch(); }}>
       {detail.loading && !d ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="detail" />
       ) : detail.error || !d ? (
         <DashboardError message={detail.error ?? "Member not found."} onRetry={detail.refetch} />
       ) : (

@@ -334,6 +334,38 @@ async def record_checkin(
     at = checked_in_at or now_utc()
     if at.tzinfo is not None:
         at = at.astimezone(timezone.utc).replace(tzinfo=None)
+
+    # One gym entry per member per local day. A second scan or a second staff
+    # tap the same day returns the first visit instead of recording another:
+    # visit packs lose one credit per day, not per scan, and attendance counts
+    # people rather than taps. Class attendance is separate (two classes in a
+    # day are two visits) and never collapses.
+    if source_enum is not AttendanceSource.CLASS:
+        start, end = day_bounds(tz_name, at=at)
+        first_today = (
+            await session.execute(
+                select(Attendance).where(
+                    Attendance.organization_id == org_id,
+                    Attendance.member_id == member.id,
+                    Attendance.source != AttendanceSource.CLASS,
+                    Attendance.checked_in_at >= start,
+                    Attendance.checked_in_at < end,
+                ).order_by(Attendance.checked_in_at).limit(1)
+            )
+        ).scalar_one_or_none()
+        if first_today is not None:
+            status = await _status(
+                session, org_id=org_id, member=member, user=user, tz_name=tz_name,
+                before_at=first_today.checked_in_at,
+            )
+            status["visits_today"] = await _visits_today(
+                session, org_id=org_id, member_id=member.id, tz_name=tz_name
+            )
+            local = first_today.checked_in_at.replace(tzinfo=timezone.utc).astimezone(_tz(tz_name))
+            status["already_checked_in"] = True
+            status["hint"] = f"Already checked in today at {local.strftime('%-I:%M %p')}."
+            return _out(first_today, member=member, user=user, status=status)
+
     sub = await covered_subscription(session, org_id, member)
     access_warning = None
     credit_subscription_id = None
