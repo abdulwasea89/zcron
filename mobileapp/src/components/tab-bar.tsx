@@ -2,7 +2,7 @@ import React, { use, useEffect, useState } from "react";
 import { Keyboard, Platform, Pressable, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import { BottomTabBarHeightContext, type BottomTabBarProps, type BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import { BottomTabBarHeightContext, type BottomTabBarProps, type TabsScreenOptions as BottomTabNavigationOptions } from "expo-router/tabs";
 import { router } from "expo-router";
 import { TabIcon } from "@/components/tab-icon";
 import { Ionicons } from "@expo/vector-icons";
@@ -71,7 +71,7 @@ function isHidden(options: BottomTabNavigationOptions) {
  * current tab sits on a light grey disc with a filled glyph; the profile
  * button shows the user's initials. Each control is named for assistive tech.
  */
-export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function DockTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const isDark = useColorScheme() === "dark";
   const p = getPalette(isDark);
   const insets = useSafeAreaInsets();
@@ -130,14 +130,14 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
     const focused = state.index === index;
     const label = options.title ?? route.name;
     const onPress = () => {
-      const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-      if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+      const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
     };
     return (
       <Pressable
         key={route.key}
         onPress={onPress}
-        onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
+        onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={label}
@@ -209,8 +209,8 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
       {profile ? (
         <Pressable
           onPress={() => {
-            const event = navigation.emit({ type: "tabPress", target: profile.route.key, canPreventDefault: true });
-            if (!event.defaultPrevented) navigation.navigate(profile.route.name, profile.route.params);
+            const event = emitter.emit({ type: "tabPress", target: profile.route.key, canPreventDefault: true });
+            if (!event.defaultPrevented) navigateToTab(profile.route.key);
           }}
           accessibilityRole="tab"
           accessibilityState={{ selected: state.index === profile.index }}

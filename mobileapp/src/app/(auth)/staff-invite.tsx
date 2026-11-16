@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
@@ -33,8 +34,8 @@ export default function StaffInviteScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const nameRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const submit = async () => {
     setError(null);

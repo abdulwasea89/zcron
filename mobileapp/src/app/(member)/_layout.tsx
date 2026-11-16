@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import type { TabsScreenOptions as BottomTabNavigationOptions } from "expo-router/tabs";
 import type { TabSymbol } from "@/components/tab-icon";
 import { DockTabBar, tabScreenLayout, useTabIcon, useTabScreenOptions } from "@/components/tab-bar";
 import { RequireAuth } from "@/components/auth-guard";

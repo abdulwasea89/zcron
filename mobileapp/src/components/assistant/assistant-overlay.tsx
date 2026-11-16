@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { TextInputInstance, ScrollViewInstance } from "react-native";
 import {
   ActivityIndicator,
   BackHandler,
@@ -71,7 +72,7 @@ const SUGGESTIONS = [
 /* ------------------------------------------------------------------------ */
 
 function Composer({ inputRef, menuOpen, onToggleMenu, onCloseMenu }: {
-  inputRef: React.RefObject<TextInput | null>;
+  inputRef: React.RefObject<TextInputInstance | null>;
   menuOpen: boolean;
   onToggleMenu: () => void;
   onCloseMenu: () => void;
@@ -286,7 +287,7 @@ function Welcome() {
 
 function ChatBody({ bottomSpace, keyboard }: { bottomSpace: number; keyboard: SharedValue<number> }) {
   const p = usePalette();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const turns = useAssistantStore((s) => s.turns);
   const busy = useAssistantStore((s) => s.busy);
   const loading = useAssistantStore((s) => s.loading);
@@ -361,7 +362,7 @@ function Surface({ onGone }: { onGone: () => void }) {
   const openSheet = useAssistantStore((s) => s.openSheet);
   const newChat = useAssistantStore((s) => s.newChat);
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [menu, setMenu] = useState(false);
   const [pillHeight, setPillHeight] = useState(BAR_HEIGHT);
   const rest = insets.bottom + GAP;

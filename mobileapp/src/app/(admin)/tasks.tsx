@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -85,7 +86,7 @@ function TaskForm({ initial, editing, onSave, onDelete, onCancel }: {
   const [draft, setDraft] = useState<Draft>(initial);
   const [step, setStep] = useState<"form" | "date">("form");
   const [quick, setQuick] = useState(initial.deadline ? "custom" : "none");
-  const titleRef = useRef<TextInput>(null);
+  const titleRef = useRef<TextInputInstance>(null);
 
   // Focus the title only once the sheet is open — never on page load.
   useEffect(() => {

@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View, useColorScheme } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "@/components/ui/text";
+import { Money } from "@/components/ui/typography";
 
 import { AppScreen } from "@/components/app-screen";
 import { CHART_COLORS, ColumnStrip, TrendLine } from "@/components/charts";
@@ -10,8 +11,9 @@ import { DashboardError } from "@/components/dashboard-states";
 import { EmptyState } from "@/components/empty-state";
 import { useGet } from "@/hooks/use-api";
 import { usePalette } from "@/hooks/use-palette";
-import { money } from "@/lib/format";
-import { fonts } from "@/lib/theme";
+import { money, timeAgo } from "@/lib/format";
+import { router } from "expo-router";
+import { fonts, getPastel, pastelFor } from "@/lib/theme";
 import type { RevenueAnalytics } from "@/types/api";
 
 interface PeriodTotals {
@@ -34,11 +36,12 @@ interface PeriodReport {
 }
 
 type RangeKey = "week" | "month" | "3m" | "12m";
-const RANGES: { key: RangeKey; label: string; days: number; vs: string }[] = [
-  { key: "week", label: "This week", days: 7, vs: "last week" },
-  { key: "month", label: "This month", days: 30, vs: "last month" },
-  { key: "3m", label: "3 months", days: 90, vs: "the 3 months before" },
-  { key: "12m", label: "12 months", days: 365, vs: "the year before" },
+interface PaymentRow { id: string; member_id: string | null; method: string; status: string; amount: number; currency: string; paid_at: string | null; created_at: string }
+const RANGES: { key: RangeKey; label: string; short: string; days: number; vs: string }[] = [
+  { key: "week", label: "This week", short: "Week", days: 7, vs: "last week" },
+  { key: "month", label: "This month", short: "Month", days: 30, vs: "last month" },
+  { key: "3m", label: "3 months", short: "3M", days: 90, vs: "the 3 months before" },
+  { key: "12m", label: "12 months", short: "12M", days: 365, vs: "the year before" },
 ];
 
 const EVENTS = ["payment.recorded", "membership.changed", "receipt.processed"];
@@ -80,8 +83,10 @@ const compact = (n: number, currency: string) => money(n, currency).replace(/\.0
  */
 export default function Revenue() {
   const p = usePalette();
+  const isDark = useColorScheme() === "dark";
+  // White card on the grey canvas; hairline in dark mode.
+  const card = { borderWidth: isDark ? 1 : 0, borderColor: p.border, shadowColor: "#000", shadowOpacity: isDark ? 0 : 0.04, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: isDark ? 0 : 1 };
   const [range, setRange] = useState<RangeKey>("week");
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   const paths = useMemo(() => {
     const to = new Date();
@@ -96,7 +101,11 @@ export default function Revenue() {
   };
   const period = byRange[range];
   const members = useGet<RevenueAnalytics>("/analytics/revenue", EVENTS);
-  const refresh = () => { period.refetch(); members.refetch(); };
+  const sinceIso = useMemo(() => new Date(Date.now() - (RANGES.find((r) => r.key === range)!.days) * 86_400_000).toISOString(), [range]);
+  const paymentsList = useGet<PaymentRow[]>(`/payments?since=${encodeURIComponent(sinceIso)}`, ["payment.recorded"]);
+  const directory = useGet<{ member_id: string; full_name: string | null; display_name: string | null; email: string }[]>("/members?role=member", ["membership.changed"]);
+  const names = useMemo(() => new Map((directory.data ?? []).map((m) => [m.member_id, m.display_name || m.full_name || m.email])), [directory.data]);
+  const refresh = () => { period.refetch(); members.refetch(); paymentsList.refetch(); };
 
   // Until the chosen range has arrived, keep the last numbers (dimmed).
   const last = useRef<PeriodReport | null>(null);
@@ -133,53 +142,66 @@ export default function Revenue() {
   const methodTotal = methods.reduce((sum, m) => sum + m.value, 0) || 1;
   const statuses = Object.entries(members.data?.member_count_by_status ?? {}).sort((a, b) => b[1] - a[1]);
   const totalMembers = statuses.reduce((s, [, c]) => s + c, 0);
-
-  const [whole, cents] = money(net, currency).split(/(?=[.,]\d{2}$)/);
+  const recentPays = (paymentsList.data ?? [])
+    .filter((x) => ["succeeded", "completed", "paid"].includes(x.status))
+    .sort((a, b) => new Date(b.paid_at ?? b.created_at).getTime() - new Date(a.paid_at ?? a.created_at).getTime())
+    .slice(0, 8);
+  const best = trend.length ? trend.reduce((a, b) => (b.value > a.value ? b : a)) : null;
 
   return screen(
     <>
-      {/* Headline: label + range picker, the figure, its change */}
-      <View className="mb-1 flex-row items-center justify-between">
-        <Text type="body-sm" className="text-muted">Net revenue</Text>
-        <Pressable onPress={() => setPickerOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={`Range: ${meta.label}. Change`} className="h-8 flex-row items-center gap-1 rounded-full px-3 active:opacity-70" style={{ borderWidth: 1, borderColor: p.border }}>
-          {updating ? <ActivityIndicator size="small" color={p.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
-          <Text type="body-xs" weight="semibold" className="text-foreground">{meta.label}</Text>
-          <Ionicons name={pickerOpen ? "chevron-up" : "chevron-down"} size={13} color={p.muted} />
-        </Pressable>
-      </View>
-      {pickerOpen ? (
-        <View className="mb-2 flex-row flex-wrap justify-end gap-1.5">
-          {RANGES.map((r) => (
-            <Pressable key={r.key} onPress={() => { setRange(r.key); setPickerOpen(false); }} accessibilityRole="radio" accessibilityState={{ selected: r.key === range }} className="h-8 justify-center rounded-full px-3" style={{ backgroundColor: r.key === range ? p.ink : p.surfaceSecondary }}>
-              <Text type="body-xs" weight="semibold" style={{ color: r.key === range ? p.inkForeground : p.foreground }}>{r.label}</Text>
+      {/* Range: one tap, always visible */}
+      <View className="mb-4 flex-row rounded-full p-1" style={{ backgroundColor: p.surfaceTertiary }} accessibilityRole="tablist">
+        {RANGES.map((r) => {
+          const on = r.key === range;
+          return (
+            <Pressable key={r.key} onPress={() => setRange(r.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={r.label} className="h-9 flex-1 items-center justify-center rounded-full" style={on ? [{ backgroundColor: p.surface }, card] : undefined}>
+              <Text type="body-xs" weight="semibold" style={{ color: on ? p.foreground : p.muted }}>{r.short}</Text>
             </Pressable>
-          ))}
-        </View>
-      ) : null}
+          );
+        })}
+      </View>
 
       <View style={{ opacity: updating ? 0.5 : 1 }}>
-        <Text accessibilityLabel={money(net, currency)} className="text-foreground">
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 38, letterSpacing: -1.2 }} className="text-foreground">{whole}</Text>
-          <Text style={{ fontFamily: fonts.medium, fontSize: 22 }} className="text-muted">{cents}</Text>
-        </Text>
-        <View className="mt-1 flex-row items-center gap-1.5">
-          {change != null ? (
-            <>
-              <Ionicons name={change >= 0 ? "caret-up" : "caret-down"} size={12} color={change >= 0 ? p.success : p.danger} />
-              <Text type="body-xs" weight="semibold" style={{ color: change >= 0 ? p.success : p.danger }}>{Math.abs(change).toFixed(1)}%</Text>
-              <Text type="body-xs" className="text-muted">from {meta.vs}</Text>
-            </>
-          ) : <Text type="body-xs" className="text-muted">{payments} payment{payments === 1 ? "" : "s"}</Text>}
-        </View>
+        {/* Hero card: figure, change, insights, columns */}
+        <View className="rounded-[14px] bg-surface px-4 pb-4 pt-5" style={card}>
+          <View className="flex-row items-center justify-between">
+            <Text type="body-sm" className="text-muted">Net revenue · {meta.label.toLowerCase()}</Text>
+            {updating ? <ActivityIndicator size="small" color={p.muted} /> : null}
+          </View>
+          <Money value={money(net, currency)} size="xl" />
+          <View className="mt-1 flex-row items-center gap-2">
+            {change != null ? (
+              <View className="flex-row items-center gap-1 rounded-full px-2 py-0.5" style={{ backgroundColor: change >= 0 ? "rgba(26,127,75,0.12)" : "rgba(198,40,40,0.12)" }}>
+                <Ionicons name={change >= 0 ? "trending-up" : "trending-down"} size={12} color={change >= 0 ? p.success : p.danger} />
+                <Text type="body-xs" weight="semibold" style={{ color: change >= 0 ? p.success : p.danger }}>{change >= 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}%</Text>
+              </View>
+            ) : null}
+            <Text type="body-xs" className="text-muted">{change != null ? `vs ${meta.vs}` : `${payments} payment${payments === 1 ? "" : "s"}`}</Text>
+          </View>
 
-        {/* Column strip */}
-        <View className="mt-5">
-          {trend.length ? <ColumnStrip points={trend} format={(n) => compact(n, currency)} /> : <Text type="body-sm" className="py-10 text-center text-muted">No payments in this range yet.</Text>}
+          {/* Insights */}
+          <View className="mt-4 flex-row gap-2">
+            {[
+              { label: range === "week" || range === "month" ? "Best day" : "Best month", value: best ? `${best.label} · ${compact(best.value, currency)}` : "—" },
+              { label: range === "week" || range === "month" ? "Daily avg" : "Monthly avg", value: trend.length ? compact(net / trend.length, currency) : "—" },
+              { label: "Payments", value: String(payments) },
+            ].map((x) => (
+              <View key={x.label} className="flex-1 rounded-[10px] px-3 py-2.5" style={{ backgroundColor: p.surfaceSecondary }}>
+                <Text type="body-xs" className="text-muted" numberOfLines={1}>{x.label}</Text>
+                <Text type="body-xs" weight="semibold" className="mt-0.5 text-foreground" numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View className="mt-4">
+            {trend.length ? <ColumnStrip points={trend} height={150} format={(n) => compact(n, currency)} /> : <Text type="body-sm" className="py-10 text-center text-muted">No payments in this range yet.</Text>}
+          </View>
         </View>
 
         {/* This period vs the one before */}
         {trend.length > 1 ? (
-          <View className="mt-8">
+          <View className="mt-8 rounded-[14px] bg-surface p-4" style={card}>
             <View className="mb-2 flex-row items-center justify-between">
               <Text type="body-sm" weight="semibold" className="text-foreground">Compared with before</Text>
               <View className="flex-row items-center gap-3">
@@ -192,40 +214,80 @@ export default function Revenue() {
         ) : null}
 
         {/* Where it came from */}
-        <Text type="body-sm" weight="semibold" className="mb-2 mt-8 text-foreground">By payment method</Text>
-        <View className="overflow-hidden rounded-2xl bg-surface" style={{ borderWidth: 1, borderColor: p.border }}>
+        <Text type="body" weight="semibold" className="mb-3 mt-8 text-foreground">By payment method</Text>
+        <View className="overflow-hidden rounded-[14px] bg-surface" style={card}>
           {methods.length === 0 ? (
-            <Text type="body-sm" className="px-4 py-4 text-muted">No payments in this range yet.</Text>
+            <Text type="body-sm" className="px-4 py-5 text-muted">No payments in this range yet.</Text>
           ) : methods.map((m, i) => {
             const info = METHOD[m.key] ?? { label: pretty(m.key), icon: "wallet-outline" as const };
+            const share = m.value / methodTotal;
             return (
-              <View key={m.key} className={`flex-row items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
-                <View className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary">
-                  <Ionicons name={info.icon} size={17} color={p.foreground} />
+              <View key={m.key} className="flex-row items-center gap-3 px-4 py-3.5">
+                {i > 0 ? <View className="absolute left-[68px] right-4 top-0 h-px bg-border" /> : null}
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-secondary">
+                  <Ionicons name={info.icon} size={18} color={p.foreground} />
                 </View>
-                <View className="flex-1">
-                  <Text type="body-sm" weight="medium" className="text-foreground">{info.label}</Text>
-                  <Text type="body-xs" className="text-muted">{Math.round((m.value / methodTotal) * 100)}% of revenue</Text>
+                <View className="min-w-0 flex-1">
+                  <View className="flex-row items-center justify-between gap-3">
+                    <Text type="body-sm" weight="semibold" className="text-foreground">{info.label}</Text>
+                    <Text type="body-sm" weight="semibold" className="text-foreground">{money(m.value, currency)}</Text>
+                  </View>
+                  <View className="mt-2 flex-row items-center gap-2">
+                    <View className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-tertiary">
+                      <View className="h-full rounded-full" style={{ width: `${Math.max(3, Math.round(share * 100))}%`, backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                    </View>
+                    <Text type="body-xs" className="w-9 text-right text-muted">{Math.round(share * 100)}%</Text>
+                  </View>
                 </View>
-                <Text type="body-sm" weight="semibold" className="text-foreground">{money(m.value, currency)}</Text>
               </View>
             );
           })}
         </View>
 
-        {/* Totals */}
-        <Text type="body-sm" weight="semibold" className="mb-2 mt-8 text-foreground">Totals</Text>
-        <View className="overflow-hidden rounded-2xl bg-surface" style={{ borderWidth: 1, borderColor: p.border }}>
+        {/* Payments in this range — like recent transactions */}
+        {recentPays.length ? (
+          <>
+            <View className="mb-3 mt-8 flex-row items-center justify-between">
+              <Text type="body" weight="semibold" className="text-foreground">Payments</Text>
+              <Text type="body-xs" className="text-muted">{meta.label}</Text>
+            </View>
+            <View className="overflow-hidden rounded-[14px] bg-surface" style={card}>
+              {recentPays.map((pay, i) => {
+                const who = (pay.member_id && names.get(pay.member_id)) || "Member";
+                const tone = getPastel(isDark, pastelFor(who));
+                return (
+                  <Pressable key={pay.id} onPress={() => pay.member_id && router.push(`/members/${pay.member_id}`)} accessibilityRole="button" className="flex-row items-center gap-3 px-4 py-3.5 active:bg-surface-secondary">
+                    {i > 0 ? <View className="absolute left-[68px] right-4 top-0 h-px bg-border" /> : null}
+                    <View className="h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: tone.fill }}>
+                      <Text style={{ fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, color: tone.ink }}>{who.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("")}</Text>
+                    </View>
+                    <View className="min-w-0 flex-1">
+                      <Text type="body-sm" weight="semibold" className="text-foreground" numberOfLines={1}>{who}</Text>
+                      <Text type="body-xs" className="text-muted">{(METHOD[pay.method]?.label ?? pretty(pay.method))} · {timeAgo(pay.paid_at ?? pay.created_at)}</Text>
+                    </View>
+                    <Text type="body-sm" weight="semibold" style={{ color: p.success }}>+{money(pay.amount, pay.currency || currency)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+
+        {/* Totals: 2 × 2 tiles */}
+        <Text type="body" weight="semibold" className="mb-3 mt-8 text-foreground">Totals</Text>
+        <View className="flex-row flex-wrap" style={{ gap: 10 }}>
           {[
-            { label: "Gross takings", value: money(gross, currency) },
-            { label: "Refunds", value: refunds > 0 ? `− ${money(refunds, currency)}` : money(0, currency) },
-            { label: "Payments", value: String(payments) },
-            { label: "Average payment", value: payments ? money(gross / payments, currency) : "—" },
-            ...(prevNet != null ? [{ label: `Net, ${meta.vs}`, value: money(prevNet, currency) }] : []),
-          ].map((r, i) => (
-            <View key={r.label} className={`flex-row items-center justify-between px-4 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
-              <Text type="body-sm" className="text-muted">{r.label}</Text>
-              <Text type="body-sm" weight="semibold" className="text-foreground">{r.value}</Text>
+            { label: "Gross", value: money(gross, currency), icon: "arrow-down-outline" as const },
+            { label: "Refunds", value: money(refunds, currency), icon: "arrow-undo-outline" as const },
+            { label: "Payments", value: String(payments), icon: "receipt-outline" as const },
+            { label: "Average", value: payments ? money(gross / payments, currency) : "—", icon: "analytics-outline" as const },
+          ].map((t) => (
+            <View key={t.label} className="rounded-[14px] bg-surface p-4" style={[card, { width: "48.5%" }]}>
+              <View className="h-8 w-8 items-center justify-center rounded-full bg-surface-secondary">
+                <Ionicons name={t.icon} size={15} color={p.foreground} />
+              </View>
+              <Text type="body-xs" className="mt-3 text-muted">{t.label}</Text>
+              <Text style={{ fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24 }} className="text-foreground" numberOfLines={1} adjustsFontSizeToFit>{t.value}</Text>
             </View>
           ))}
         </View>
@@ -233,8 +295,8 @@ export default function Revenue() {
         {/* Members */}
         {totalMembers > 0 ? (
           <>
-            <Text type="body-sm" weight="semibold" className="mb-2 mt-8 text-foreground">Members · {totalMembers}</Text>
-            <View className="mb-4 overflow-hidden rounded-2xl bg-surface" style={{ borderWidth: 1, borderColor: p.border }}>
+            <Text type="body" weight="semibold" className="mb-3 mt-8 text-foreground">Members · {totalMembers}</Text>
+            <View className="mb-4 overflow-hidden rounded-[14px] bg-surface" style={card}>
               {statuses.map(([s, count], i) => (
                 <View key={s} className={`flex-row items-center gap-2.5 px-4 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
                   <View className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_COLORS[s] ?? "#9ca3af" }} />

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { TextInput, View } from "react-native";
 import { router, Redirect } from "expo-router";
 
@@ -24,7 +25,7 @@ export default function SetPassword() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const confirmRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   if (!email) {
     // Declarative: navigating imperatively during render crashes before the

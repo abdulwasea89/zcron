@@ -1,4 +1,5 @@
 import React, { forwardRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
 import type { TextInputProps } from "react-native";
 
@@ -22,7 +23,7 @@ export interface InputProps extends TextInputProps {
   `error` doubles as the invalid flag: passing a message turns the field red
   and renders it, which is how every calling screen already uses this.
 */
-export const Input = forwardRef<TextInput, InputProps>(
+export const Input = forwardRef<TextInputInstance, InputProps>(
   ({ label, error, hint, style, placeholderTextColor, onFocus, onBlur, editable = true, ...props }, ref) => {
     const isDark = useColorScheme() === "dark";
     const palette = getPalette(isDark);

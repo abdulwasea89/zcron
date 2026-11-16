@@ -44,7 +44,7 @@ async function checkStartup({ token, fontReady = true, fontError = null }) {
   const mocks = {
     "@/global.css": {},
     react: { useEffect: (effect) => effects.push(effect), useMemo: (fn) => fn() },
-    "@react-navigation/native": { DarkTheme: { colors: {} }, DefaultTheme: { colors: {} } },
+    "expo-router/react-navigation": { DarkTheme: { colors: {} }, DefaultTheme: { colors: {} } },
     "expo-router": { Stack: {} }, "expo-status-bar": {},
     "expo-font": { useFonts: () => [fontReady, fontError] }, "@expo-google-fonts/plus-jakarta-sans": {},
     "expo-splash-screen": { preventAutoHideAsync() {}, hideAsync: () => { hides++; } },

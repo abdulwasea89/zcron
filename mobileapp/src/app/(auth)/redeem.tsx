@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
@@ -26,10 +27,10 @@ export default function RedeemInvite() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const emailRef = useRef<TextInput>(null);
-  const codeRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const codeRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const update = (field: keyof typeof form, value: string) => {
     setForm((p) => ({ ...p, [field]: value }));

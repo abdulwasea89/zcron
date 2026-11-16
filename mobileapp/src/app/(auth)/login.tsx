@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { Text } from "@/components/ui/text";
 import { Redirect, router } from "expo-router";
@@ -24,9 +25,9 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Return advances to the next field rather than dismissing the keyboard.
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const orgCodeRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const orgCodeRef = useRef<TextInputInstance>(null);
 
   if (isHydrated && accessToken && user) {
     return <Redirect href={routeForRole(user.role)} />;

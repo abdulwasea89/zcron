@@ -13,14 +13,14 @@
  */
 export const palette = {
   light: {
-    background: "#ffffff",
-    surface: "#f7f7f7",
-    surfaceSecondary: "#efefef",
-    surfaceTertiary: "#e5e5e5",
+    background: "#f4f4f5",
+    surface: "#ffffff",
+    surfaceSecondary: "#efeff1",
+    surfaceTertiary: "#e4e4e7",
     foreground: "#0d0d0d",
     muted: "#5d5d5d",
-    border: "#e5e5e5",
-    separator: "#d4d4d4",
+    border: "#e9e9ec",
+    separator: "#d4d4d8",
     placeholder: "#8f8f8f",
     /** Purple: links, active states, progress, the assistant. */
     accent: "#7c4ddc",

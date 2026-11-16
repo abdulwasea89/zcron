@@ -31,7 +31,7 @@ export function TrendBars({ points, height = 150, format }: {
           const h = (pt.value / max) * (height - 6);
           const ph = ((pt.previous ?? 0) / max) * (height - 6);
           return (
-            <React.Fragment key={pt.label}>
+            <React.Fragment key={`${pt.label}-${i}`}>
               {pt.previous ? <Rect x={i * 40 + 6} y={height - ph} width={28} height={ph} rx={5} fill={p.foreground} opacity={0.08} /> : null}
               <Rect x={i * 40 + 10} y={height - h} width={20} height={Math.max(h, 2)} rx={5} fill={i === points.length - 1 ? CHART_COLORS[0] : `${CHART_COLORS[0]}aa`} />
             </React.Fragment>
@@ -39,8 +39,8 @@ export function TrendBars({ points, height = 150, format }: {
         })}
       </Svg>
       <View className="mt-1.5 flex-row">
-        {points.map((pt) => (
-          <Text key={pt.label} type="body-xs" className="flex-1 text-center text-muted" numberOfLines={1}>{pt.label}</Text>
+        {points.map((pt, i) => (
+          <Text key={`${pt.label}-${i}`} type="body-xs" className="flex-1 text-center text-muted" numberOfLines={1}>{pt.label}</Text>
         ))}
       </View>
     </View>
@@ -180,8 +180,8 @@ export function TrendLine({ points, height = 160, format, color = CHART_COLORS[0
         </Svg>
       ) : <View style={{ height }} />}
       <View className="mt-1.5 flex-row justify-between">
-        {points.map((pt) => (
-          <Text key={pt.label} type="body-xs" className="text-muted" numberOfLines={1}>{pt.label}</Text>
+        {points.map((pt, i) => (
+          <Text key={`${pt.label}-${i}`} type="body-xs" className="text-muted" numberOfLines={1}>{pt.label}</Text>
         ))}
       </View>
     </View>
@@ -189,11 +189,12 @@ export function TrendLine({ points, height = 160, format, color = CHART_COLORS[0
 }
 
 /**
- * A strip of thin columns (Zenvest-style income chart). Tap a column to select
- * it: it turns solid and a value bubble sits above it. The latest column is
- * selected to start. Labels are thinned out so they never collide.
+ * A strip of columns (finance-app income chart). Tap a column to select it:
+ * it turns solid and a value bubble with a pointer sits above it. A dashed
+ * line marks the average. The latest column starts selected; labels thin out
+ * so they never collide.
  */
-export function ColumnStrip({ points, height = 150, format }: {
+export function ColumnStrip({ points, height = 170, format }: {
   points: { label: string; value: number }[];
   height?: number;
   format: (n: number) => string;
@@ -204,11 +205,14 @@ export function ColumnStrip({ points, height = 150, format }: {
   const n = points.length;
   const selected = sel ?? n - 1;
   const max = Math.max(1, ...points.map((pt) => pt.value));
-  const top = 34; // room for the bubble
+  const avg = n ? points.reduce((s, pt) => s + pt.value, 0) / n : 0;
+  const top = 40; // room for the bubble
   const slot = n ? width / n : 0;
-  const barW = Math.max(3, Math.min(18, slot * 0.55));
+  const barW = Math.max(4, Math.min(22, slot * 0.58));
   const every = Math.max(1, Math.ceil(n / 7));
   const cur = points[selected];
+  const barH = (v: number) => Math.max(6, (v / max) * (height - 6));
+  const avgY = top + height - barH(avg);
 
   return (
     <View
@@ -219,23 +223,28 @@ export function ColumnStrip({ points, height = 150, format }: {
       <View style={{ height: height + top }}>
         {width > 0 && cur ? (
           <>
-            {/* bubble */}
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute", top: 0,
-                left: Math.min(Math.max(selected * slot + slot / 2 - 44, 0), width - 88),
-                width: 88, alignItems: "center",
-              }}
-            >
-              <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: p.ink }}>
-                <Text type="body-xs" weight="semibold" style={{ color: p.inkForeground }} numberOfLines={1}>{format(cur.value)}</Text>
-              </View>
-            </View>
+            {avg > 0 ? (
+              <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: avgY, borderTopWidth: 1, borderStyle: "dashed", borderColor: p.separator }} />
+            ) : null}
+            {/* pointer (under the bubble), then the bubble — pinned to the edge
+                it would overflow, so the pointer always sits beneath it */}
+            <View pointerEvents="none" style={{ position: "absolute", top: 20, left: selected * slot + slot / 2 - 5, width: 10, height: 10, backgroundColor: p.ink, transform: [{ rotate: "45deg" }] }} />
+            {(() => {
+              const cx = selected * slot + slot / 2;
+              const half = 50;
+              const align = cx - half < 0 ? "flex-start" : cx + half > width ? "flex-end" : "center";
+              const left = align === "flex-start" ? 0 : align === "flex-end" ? width - half * 2 : cx - half;
+              return (
+                <View pointerEvents="none" style={{ position: "absolute", top: 0, left, width: half * 2, alignItems: align }}>
+                  <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: p.ink }}>
+                    <Text type="body-xs" weight="semibold" style={{ color: p.inkForeground }} numberOfLines={1}>{format(cur.value)}</Text>
+                  </View>
+                </View>
+              );
+            })()}
             {/* columns */}
             <View style={{ position: "absolute", top, left: 0, right: 0, height, flexDirection: "row", alignItems: "flex-end" }}>
               {points.map((pt, i) => {
-                const h = Math.max(4, (pt.value / max) * (height - 4));
                 const on = i === selected;
                 return (
                   <Pressable
@@ -245,7 +254,7 @@ export function ColumnStrip({ points, height = 150, format }: {
                     accessibilityLabel={`${pt.label}, ${format(pt.value)}`}
                     style={{ width: slot, height, alignItems: "center", justifyContent: "flex-end" }}
                   >
-                    <View style={{ width: barW, height: h, borderRadius: barW / 2, backgroundColor: on ? p.ink : p.surfaceTertiary }} />
+                    <View style={{ width: barW, height: barH(pt.value), borderRadius: Math.min(10, barW / 2), backgroundColor: on ? p.ink : p.foreground, opacity: on ? 1 : pt.value > 0 ? 0.12 : 0.06 }} />
                   </Pressable>
                 );
               })}
@@ -253,18 +262,45 @@ export function ColumnStrip({ points, height = 150, format }: {
           </>
         ) : null}
       </View>
-      <View className="mt-2 flex-row">
-        {points.map((pt, i) => (
-          <Text
-            key={`${pt.label}-l${i}`}
-            type="body-xs"
-            numberOfLines={1}
-            style={{ width: slot, textAlign: "center", color: i === selected ? p.foreground : p.muted, fontWeight: i === selected ? "600" : "400" }}
-          >
-            {i % every === 0 || i === selected ? pt.label : ""}
-          </Text>
-        ))}
+      <View className="mt-2.5 flex-row">
+        {points.map((pt, i) => {
+          const on = i === selected;
+          return (
+            <Text
+              key={`${pt.label}-l${i}`}
+              type="body-xs"
+              weight={on ? "semibold" : undefined}
+              numberOfLines={1}
+              style={{ width: slot, textAlign: "center", color: on ? p.foreground : p.muted }}
+            >
+              {i % every === 0 || on ? pt.label : ""}
+            </Text>
+          );
+        })}
       </View>
+    </View>
+  );
+}
+
+/** Small sparkline for cards (no axes, no labels). */
+export function Sparkline({ values, width = 120, height = 36, color = CHART_COLORS[0] }: { values: number[]; width?: number; height?: number; color?: string }) {
+  if (values.length < 2) return null;
+  const max = Math.max(1, ...values);
+  const pts = values.map((v, i) => ({ x: (i * width) / (values.length - 1), y: height - 3 - (v / max) * (height - 6) }));
+  const line = smoothPath(pts);
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={width} height={height}>
+      <Defs>
+        <LinearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={color} stopOpacity={0.35} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Path d={`${line} L ${width} ${height} L 0 ${height} Z`} fill="url(#sparkFill)" />
+      <Path d={line} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
+      <Circle cx={pts[pts.length - 1].x - 1} cy={pts[pts.length - 1].y} r={3} fill={color} />
+    </Svg>
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { TextInput, View } from "react-native";
 import { router } from "expo-router";
 
@@ -34,10 +35,10 @@ export default function RegisterStep3() {
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const educationRef = useRef<TextInput>(null);
-  const addressRef = useRef<TextInput>(null);
-  const cityRef = useRef<TextInput>(null);
-  const emergencyRef = useRef<TextInput>(null);
+  const educationRef = useRef<TextInputInstance>(null);
+  const addressRef = useRef<TextInputInstance>(null);
+  const cityRef = useRef<TextInputInstance>(null);
+  const emergencyRef = useRef<TextInputInstance>(null);
 
   /** Which screen each field lives on, for routing validation failures back. */
   const FIELD_STEP: Record<string, string> = {

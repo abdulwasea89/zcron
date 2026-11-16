@@ -149,7 +149,7 @@ export function Icon({ name, android, size = 24, color, weight = "regular", clas
       className={className}
       fallback={
         android ? (
-          <MaterialIcons name={MATERIAL_FALLBACK[android] ?? "error"} size={size} color={resolvedColor} />
+          <MaterialIcons name={MATERIAL_FALLBACK[android] ?? "error"} size={size} color={resolvedColor as string} />
         ) : null
       }
     />

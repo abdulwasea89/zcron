@@ -44,8 +44,10 @@ export const Code = role(t.code as TextStyle, { className: "text-foreground", se
  * `$1,243` in full weight, `.50` receding — so the meaningful digits lead.
  * Falls back to a single run when there's no decimal separator.
  */
-export function Money({ value, size = "lg", color, className }: { value: string; size?: "lg" | "md"; color?: string; className?: string }) {
-  const base = size === "lg" ? t.figure : t.figureSm;
+export function Money({ value, size = "lg", color, className }: { value: string; size?: "xl" | "lg" | "md"; color?: string; className?: string }) {
+  // "xl": the hero figure on finance-style screens. Its own lineHeight keeps
+  // Android from clipping the top of the digits.
+  const base = size === "xl" ? { ...t.figure, fontSize: 42, lineHeight: 50, letterSpacing: -1.4 } : size === "lg" ? t.figure : t.figureSm;
   const match = value.match(/^(.*?)([.,]\d{2})(\D*)$/);
   const style = [base as TextStyle, numeric, color ? { color } : null];
   if (!match) {

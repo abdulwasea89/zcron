@@ -36,17 +36,17 @@
 
     @variant light {
       /* Soft mint-grey canvas, white cards, black pill actions, green brand. */
-      --background: #ffffff;
+      --background: #f4f4f5;
       --foreground: #0d0d0d;
-      --surface: #f7f7f7;
+      --surface: #ffffff;
       --surface-foreground: var(--foreground);
-      --surface-secondary: #efefef;
+      --surface-secondary: #efeff1;
       --surface-secondary-foreground: var(--foreground);
-      --surface-tertiary: #e5e5e5;
+      --surface-tertiary: #e4e4e7;
       --surface-tertiary-foreground: var(--foreground);
       --muted: #5d5d5d;
-      --border: #e5e5e5;
-      --separator: #d4d4d4;
+      --border: #e9e9ec;
+      --separator: #d4d4d8;
       --accent: #7c4ddc;
       --accent-foreground: #ffffff;
       --accent-soft-foreground: var(--foreground);
@@ -63,7 +63,7 @@
       --lime: #e4d7fb;
       --field-background: var(--surface);
       --field-border: var(--border);
-      --default: #e5e5e5;
+      --default: #e4e4e7;
       --default-foreground: var(--foreground);
       --overlay: var(--surface);
       --segment: var(--surface);

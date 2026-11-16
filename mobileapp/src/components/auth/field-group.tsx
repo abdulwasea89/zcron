@@ -1,4 +1,5 @@
 import React, { forwardRef } from "react";
+import type { TextInputInstance } from "react-native";
 import {
   Pressable,
   TextInput,
@@ -83,7 +84,7 @@ interface FieldProps extends Omit<TextInputProps, "style"> {
  * nothing — the row grows to fit the message rather than shifting the fields
  * under it by a variable amount.
  */
-export const Field = forwardRef<TextInput, FieldProps>(function Field(
+export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
   { label, error, secure = false, trailing, onFocus, onBlur, ...props },
   ref,
 ) {
