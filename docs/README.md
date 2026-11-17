@@ -10,6 +10,7 @@ This directory contains project setup, architecture, operational notes and histo
 | Decisions | [Architecture decision records](adr/) |
 | Deployment and operations | [Backend deployment](backend-vercel-deployment.md), [assistant runbook](runbook/assistant.md), [inbox channels](runbook/inbox-social-channels.md) |
 | Product and design | [Feature audit](BLUEPRINT_AUDIT.md), [feature table](full-feature-table.md), [design guidelines](design-guideline.md) |
+| Product research | [Research reports and source data](research/), [reference PDFs](reference/) |
 | Backend inventories and research | [Feature reference](backend/FEATURE_REFERENCE.md), [delivery ledger](backend/FEATURE_DELIVERY_LEDGER.md), [strategy report](backend/STRATEGY_BLUEPRINT_MASTER_REPORT.md), [market report](backend/gym-market-30-product-report.md) |
 
 The [root README](../README.md) describes the application and quick start. The `archive/` directory contains older design material retained for reference.
