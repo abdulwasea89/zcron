@@ -4,6 +4,7 @@ import { Text } from "@/components/ui/text";
 import { router, Redirect } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
+import { PreviewStripeSheet, stripeDemoEnabled } from "@/components/preview-stripe-sheet";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import { JOIN_FLOW, flowPosition } from "@/lib/flow";
 import type { LoginResponse, PublicPlanOut } from "@/types/api";
 
 export default function JoinPay() {
-  const { orgCode, email, selectedPlanId, orgName, reset } = useJoinStore();
+  const { orgCode, email, signupToken, selectedPlanId, orgName, reset } = useJoinStore();
   const { setSession } = useAuthStore();
   const [plan, setPlan] = useState<PublicPlanOut | null>(null);
   const [promoCode, setPromoCode] = useState("");
@@ -24,6 +25,8 @@ export default function JoinPay() {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const isDark = useColorScheme() === "dark";
   const p = getPalette(isDark);
 
@@ -39,26 +42,27 @@ export default function JoinPay() {
   }, [orgCode, selectedPlanId]);
 
   useEffect(() => {
-    if (!orgCode || !email || !selectedPlanId) return;
+    if (!orgCode || !email || !selectedPlanId || !signupToken) return;
     let cancelled = false;
     setQuote(null);
     api.post<typeof quote>("/memberships/signup/quote", {
-      org_code: orgCode, email, plan_id: selectedPlanId, promo_code: promoCode.trim() || null,
+      org_code: orgCode, email, signup_token: signupToken, plan_id: selectedPlanId, promo_code: promoCode.trim() || null,
     }).then((result) => {
       if (!cancelled) { setQuote(result); setQuoteError(null); }
     }).catch((e) => {
       if (!cancelled) { setQuoteError((e as ApiError).message); setQuote(null); }
     });
     return () => { cancelled = true; };
-  }, [orgCode, email, selectedPlanId, promoCode]);
+  }, [orgCode, email, signupToken, selectedPlanId, promoCode]);
 
-  if (!orgCode || !email || !selectedPlanId) {
+  if (!orgCode || !email || !selectedPlanId || !signupToken) {
     // Declarative: navigating imperatively during render crashes before the
     // root navigator mounts (e.g. on a deep link or restored session).
     return <Redirect href="/(auth)/register/org-code" />;
   }
 
   const handlePay = async () => {
+    if (stripeDemoEnabled) { setPreviewOpen(true); return; }
     setError(null);
     setLoading(true);
     try {
@@ -67,6 +71,7 @@ export default function JoinPay() {
         {
           org_code: orgCode,
           email,
+          signup_token: signupToken,
           plan_id: selectedPlanId,
           promo_code: promoCode.trim() || null,
           payment_token: "tok_stub",
@@ -110,7 +115,7 @@ export default function JoinPay() {
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/pay")}
       footer={
         <Button size="lg" loading={loading} disabled={!quote} onPress={handlePay}>
-          {amount ? (quote?.total === 0 ? "Activate membership" : `Pay ${amount}`) : "Loading total…"}
+          {amount ? (stripeDemoEnabled ? `Simulate payment · ${amount}` : quote?.total === 0 ? "Activate membership" : `Pay ${amount}`) : "Loading total…"}
         </Button>
       }
     >
@@ -119,7 +124,10 @@ export default function JoinPay() {
           <Alert type="error" message={error} onDismiss={() => setError(null)} />
         </View>
       ) : null}
+      {notice ? <View className="mb-5"><Alert type="info" message={notice} onDismiss={() => setNotice(null)} /></View> : null}
       {quoteError ? <View className="mb-5"><Alert type="error" message={quoteError} onDismiss={() => setQuoteError(null)} /></View> : null}
+      <PreviewStripeSheet open={previewOpen} onClose={() => setPreviewOpen(false)} kind="payment"
+        onComplete={() => setNotice("Simulation complete. No payment was made and your membership has not changed.")} />
 
       <View className="gap-3 rounded-xl bg-surface p-5">
         <View className="flex-row items-center justify-between">

@@ -21,8 +21,8 @@ async def _provision_gym(client, *, owner_email="owner@g.com"):
         "full_name": "Alex", "email": owner_email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": owner_email,
         "details": {"name": "Iron Pulse Boxing", "default_currency": "USD"},
         "tier": "pro"})
@@ -49,9 +49,10 @@ async def _signup_member(client, org_code, plan_id, email) -> dict:
     r = await client.post("/api/v1/memberships/signup/set-password",
                           json={"org_code": org_code, "email": email, "password": MEMBER_PWD})
     member_id = r.json()["member_id"]
+    signup_token = r.json()["signup_token"]
     r = await client.post("/api/v1/memberships/signup/pay",
                           headers={"Idempotency-Key": str(uuid.uuid4())},
-                          json={"org_code": org_code, "email": email, "plan_id": plan_id})
+                          json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": signup_token})
     body = r.json()
     return {"member_id": member_id, "org_id": body["organization_id"]}
 

@@ -59,12 +59,12 @@ class GymDetails(BaseModel):
 class RegisterGymRequest(BaseModel):
     """Complete owner registration: gym details + tier + (stub) card token.
 
-    The owner must already exist and be email-verified (from /auth/register +
-    /auth/verify-email). Identified by email here; in production the in-progress
-    registration would be tied to a short-lived token.
+    The owner must be signed in and email-verified (/auth/register +
+    /auth/verify-email return that session). The owner is taken from the
+    session; ``owner_email`` is optional and must match it.
     """
 
-    owner_email: EmailStr
+    owner_email: EmailStr | None = None  # optional; must match the signed-in owner
     details: GymDetails
     tier: SaasTier
     payment_token: str = "tok_stub"  # Stripe-hosted card token in production

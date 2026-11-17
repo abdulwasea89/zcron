@@ -18,7 +18,7 @@ import type { SignupSetPasswordOut } from "@/types/api";
 export default function SetPassword() {
   // Joining another gym from the gym switcher: the account (and password) already exists.
   const signedIn = useAuthStore((st) => Boolean(st.accessToken));
-  const { orgCode, email, referralCode, setMemberId } = useJoinStore();
+  const { orgCode, email, referralCode, setMemberId, setSignupToken } = useJoinStore();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -61,6 +61,7 @@ export default function SetPassword() {
         referral_code: referralCode || undefined,
       });
       setMemberId(res.member_id);
+      setSignupToken(res.signup_token);
       // Approval gyms: nothing to pay until the gym says yes.
       if (res.member_status === "pending_approval") router.replace("/(auth)/join/waiting");
       else router.push("/(auth)/join/pick-plan");

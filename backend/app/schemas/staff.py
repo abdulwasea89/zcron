@@ -43,6 +43,8 @@ class StaffInviteRedeem(BaseModel):
     code: str = Field(min_length=1, max_length=256)
     full_name: str
     password: str
+    # Required when the email already has an account with two-step sign-in.
+    mfa_code: str | None = None
 
     @field_validator("code")
     @classmethod

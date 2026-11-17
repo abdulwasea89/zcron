@@ -1,9 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 import { BRAND, SUPPORT_EMAIL } from "@/lib/site";
+import { Logo } from "@/components/public/Logo";
 
 const NAV = [
   { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
 ];
@@ -16,45 +19,67 @@ const LEGAL = [
   { href: "/contact", label: "Contact" },
 ];
 
-/** Frame for the logged-out marketing and legal pages. */
-export function PublicShell({ children }: { children: ReactNode }) {
+/**
+ * Frame for the logged-out marketing and legal pages. `dark` pins the landing
+ * page to the dark palette whatever theme is chosen; `signedIn` swaps the
+ * log-in buttons for a way back to the dashboard.
+ */
+export function PublicShell({ children, dark = false, signedIn = false }: { children: ReactNode; dark?: boolean; signedIn?: boolean }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className={`flex min-h-dvh flex-col bg-background text-foreground ${dark ? "dark landing" : ""}`}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-5 lg:px-10">
-          <Link href="/" className="font-display text-2xl leading-none tracking-tight">
-            {BRAND}
+      <Link
+        href="/pricing"
+        className="landing-announce group flex items-center justify-center gap-2 px-4 py-2 text-center text-[13px] text-foreground/90 transition-colors hover:text-foreground"
+      >
+        <span>Members pay your gym directly, into your own Stripe account. See pricing</span>
+        <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </Link>
+      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-8 px-5 lg:px-8">
+          <Link href="/" aria-label={`${BRAND} home`} className="shrink-0">
+            <Logo />
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="rounded-md px-3 py-1.5 text-[15px] text-foreground/80 transition-colors hover:text-foreground"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <Link
-              href="/login"
-              className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/register"
-              className="inline-flex h-8 items-center rounded-full bg-brand px-3.5 text-sm font-medium text-brand-foreground transition hover:brightness-110"
-            >
-              Register your gym
-            </Link>
+          <div className="ml-auto flex items-center gap-2.5">
+            {signedIn ? (
+              <Link
+                href="/app"
+                className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition hover:opacity-90"
+              >
+                Open dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="inline-flex h-9 items-center rounded-full border border-foreground/30 px-4 text-sm font-medium transition-colors hover:border-foreground/70"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  className="hidden h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition hover:opacity-90 sm:inline-flex"
+                >
+                  Register your gym
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -64,9 +89,9 @@ export function PublicShell({ children }: { children: ReactNode }) {
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-5 py-10 sm:flex-row sm:items-start sm:justify-between lg:px-10">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-10 sm:flex-row sm:items-start sm:justify-between lg:px-10">
           <div className="max-w-xs">
-            <p className="font-display text-xl tracking-tight">{BRAND}</p>
+            <Logo />
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               Memberships, payments, staff, and payroll for independent gyms, on the web and on your phone.
             </p>
@@ -84,7 +109,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
         </div>
-        <div className="mx-auto max-w-[1240px] px-5 pb-8 text-xs text-muted-foreground lg:px-10">
+        <div className="mx-auto max-w-[1280px] px-5 pb-8 text-xs text-muted-foreground lg:px-8">
           © {new Date().getFullYear()} {BRAND}
         </div>
       </footer>

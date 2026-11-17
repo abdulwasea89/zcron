@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { ListToolbar } from "@/components/ListToolbar";
 import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/components/Table";
@@ -125,7 +126,13 @@ export default function AttendancePage() {
   const [feedSearch, setFeedSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [lastCheckIn, setLastCheckIn] = useState<{ name: string; res: CheckInOut } | null>(null);
+  // A finished check-in is announced as a toast, not a banner that pushes the
+  // roster down: the desk keeps scanning while the result floats in the corner.
+  const setLastCheckIn = useCallback(({ name, res }: { name: string; res: CheckInOut }) => {
+    toast.custom((id) => <CheckInReceipt name={name} res={res} onDismiss={() => toast.dismiss(id)} />, {
+      duration: res.access_warning ? 10000 : 5000,
+    });
+  }, []);
   const [scanning, setScanning] = useState(false);
   const [cardUid, setCardUid] = useState("");
   const [cardBusy, setCardBusy] = useState(false);
@@ -363,7 +370,7 @@ export default function AttendancePage() {
         setBusyId(null);
       }
     },
-    [online, loadToday, loadSummary],
+    [online, loadToday, loadSummary, setLastCheckIn],
   );
 
   const onCardCheckIn = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
@@ -386,7 +393,7 @@ export default function AttendancePage() {
     } finally {
       setCardBusy(false);
     }
-  }, [cardUid, online, cardBusy, loadToday, loadSummary]);
+  }, [cardUid, online, cardBusy, loadToday, loadSummary, setLastCheckIn]);
 
   const saveCard = useCallback(async (memberId: string) => {
     const uid = assignUid.trim();
@@ -517,9 +524,6 @@ export default function AttendancePage() {
         </div>
       )}
 
-      {lastCheckIn && (
-        <div className="mb-5"><CheckInReceipt name={lastCheckIn.name} res={lastCheckIn.res} onDismiss={() => setLastCheckIn(null)} /></div>
-      )}
 
       <ListToolbar
         tabs={[
@@ -616,8 +620,8 @@ function CheckInReceipt({
   const who = name || res.member_name || "member";
   const showBadges = res.payment_due || res.birthday_today || res.at_risk;
   return (
-    <Card className={`animate-slide-up overflow-hidden ${res.access_warning ? "border-warning-border" : "border-success-border"}`}>
-      <div className={`flex items-start gap-3.5 px-5 py-4 ${res.access_warning ? "bg-warning-bg" : "bg-success-bg"}`}>
+    <Card className={`w-[min(380px,calc(100vw-32px))] overflow-hidden shadow-xl ${res.access_warning ? "border-warning-border" : "border-success-border"}`}>
+      <div className={`flex items-start gap-3 px-4 py-3.5 ${res.access_warning ? "bg-warning-bg" : "bg-success-bg"}`}>
         <span className="relative shrink-0">
           <Avatar name={who} size="md" />
           <span className={`absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 text-white ${res.access_warning ? "border-[var(--warning-bg)] bg-warning" : "border-[var(--success-bg)] bg-success"}`}>
@@ -625,7 +629,7 @@ function CheckInReceipt({
           </span>
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold text-foreground">{res.access_warning ? `Visit logged for ${who} — review access` : `Checked in ${who}`}</p>
+          <p className="text-[13px] font-semibold text-foreground">{res.access_warning ? `Visit logged for ${who} — review access` : `Checked in ${who}`}</p>
           {res.hint && (
             <p className="mt-1 text-[12.5px] font-medium text-foreground/90">{res.hint}</p>
           )}

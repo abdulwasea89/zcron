@@ -16,6 +16,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ListToolbar } from "@/components/ListToolbar";
+import { ExportMenu } from "@/components/ExportMenu";
+import { downloadTablePdf } from "@/lib/pdf-table";
 import { ListFilterSheet } from "@/components/ListFilterSheet";
 import { FieldSelect, NONE } from "@/components/FieldSelect";
 import { SelectItem } from "@/components/ui/select";
@@ -50,6 +52,7 @@ export default function PaymentsPage() {
   const [exportFrom, setExportFrom] = useState(() => new Date().toISOString().slice(0, 7) + "-01");
   const [exportTo, setExportTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [refundFor, setRefundFor] = useState<PaymentOut | null>(null);
+  const [showAccounting, setShowAccounting] = useState(false);
   const [disputes, setDisputes] = useState<StripeDispute[]>([]);
   const [disputesError, setDisputesError] = useState("");
   const [disputeFor, setDisputeFor] = useState<StripeDispute | null>(null);
@@ -70,7 +73,7 @@ export default function PaymentsPage() {
     try {
       setDisputes(await api.get<StripeDispute[]>("/finance/disputes"));
     } catch {
-      setDisputesError("Could not load Stripe disputes. Check the gym’s Stripe connection and try again.");
+      setDisputesError("Stripe disputes are unavailable. Check the gym’s Stripe connection.");
     }
   }
 
@@ -161,28 +164,74 @@ export default function PaymentsPage() {
     URL.revokeObjectURL(url);
   }
 
+  function exportFilteredPdf() {
+    const totals = new Map<string, number>();
+    for (const p of filtered) totals.set(p.currency, (totals.get(p.currency) ?? 0) + p.amount - p.refunded_amount);
+    downloadTablePdf({
+      title: "Payments",
+      subtitle: `${filtered.length} payment${filtered.length === 1 ? "" : "s"}${method !== "all" ? ` · ${titleCase(method.replaceAll("_", " "))}` : ""}${q ? ` · matching “${search.trim()}”` : ""}`,
+      columns: [
+        { label: "Date", weight: 1 },
+        { label: "Kind", weight: 1.2 },
+        { label: "Method", weight: 1.2 },
+        { label: "Status", weight: 1.2 },
+        { label: "Amount", weight: 1, align: "right" },
+        { label: "Refunded", weight: 1, align: "right" },
+        { label: "Payment ID", weight: 2.4 },
+      ],
+      rows: filtered.map((p) => [
+        (p.paid_at || p.created_at).slice(0, 10),
+        titleCase(p.kind),
+        titleCase((p.stripe_payment_method_type || p.method).replaceAll("_", " ")),
+        titleCase(p.status),
+        money(p.amount, p.currency),
+        p.refunded_amount > 0 ? money(p.refunded_amount, p.currency) : "—",
+        p.id,
+      ]),
+      footnotes: Array.from(totals, ([currency, total]) => `Net collected (${currency}): ${money(total, currency)}`),
+      filename: `gym-payments-${new Date().toISOString().slice(0, 10)}.pdf`,
+    });
+  }
+
+  const exportRangeValid = !!exportFrom && !!exportTo && exportTo >= exportFrom;
+
   return (
     <>
       <PageHeader
         title="Payments"
         subtitle="All money events for this gym — refunds are web-only"
-        action={<Button variant="secondary" disabled={filtered.length === 0} onClick={exportFilteredPayments}>Export filtered CSV</Button>}
+        action={
+          <ExportMenu
+            actions={[
+              { label: "Filtered payments", hint: `${filtered.length} rows as a spreadsheet`, format: "csv", onSelect: exportFilteredPayments, disabled: filtered.length === 0 },
+              { label: "Filtered payments", hint: "Printable ledger with totals", format: "pdf", onSelect: exportFilteredPdf, disabled: filtered.length === 0 },
+            ]}
+            extra={[{ label: "Accounting export…", hint: "Payments and refunds by date range", onSelect: () => setShowAccounting(true) }]}
+          />
+        }
       />
 
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
-      <section className="mb-5 border border-border" aria-label="Card disputes">
+      {disputes.length === 0 ? (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-2.5" aria-label="Card disputes">
+          <div className="flex min-w-0 items-center gap-2.5 text-[13px]">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${disputesError ? "bg-warning" : "bg-success"}`} aria-hidden="true" />
+            <span className="font-medium text-foreground">Card disputes</span>
+            <span className="truncate text-muted-foreground">{disputesError || "No open disputes from Stripe."}</span>
+          </div>
+          <Button variant="ghost" onClick={() => void loadDisputes()}>Refresh</Button>
+        </div>
+      ) : (
+      <section className="mb-5 rounded-lg border border-warning-border" aria-label="Card disputes">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
-            <h2 className="text-sm font-semibold">Card disputes</h2>
+            <h2 className="text-sm font-semibold">Card disputes <span className="ml-1 rounded-full bg-warning-bg px-1.5 py-px text-[11px] font-medium text-warning">{disputes.length}</span></h2>
             <p className="mt-0.5 text-xs text-muted-foreground">Review evidence deadlines and respond through the gym’s Stripe account.</p>
           </div>
           <Button variant="secondary" onClick={() => void loadDisputes()}>Refresh</Button>
         </div>
-        {disputesError ? <div className="p-4"><Alert>{disputesError}</Alert></div> : disputes.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-muted-foreground">No recent Stripe disputes found.</p>
-        ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto px-4 pt-3">
             <table className={TABLE}>
               <thead><tr className={THEAD_ROW}>
                 <th className={`${TH} ${CELL_FIRST}`}>Opened</th>
@@ -201,16 +250,18 @@ export default function PaymentsPage() {
                     <div><Badge tone={statusTone(dispute.status)}>{titleCase(dispute.status.replaceAll("_", " "))}</Badge></div>
                     {dispute.evidence_due_by && <div className="mt-1 text-xs text-muted-foreground">Due {new Date(dispute.evidence_due_by * 1000).toLocaleDateString()}</div>}
                   </td>
-                  <td className={`${TD} ${CELL_LAST} py-2.5 text-right`}>
-                    {dispute.payment_id && <a className="mr-3 text-xs font-medium text-brand hover:underline" href={`/api/download/finance/payments/${encodeURIComponent(dispute.payment_id)}/evidence.zip`}>Payment evidence</a>}
-                    {canRespond && <Button variant="secondary" onClick={() => setDisputeFor(dispute)}>Respond</Button>}
+                  <td className={`${TD} ${CELL_LAST} py-2.5`}>
+                    <div className="flex items-center justify-end gap-1">
+                      {dispute.payment_id && <a className={ROW_ACTION} href={`/api/download/finance/payments/${encodeURIComponent(dispute.payment_id)}/evidence.zip`}>Evidence</a>}
+                      {canRespond && <Button variant="secondary" onClick={() => setDisputeFor(dispute)}>Respond</Button>}
+                    </div>
                   </td>
                 </tr>;
               })}</tbody>
             </table>
           </div>
-        )}
       </section>
+      )}
 
       <Sheet open={!!disputeFor} onOpenChange={(open) => { if (!open) setDisputeFor(null); }}>
         <SheetContent>
@@ -224,13 +275,25 @@ export default function PaymentsPage() {
 
       {/* A refund is work you do against the ledger behind this sheet, so it rides
           in a sheet: the payments table stays in view while you fill it in. */}
-      <section className="mb-5 flex flex-wrap items-end gap-3 border border-border p-4" aria-label="Accounting export">
-        <Input type="date" label="Accounting export from" value={exportFrom} onChange={(event) => setExportFrom(event.target.value)} />
-        <Input type="date" label="Through" value={exportTo} min={exportFrom} onChange={(event) => setExportTo(event.target.value)} />
-        <Button variant="secondary" disabled={!exportFrom || !exportTo || exportTo < exportFrom} onClick={() => window.location.assign(`/api/download/finance/payments.csv?date_from=${exportFrom}&date_to=${exportTo}`)}>Download accounting CSV</Button>
-        <Button variant="secondary" disabled={!exportFrom || !exportTo || exportTo < exportFrom} onClick={() => window.location.assign(`/api/download/finance/refunds.csv?date_from=${exportFrom}&date_to=${exportTo}`)}>Download refunds CSV</Button>
-        <p className="w-full text-xs text-muted-foreground">Uses the gym’s timezone. Refund columns show lifetime totals for each payment; this export is a current ledger snapshot.</p>
-      </section>
+      <Sheet open={showAccounting} onOpenChange={setShowAccounting}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Accounting export</SheetTitle>
+            <SheetDescription>Ledger snapshot for your bookkeeper, in the gym’s timezone.</SheetDescription>
+          </SheetHeader>
+          <SheetBody className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Input type="date" label="From" labelVariant="sentence" value={exportFrom} onChange={(event) => setExportFrom(event.target.value)} />
+              <Input type="date" label="Through" labelVariant="sentence" value={exportTo} min={exportFrom} onChange={(event) => setExportTo(event.target.value)} />
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">Refund columns show lifetime totals for each payment.</p>
+          </SheetBody>
+          <SheetFooter>
+            <Button variant="secondary" disabled={!exportRangeValid} onClick={() => window.location.assign(`/api/download/finance/refunds.csv?date_from=${exportFrom}&date_to=${exportTo}`)}>Refunds CSV</Button>
+            <Button disabled={!exportRangeValid} onClick={() => window.location.assign(`/api/download/finance/payments.csv?date_from=${exportFrom}&date_to=${exportTo}`)}>Payments CSV</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
       <Sheet open={!!refundFor} onOpenChange={(open) => { if (!open) setRefundFor(null); }}>
         <SheetContent>
           <SheetHeader className="flex items-start justify-between gap-4">
@@ -326,21 +389,23 @@ export default function PaymentsPage() {
                     <td className={`${TD} ${CELL} py-2.5`}>
                       <Badge tone={statusTone(p.status)}>{titleCase(p.status)}</Badge>
                     </td>
-                    <td className={`${TD} ${CELL_LAST} py-2.5 text-right`}>
-                      <button type="button" className="mr-3 text-xs font-medium text-brand hover:underline" onClick={() => { void navigator.clipboard.writeText(p.id).then(() => toast.success("Payment ID copied.")).catch(() => toast.error("Could not copy payment ID.")); }}>Copy ID</button>
-                      <a href={`/api/download/finance/payments/${encodeURIComponent(p.id)}/evidence.zip`} className="mr-3 text-xs font-medium text-brand hover:underline" aria-label={`Download evidence for payment ${p.id}`}>Evidence</a>
-                      {p.method === "card" && ["pending", "failed"].includes(p.status) && <button type="button"
-                        className="mr-3 text-xs font-medium text-brand hover:underline disabled:opacity-50"
-                        disabled={checkingPayment !== null} onClick={() => void verifyPayment(p)}
-                        aria-label={`Verify payment ${p.id} with Stripe`}>
-                        {checkingPayment === p.id ? "Checking…" : "Check status"}
-                      </button>}
-                      {refundable(p) && (
-                        <Button variant="ghost" onClick={() => setRefundFor(p)}>
-                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
-                          Refund
-                        </Button>
-                      )}
+                    <td className={`${TD} ${CELL_LAST} py-2`}>
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                        <button type="button" className={ROW_ACTION} onClick={() => { void navigator.clipboard.writeText(p.id).then(() => toast.success("Payment ID copied.")).catch(() => toast.error("Could not copy payment ID.")); }}>Copy ID</button>
+                        <a href={`/api/download/finance/payments/${encodeURIComponent(p.id)}/evidence.zip`} className={ROW_ACTION} aria-label={`Download evidence for payment ${p.id}`}>Evidence</a>
+                        {p.method === "card" && ["pending", "failed"].includes(p.status) && <button type="button"
+                          className={ROW_ACTION}
+                          disabled={checkingPayment !== null} onClick={() => void verifyPayment(p)}
+                          aria-label={`Verify payment ${p.id} with Stripe`}>
+                          {checkingPayment === p.id ? "Checking…" : "Check status"}
+                        </button>}
+                        {refundable(p) && (
+                          <button type="button" className={`${ROW_ACTION} text-danger hover:bg-danger-bg hover:text-danger`} onClick={() => setRefundFor(p)}>
+                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
+                            Refund
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -352,6 +417,10 @@ export default function PaymentsPage() {
     </>
   );
 }
+
+/** Compact text action used in table rows, so every row keeps one height. */
+const ROW_ACTION =
+  "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50";
 
 const DISPUTE_FIELDS = [
   ["customer_name", "Customer name"],

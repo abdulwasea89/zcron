@@ -37,7 +37,7 @@ from app.core.constants import (
     VerificationPurpose,
 )
 from app.core.rate_limit import rate_limiter
-from app.core.security import hash_password, now_utc, verify_password
+from app.core.security import SIGNUP, create_signup_token, hash_password, now_utc, safe_decode, verify_password
 from app.core.industry import MoneyMode, get_industry
 from app.integrations.email import send_email_safe as send_email
 from app.integrations.push import send_push
@@ -106,6 +106,24 @@ async def _member_for(session: AsyncSession, org_id: str, user_id: str) -> Organ
             )
         )
     ).scalar_one_or_none()
+
+
+def issue_signup_token(member: OrganizationMember) -> str:
+    return create_signup_token(user_id=member.user_id, org_id=member.organization_id, member_id=member.id)
+
+
+def require_signup_token(token: str | None, *, org_id: str) -> tuple[str, str]:
+    """Return (user_id, member_id) from a valid signup token for this gym.
+
+    The quote and pay steps are unauthenticated, so the account they act on
+    comes from this token, never from the email in the request body.
+    """
+
+    payload = safe_decode(token or "")
+    if (not payload or payload.get("type") != SIGNUP or payload.get("org_id") != org_id
+            or not payload.get("sub") or not payload.get("member_id")):
+        raise HTTPException(status_code=401, detail="Your signup session expired. Please start again.")
+    return payload["sub"], payload["member_id"]
 
 
 async def _active_member_count(session: AsyncSession, org_id: str) -> int:
@@ -235,10 +253,16 @@ async def set_password(
 
         referred_by = await validate_code(session, org_id=org.id, code=referral_code)
 
-    # The email must have a consumed verification for this org.
     user = (
         await session.execute(select(User).where(User.email == email.lower()))
     ).scalar_one_or_none()
+    # Creating or claiming an account needs proof of the email: a code for
+    # this gym consumed in the verify step just before (Security Rule #6).
+    # An existing verified account proves itself with its password below.
+    if (user is None or not user.email_verified) and not await verif.has_recent_consumed(
+        session, email=email, purpose=VerificationPurpose.EMAIL_VERIFY, organization_id=org.id,
+    ):
+        raise HTTPException(status_code=403, detail="Verify your email first.")
     if user is None:
         await auth_service.validate_password_or_raise(password)
         user = User(
@@ -256,6 +280,13 @@ async def set_password(
             raise HTTPException(
                 status_code=401,
                 detail="This email already has an Acron account. Enter that account's password to join.",
+            )
+        if user.email_verified and user.mfa_enabled:
+            # Joining continues with tokens; an MFA account must sign in
+            # with its second factor first and join from inside the app.
+            raise HTTPException(
+                status_code=401,
+                detail="This account uses two-step sign-in. Log in first, then join this gym from the app.",
             )
         if not user.email_verified:
             await auth_service.validate_password_or_raise(password)
@@ -351,6 +382,13 @@ async def redeem_invite(
             raise HTTPException(
                 status_code=401,
                 detail="This email already has an Acron account. Enter that account's password to accept the invite.",
+            )
+        if user.mfa_enabled:
+            # Accepting continues to a session (pay step), so an account with
+            # two-step sign-in must log in with its second factor instead.
+            raise HTTPException(
+                status_code=401,
+                detail="This account uses two-step sign-in. Log in first, then accept the invite from the app.",
             )
     else:
         # Shell account created by the invite itself: claiming sets the password.
@@ -757,6 +795,7 @@ async def pay_and_activate(
     email: str,
     plan_id: str,
     idempotency_key: str,
+    signup_token: str,
     promo_code: str | None = None,
     ip: str | None = None,
 ) -> LoginResponse:
@@ -768,42 +807,27 @@ async def pay_and_activate(
     """
 
     org = await _org_by_code(session, org_code)
-    user = (
-        await session.execute(select(User).where(User.email == email.lower()))
-    ).scalar_one_or_none()
-    if user is None:
-        raise HTTPException(status_code=404, detail="Account not found.")
-    member = await _member_for(session, org.id, user.id)
-    if member is None:
-        raise HTTPException(status_code=404, detail="Membership not found.")
+    user_id, member_id = require_signup_token(signup_token, org_id=org.id)
+    user = await session.get(User, user_id)
+    member = await session.get(OrganizationMember, member_id)
+    if (user is None or member is None or member.user_id != user.id or member.organization_id != org.id
+            or user.email != email.lower()):
+        raise HTTPException(status_code=401, detail="Your signup session expired. Please start again.")
     if member.member_status == MemberStatus.PENDING_APPROVAL:
         raise HTTPException(status_code=403, detail="Awaiting admin approval before payment.")
+    # Only the authenticated, unbanned member may replay a completed signup.
+    if member.role != Role.MEMBER or member.banned:
+        raise HTTPException(status_code=409, detail="Please log in to manage this membership.")
 
-    plan = await session.get(MembershipPlan, plan_id)
-    if plan is None or plan.organization_id != org.id:
-        raise HTTPException(status_code=404, detail="Plan not found.")
-
-    # Enforce the SaaS-tier member cap (Section 3.1). A member who already holds
-    # a seat (renewal / re-activation) does not count against the cap again.
-    if org.member_cap is not None and member.member_status not in {
-        MemberStatus.ACTIVE, MemberStatus.GRACE, MemberStatus.FROZEN
-    }:
-        if await _active_member_count(session, org.id) >= org.member_cap:
-            raise HTTPException(
-                status_code=402,
-                detail="This gym has reached its member capacity. Please contact the gym.",
-            )
-
-    # Claim idempotency (Section 13.3). Replays return the cached result.
-    endpoint = "POST /memberships/pay"
     claim = await idempotency_service.claim(
-        session, key=idempotency_key, endpoint=endpoint,
+        session, key=idempotency_key, endpoint="POST /memberships/pay",
         body={"org_code": org_code, "email": email, "plan_id": plan_id,
               "promo_code": promo_code.strip().upper() if promo_code else None},
         organization_id=org.id, user_id=user.id,
     )
     if not claim.claimed:
-        # Already processed: re-issue a session for the (now active) member.
+        if member.member_status != MemberStatus.ACTIVE:
+            raise HTTPException(status_code=409, detail="Please log in to manage this membership.")
         access, refresh = await auth_service.create_session(
             session, user=user, org_id=org.id, role=Role.MEMBER, ip=ip
         )
@@ -811,6 +835,20 @@ async def pay_and_activate(
             access_token=access, refresh_token=refresh, organization_id=org.id,
             role=Role.MEMBER.value, member_status=member.member_status.value,
             user=auth_service.login_user_payload(user, org.id, Role.MEMBER, member),
+        )
+
+    if member.member_status not in {MemberStatus.PENDING_PAYMENT, MemberStatus.EXPIRED}:
+        raise HTTPException(status_code=409, detail="Please log in to manage this membership.")
+
+    plan = await session.get(MembershipPlan, plan_id)
+    if (plan is None or plan.organization_id != org.id or plan.status != PlanStatus.PUBLISHED
+            or plan.visibility != PlanVisibility.PUBLIC):
+        raise HTTPException(status_code=404, detail="Plan not found.")
+
+    if org.member_cap is not None and await _active_member_count(session, org.id) >= org.member_cap:
+        raise HTTPException(
+            status_code=402,
+            detail="This gym has reached its member capacity. Please contact the gym.",
         )
 
     quote = await quote_member_payment(

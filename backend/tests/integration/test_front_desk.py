@@ -25,8 +25,8 @@ async def _provision_gym(client, *, owner_email="owner@fd.com"):
         "full_name": "Alex", "email": owner_email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": owner_email,
         "details": {"name": "Iron Pulse Boxing", "default_currency": "USD"},
         "tier": "pro"})

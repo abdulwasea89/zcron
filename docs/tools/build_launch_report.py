@@ -196,19 +196,19 @@ S.append(P("<b>Verdict: Acron is feature-rich but not launch-ready.</b> The web 
            "priorities in <i>docs/V1_GYM_ADMIN_PLAN.md</i> are implemented and tested, and the public site, member "
            "timeline, payroll outputs, analytics comparisons and assistant citations have since been built. What stops a "
            "launch is mostly (a) money and messaging never having been run against live providers, (b) no production "
-           "infrastructure, and (c) the mobile app breaking two core member journeys: <b>renewing an expired "
-           "membership</b> and <b>uploading a cash receipt</b>."))
+           "infrastructure, and (c) mobile gaps such as push notifications, the gym switcher and store setup. "
+           "Members can now <b>renew by card</b> and <b>upload a cash receipt</b> in the app."))
 S.append(P("Readiness by surface", "h2"))
 S.append(grid(["Surface", "Readiness", "Summary"], [
-    ["<b>Backend API</b>", "PARTIAL", "Broad, tested business logic (over 680 tests, idempotency, audit, tenancy). Missing: renewal payment for expired members, push-token storage, object storage. Stripe, email and SMS never run live."],
-    ["<b>Web portal</b>", "PARTIAL", "Strongest surface: about 40 admin pages plus a public site (legal text needs review). Missing: role-aware navigation. Must remove: scratch page, half-built retail."],
-    ["<b>Mobile app</b>", "MISSING", "Registration, signup, login, classes, cash logging and approvals work. Blockers: expired-member renewal and receipt upload lead to a read-only screen; push never reaches a device; no gym switcher; not configured for the App Store or Play Store."],
+    ["<b>Backend API</b>", "PARTIAL", "Broad, tested business logic (over 680 tests, idempotency, audit, tenancy). Missing: push-token storage, object storage. Stripe, email and SMS never run live."],
+    ["<b>Web portal</b>", "PARTIAL", "Strongest surface: about 40 admin pages plus a public site (legal text needs review). Missing: role-aware navigation. Must hide: half-built retail."],
+    ["<b>Mobile app</b>", "MISSING", "Registration (now Stripe-hosted checkout), signup, login, renewal by card, receipt upload, classes, cash logging and approvals work. Blockers: push never reaches a device; no gym switcher; not configured for the App Store or Play Store."],
     ["<b>Infrastructure</b>", "MISSING", "infra/prod is empty. No proven Postgres + RLS deployment, workers, backups, staging or error monitoring. Uploaded files are stored as database blobs."],
 ], [30 * mm, 22 * mm, W - 52 * mm], status_col=1))
 S.append(P("Top 10 launch blockers", "h2"))
 S.append(grid(["#", "Blocker", "Surface", "Why it blocks launch"], [
-    ["1", "Expired members cannot renew by card", "Mobile + API", "“Pay now” opens payment history. The only member payment endpoint accepts <i>pending_payment</i> accounts only (" + code("memberships_service.py") + "). Revenue leaks at every renewal not on auto-renew."],
-    ["2", "No receipt upload screen", "Mobile", "The cash-path walkthrough in the spec cannot happen. The API (" + code("POST /receipts/upload") + ") exists, but no screen calls it."],
+    ["1", "Member card payments never run live", "Mobile + API", "Renewal by card is built (Stripe payment sheet on the gym's account, confirmed with Stripe, extends running terms) but has not been run with real keys. Mobile member signup still sends a stub card."],
+    ["2", "Receipts need staff review capacity", "Mobile + Web", "Members upload receipts from the app; every receipt waits for staff to confirm the transfer, so someone must work the review queue daily."],
     ["3", "Push notifications never delivered", "Mobile + API", "The app never requests an Expo token and the backend has no column to store one, so " + code("integrations/push.py") + " always falls back to the log stub."],
     ["4", "Stripe never run end to end", "API + Web", "SaaS checkout, Connect onboarding, member payment, refunds, failed-payment grace, 3-D Secure and webhooks are all unverified with real keys."],
     ["5", "No production infrastructure", "Infra", "Postgres with RLS tested, Redis, Celery worker + beat, backups with a tested restore, staging, TLS and domain."],
@@ -216,7 +216,7 @@ S.append(grid(["#", "Blocker", "Surface", "Why it blocks launch"], [
     ["7", "Email and SMS not live", "API", "Verification codes, welcome, invoices and campaigns are untested with a real provider. Signup fails if the code never arrives."],
     ["8", "Mobile not store-ready", "Mobile", "No eas.json; the name, slug and scheme are “mobileapp”; no bundle ID or package; default icon and splash; no camera or photo permission strings."],
     ["9", "Legal pages need final details (public site now built)", "Web", "Landing, pricing, privacy, terms, refund and contact pages exist. Before launch: set the support email and legal entity, and have a lawyer review the text."],
-    ["10", "Unsafe leftovers", "Web", code("/app/scratch") + " is live; retail POS is half-built (the ledger says “Do not deploy”). A second workspace now stays locked until paid."],
+    ["10", "Unsafe leftovers", "Web", "Retail POS is half-built (the ledger says “Do not deploy”). The dev-only /scratch page has been deleted, and a second workspace now stays locked until paid."],
 ], [7.5 * mm, 39 * mm, 22 * mm, W - 68.5 * mm]))
 S.append(P("How to read this manual", "h2"))
 S.append(P("Each user journey in Section 4 starts with <b>why</b> the user goes through it, then shows a colour-coded "
@@ -250,10 +250,10 @@ S.append(P("Read this first. It is the order in which the journeys in Section 4 
 S.append(journey([("Owner registers + pays SaaS", "UNVERIFIED"), ("Setup checklist", "BUILT"),
                   ("Connect Stripe", "UNVERIFIED"), ("Create & publish plans", "BUILT"), ("Invite staff, import members", "BUILT"),
                   ("Members join + pay", "UNVERIFIED"), ("Daily ops: check-in, cash, classes", "BUILT"),
-                  ("Receipts & approvals", "PARTIAL"), ("Renewals & expiry", "MISSING"), ("Payroll & pay stubs", "BUILT")]))
+                  ("Receipts & approvals", "BUILT"), ("Renewals & expiry", "UNVERIFIED"), ("Payroll & pay stubs", "BUILT")]))
 S.append(Spacer(1, 8))
-S.append(P("The weakest link is <b>renewals</b>: members whose plan expires cannot pay in the app. The front of the "
-           "funnel (registration and signup) is built but has never been run against real Stripe and email."))
+S.append(P("Renewals now work in the app by card or receipt, but no card payment has been run against real Stripe keys yet. "
+           "The front of the funnel (registration and signup) is in the same state."))
 S.append(PageBreak())
 
 # ------------------------------------------------------------------ 4 flows
@@ -263,10 +263,10 @@ S += flow("Flow A — Register a gym", "Owner (new customer). Web " + code("/reg
           "This is how a gym becomes a paying tenant. It creates the organization, the owner account and the gym's org code that members later use to join. Nothing else in Acron works until it is done.",
           [("Find Acron and pricing", "Web", "BUILT", "Public landing, pricing, privacy, terms, refund and contact pages. Legal text awaits review."),
            ("Name, email, strong password", "Web + Mobile", "BUILT", "12+ chars, mixed case, numbers, symbols. Checked against Have I Been Pwned."),
-           ("Verify 6-digit email code", "Web + Mobile", "UNVERIFIED", "Code entry, expiry and resend are built. Delivery through a live email provider is not verified."),
+           ("Verify 6-digit email code", "Web + Mobile", "UNVERIFIED", "Verifying now signs the owner into the locked setup workspace (web previously bounced to login). Live email delivery not verified."),
            ("Enter gym details", "Web + Mobile", "BUILT", "Name, industry, address, country, timezone, currency, hours, logo, accent colour."),
            ("Choose tier", "Web + Mobile", "CHANGED", "Starter and Pro are self-serve. Enterprise is sales-assisted."),
-           ("Pay first month", "Web + Mobile", "UNVERIFIED", "Stripe-hosted Checkout; never run with real keys."),
+           ("Pay first month", "Web + Mobile", "UNVERIFIED", "Stripe-hosted Checkout on both web and mobile; the workspace unlocks only when Stripe confirms the payment. Never run with real keys."),
            ("Organization provisioned", "API", "BUILT", "Tenant org_id, unique org code, owner role."),
            ("Welcome email", "API", "UNVERIFIED", "Welcome logic exists; live sending unverified."),
            ("Add another gym", "Web", "BUILT", "Creates a locked workspace that unlocks only after Stripe-hosted checkout, the same as the first. Enterprise goes through sales.")])
@@ -368,14 +368,14 @@ S += flow("Flow J — Log in and status routing", "Returning member. Mobile",
            ("MFA / magic link / recovery", "Mobile", "BUILT", ""),
            ("Active → dashboard", "Mobile", "BUILT", ""),
            ("Grace → “payment due” banner", "Mobile", "BUILT", ""),
-           ("Expired → Payment Required screen", "Mobile", "PARTIAL", "Banner only; buttons lead nowhere useful (Flow K)."),
+           ("Expired → Payment Required screen", "Mobile", "BUILT", "Banner with Pay now (card renewal) and Upload receipt (Flow K)."),
            ("Frozen → pause / unfreeze", "Mobile", "BUILT", ""),
            ("Banned → blocked", "API", "BUILT", "")])
 S += flow("Flow K — Expired member renews (card or cash receipt)", "Member with expired or grace status. Mobile.",
-          "The journey the product pitch is built on. <b>Today it is broken on mobile.</b>",
+          "The journey the product pitch is built on: pay by card in the app, or prove a cash payment with a photo.",
           [("See expired banner", "Mobile", "BUILT", "Pay now / Upload receipt buttons."),
-           ("Tap “Pay now” → pay by card", "Mobile + API", "MISSING", "Opens payment history; no renewal payment endpoint."),
-           ("Tap “Upload receipt”", "Mobile", "MISSING", "No camera or gallery flow."),
+           ("Tap “Pay now” → pay by card", "Mobile + API", "UNVERIFIED", "Renew screen: choose a plan, pay in Stripe's payment sheet on the gym's account; the API confirms with Stripe and extends a running term (no overlap). Webhook completes it if the app closes."),
+           ("Tap “Upload receipt”", "Mobile", "BUILT", "Camera or photo library, plan choice, 10 MB check, JPEG instead of HEIC; duplicate warning shown."),
            ("OCR, duplicate & cross-checks", "API", "BUILT", "Local OCR, dHash, cross-checks."),
            ("Auto-approve at ≥ 95%", "API", "CHANGED", "Off by design; staff confirm every receipt."),
            ("Staff approves → reactivated", "Web + Mobile", "BUILT", ""),
@@ -447,17 +447,16 @@ web = [
     ["/app/settings (dialog), /app/account", "Owner / all", "Org, security, sessions, MFA", "BUILT", "Settings are scattered."],
     ["/app/companies, /invoices, /space", "Office vertical", "Companies, contracts, desks", "BUILT", "Not gym-critical."],
     ["/app/create-gym", "Owner", "Add another workspace", "BUILT", "Locked until paid through Stripe checkout; Enterprise via sales."],
-    ["/scratch", "—", "Dev page", "RISK", "Remove from production."],
 ]
 S.append(grid(["Route", "Who", "Purpose", "Status", "Gap"], web, [46 * mm, 22 * mm, 42 * mm, 21 * mm, W - 131 * mm], status_col=3))
 S.append(P("5.2 Mobile app screens", "h2"))
 mob = [
-    ["(auth)/register/* (7 steps)", "Owner", "Register gym + pay", "UNVERIFIED", "Live Stripe."],
+    ["(auth)/register/* (7 steps)", "Owner", "Register gym + pay", "UNVERIFIED", "Now pays on Stripe-hosted Checkout like web (was a stub card that could never charge). Run once with Stripe test keys."],
     ["(auth)/join/*", "Prospect", "Join a gym", "UNVERIFIED", "Live Stripe and email."],
     ["(auth)/login, mfa, magic-link, recover-codes, forgot-password, redeem", "All", "Access", "BUILT", ""],
-    ["(member)/dashboard", "Member", "Status, quick actions", "PARTIAL", "Pay now / Upload receipt lead to history."],
+    ["(member)/dashboard", "Member", "Status, quick actions", "BUILT", "Pay now opens card renewal; Upload receipt opens the camera flow."],
     ["(member)/classes", "Member", "Book / cancel", "BUILT", "No waitlist state."],
-    ["(member)/payments", "Member", "History", "PARTIAL", "Read-only."],
+    ["(member)/payments", "Member", "History", "BUILT", "History; paying happens on Renew."],
     ["(member)/membership-pause, membership-change", "Member", "Pause / change plan", "BUILT", ""],
     ["(member)/onboarding, profile", "Member", "Profile, emergency contact", "BUILT", ""],
     ["(staff)/dashboard, shift", "Trainer, FD", "Clock in/out, tasks, metrics", "BUILT", ""],
@@ -466,8 +465,8 @@ mob = [
     ["(admin)/dashboard, approvals, tasks, gym-status", "Owner, Mgr", "Quick actions", "BUILT", ""],
     ["gym-settings/stripe, rotate-code", "Owner", "Stripe Connect, code rotation", "CHANGED", "Spec says web-only."],
     ["notifications", "All", "In-app notification centre", "BUILT", "No device push."],
-    ["Receipt upload (camera / gallery)", "Member", "Prove offline payment", "MISSING", "API ready."],
-    ["Payment Required / renew by card", "Member", "Renew expired plan", "MISSING", "Needs an API endpoint."],
+    ["(member)/upload-receipt", "Member", "Prove offline payment", "BUILT", "Camera or photos; staff confirm before renewal."],
+    ["(member)/renew", "Member", "Renew by card", "UNVERIFIED", "Stripe payment sheet on the gym's account; run once with test keys."],
     ["Gym switcher", "Member, staff", "Multi-gym", "MISSING", "API ready."],
     ["Trainer schedule, PT log, pay history, advances", "Trainer", "Trainer self-service", "MISSING", "On web; not on mobile."],
     ["Store config, crash reporting", "—", "Release readiness", "MISSING", ""],
@@ -487,8 +486,8 @@ S.append(PageBreak())
 S.append(P("6. What to build before launch", "h1"))
 S.append(P("6.1 Launch blockers — with fix", "h2"))
 S.append(grid(["Area", "Work item", "Surface", "Rough size"], [
-    ["Renewals", "Renewal payment endpoint for active, grace and expired members + Payment Required screen", "API + Mobile", "3–4 days"],
-    ["Receipts", "Camera/gallery upload screen, status message, history", "Mobile", "2 days"],
+    ["Renewals", "Done. Remaining: run a card renewal with Stripe test keys; replace the stub card in mobile member signup", "Mobile", "1 day"],
+    ["Receipts", "Done. Remaining: move receipt images to object storage (see Storage)", "API", "—"],
     ["Push", "Register Expo tokens, store per device, send on payment, approval and reminders", "Mobile + API", "2–3 days"],
     ["Multi-gym", "Header gym switcher using the existing endpoints", "Mobile", "2 days"],
     ["Stripe", "Configure keys, webhooks, Customer Portal; run every money scenario in test mode", "API + Web", "3–5 days"],
@@ -497,7 +496,7 @@ S.append(grid(["Area", "Work item", "Surface", "Rough size"], [
     ["Messaging", "Live email provider; connect social inbox channels per the runbook", "API", "1–2 days"],
     ["Store release", "eas.json, IDs, icons, permission strings, privacy manifest, listings", "Mobile", "2 days + review"],
     ["Public site", "Done. Remaining: support email, legal entity, lawyer review of legal pages", "Web", "0.5 day"],
-    ["Clean-up", "Remove /scratch; feature-flag retail; role-aware sidebar", "Web", "1 day"],
+    ["Clean-up", "Feature-flag retail; role-aware sidebar", "Web", "1 day"],
     ["Monitoring", "Sentry on API, web and mobile; uptime check", "All", "1 day"],
 ], [24 * mm, W - 70 * mm, 24 * mm, 22 * mm]))
 S.append(P("6.2 Important but not blocking (first month after launch)", "h2"))
@@ -522,7 +521,7 @@ for t in ["<b>Agent drafts, human approves.</b> The assistant now works this way
     S.append(B(t))
 S.append(P("6.5 Suggested four-week path to first customers", "h2"))
 S.append(grid(["Week", "Focus", "Exit criteria"], [
-    ["1", "Mobile renewal + receipt upload, push tokens, remove scratch, role-aware sidebar", "An expired test member renews by card and by receipt on a real phone and gets a push."],
+    ["1", "Push tokens, mobile member signup on the payment sheet, role-aware sidebar", "An expired test member renews by card and by receipt on a real phone and gets a push."],
     ["2", "Stripe end to end, object storage, production + staging deploy, Sentry", "Every Stripe scenario passes in test mode; staging live on Postgres with RLS tests green."],
     ["3", "Gym switcher, store submission, legal review, live email, social inbox connections", "Store builds approved; a new owner can find, buy and set up Acron unaided."],
     ["4", "Walkthroughs per role on staging, fix findings, onboard 3–5 pilot gyms", "Each role completes its flows without help; pilots take real member payments."],

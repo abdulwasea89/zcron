@@ -44,6 +44,7 @@ from app.models.plan import MembershipPlan
 from app.models.subscription import Subscription
 from app.models.user import User
 from app.schemas.members import FreezeRequestCreate, MemberProfileUpdate, PendingPaymentItem
+from app.services import auth_service
 from app.services import verification_service as verif
 from app.services.audit_service import record_audit
 from app.services.notifications_service import create_notification
@@ -401,8 +402,25 @@ async def update_email(
     user = await session.get(User, member.user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
-    user.email = new_email.lower().strip()
+    # The login email belongs to a global account shared across gyms and is
+    # the password-reset channel. A gym may only correct it on an invite it
+    # sent that nobody has claimed yet (unverified, no other gym), and never
+    # on the owner. Everyone else changes their own email.
+    other_org = (await session.execute(select(OrganizationMember.id).where(
+        OrganizationMember.user_id == user.id, OrganizationMember.organization_id != org_id,
+    ).limit(1))).first()
+    if member.role == Role.OWNER or user.email_verified or other_org is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This person manages their own login email. Ask them to change it in their account.",
+        )
+    new_email = new_email.lower().strip()
+    taken = (await session.execute(select(User.id).where(User.email == new_email, User.id != user.id))).first()
+    if taken is not None:
+        raise HTTPException(status_code=409, detail="That email is already in use.")
+    user.email = new_email
     session.add(user)
+    await auth_service.revoke_all_sessions(session, user_id=user.id)
     await record_audit(session, action="member.email_updated", organization_id=org_id, actor_user_id=actor_id,
                        entity_type="member", entity_id=member.id,
                        metadata={"new_email": new_email})
@@ -455,7 +473,7 @@ async def decide_approval(
 
 # ------------------------------------------------------- invite-only invite
 async def _send_invite_email(
-    email: str, org_name: str, code: str, *, org_code: str | None = None
+    email: str, org_name: str, code: str, *, org_code: str, office: bool = False
 ) -> bool:
     """Send an invite email. Returns True only if a real provider accepted it.
 
@@ -464,21 +482,25 @@ async def _send_invite_email(
     UI falsely reporting "invite sent". The return value is the *actual* send
     outcome, not a config check, so the API never claims delivery it cannot
     prove (stub mode -> False -> the code is returned for manual sharing).
+
+    Redeeming takes org code + email + invite code, so all three appear in the
+    email, and the web link pre-fills them (the path least likely to fail on a
+    phone).
     """
 
-    body = f"You've been invited to join {org_name}. Use this code to join:\n\n{code}"
-    if org_code is not None:
-        # Office invite-only redemption is entered as org code + email + code (no
-        # public signup step), so all three must appear in the email. The web
-        # link pre-fills them, which is the path least likely to fail on a phone.
-        redeem = f"{settings.frontend_url.rstrip('/')}/redeem/member"
-        body = (
-            f"You've been invited to join {org_name} as a seat-holder.\n\n"
-            f"Activate your seat here:\n{redeem}"
-            f"?org_code={org_code}&email={quote(email)}&code={quote(code)}\n\n"
-            f"Or open the Acron app, choose \"Redeem invite\", then enter:\n\n"
-            f"Organization code: {org_code}\nEmail: {email}\nInvite code: {code}"
-        )
+    link = (
+        f"{settings.frontend_url.rstrip('/')}/redeem/member"
+        f"?org_code={quote(org_code)}&email={quote(email)}&code={quote(code)}"
+    )
+    what = "as a seat-holder" if office else "as a member"
+    action = "Activate your seat here" if office else "Accept your invite here"
+    body = (
+        f"You've been invited to join {org_name} {what}.\n\n"
+        f"{action}:\n{link}\n\n"
+        f"Or open the Acron app, choose \"Redeem invite\", then enter:\n\n"
+        f"Organization code: {org_code}\nEmail: {email}\nInvite code: {code}\n\n"
+        f"The invite code works once, only with this email."
+    )
     try:
         return await send_email(email, f"You're invited to {org_name}", body)
     except EmailDeliveryError as exc:
@@ -553,7 +575,7 @@ async def invite_member(
         organization_id=org_id, user_id=user.id,
     )
     delivered = await _send_invite_email(
-        email, org.name, code, org_code=org.org_code if office else None
+        email, org.name, code, org_code=org.org_code, office=office
     )
     await record_audit(session, action="member.invited", organization_id=org_id, actor_user_id=actor_id,
                        entity_type="member", entity_id=member.id,
@@ -588,7 +610,7 @@ async def resend_invite(
         organization_id=org_id, user_id=user.id,
     )
     delivered = await _send_invite_email(
-        user.email, org.name, code, org_code=org.org_code if _is_b2b_office(org) else None
+        user.email, org.name, code, org_code=org.org_code, office=_is_b2b_office(org)
     )
     await record_audit(session, action="member.invite_resent", organization_id=org_id, actor_user_id=actor_id,
                        entity_type="member", entity_id=member.id,

@@ -11,6 +11,7 @@ interface JoinState {
   email: string;
   verifiedAt: string | null;
   memberId: string | null;
+  signupToken: string | null;
   selectedPlanId: string | null;
   referralCode: string;
 }
@@ -20,6 +21,7 @@ interface JoinActions {
   setEmail: (email: string) => void;
   setVerified: () => void;
   setMemberId: (id: string) => void;
+  setSignupToken: (token: string | null) => void;
   setSelectedPlan: (planId: string) => void;
   setReferralCode: (code: string) => void;
   reset: () => void;
@@ -34,13 +36,15 @@ export const useJoinStore = create<JoinState & JoinActions>()(
       email: "",
       verifiedAt: null,
       memberId: null,
+      signupToken: null,
       selectedPlanId: null,
       referralCode: "",
 
-      setOrg: (orgCode, orgName, orgId) => set({ orgCode, orgName, orgId }),
-      setEmail: (email) => set({ email }),
+      setOrg: (orgCode, orgName, orgId) => set({ orgCode, orgName, orgId, signupToken: null }),
+      setEmail: (email) => set({ email, signupToken: null }),
       setVerified: () => set({ verifiedAt: new Date().toISOString() }),
       setMemberId: (memberId) => set({ memberId }),
+      setSignupToken: (signupToken) => set({ signupToken }),
       setSelectedPlan: (selectedPlanId) => set({ selectedPlanId }),
       setReferralCode: (referralCode) => set({ referralCode }),
       reset: () =>
@@ -51,6 +55,7 @@ export const useJoinStore = create<JoinState & JoinActions>()(
           email: "",
           verifiedAt: null,
           memberId: null,
+          signupToken: null,
           selectedPlanId: null,
           referralCode: "",
         }),

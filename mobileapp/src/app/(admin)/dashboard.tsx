@@ -143,7 +143,7 @@ export default function OwnerHome() {
               </View>
               {spark.length > 1 ? <Sparkline values={spark} width={96} height={40} color={hero.accent} /> : null}
             </View>
-            <View className="mt-5 flex-row rounded-[10px]" style={{ backgroundColor: hero.control }}>
+            <View className="mt-5 flex-row rounded-full" style={{ backgroundColor: hero.control }}>
               <HeroStat value={String(metrics?.today_check_ins ?? 0)} label="Check-ins" />
               <View style={{ width: 1, marginVertical: 10, backgroundColor: hero.divider }} />
               <HeroStat value={String(metrics?.active_members ?? 0)} label="Active" />
@@ -156,7 +156,7 @@ export default function OwnerHome() {
           <View className="mb-7 flex-row justify-between">
             {actions.map((a) => (
               <Pressable key={a.label} onPress={() => router.navigate(a.href)} accessibilityRole="button" accessibilityLabel={a.label} className="items-center gap-2 active:opacity-70" style={{ width: "23%" }}>
-                <View className="h-14 w-14 items-center justify-center rounded-[10px] bg-surface" style={{ shadowColor: "#000", shadowOpacity: isDark ? 0 : 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: isDark ? 0 : 1, borderWidth: isDark ? 1 : 0, borderColor: p.border }}>
+                <View className="h-14 w-14 items-center justify-center rounded-full bg-surface" style={{ shadowColor: "#000", shadowOpacity: isDark ? 0 : 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: isDark ? 0 : 1, borderWidth: isDark ? 1 : 0, borderColor: p.border }}>
                   <Ionicons name={a.icon} size={22} color={p.foreground} />
                 </View>
                 <Text type="body-xs" weight="medium" className="text-foreground" numberOfLines={1}>{a.label}</Text>

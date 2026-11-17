@@ -93,10 +93,15 @@ def reset_process_globals():
     connect_stripe.live = False
     settings.hibp_enabled = False
 
+    # Keep rate limits per test: the shared dev Redis would carry counts across
+    # runs (24h windows) and fail tests that reuse the same emails.
+    saved_redis = rate_limiter._redis
+    rate_limiter._redis = None
     rate_limiter._memory._events.clear()
     email_mod.outbox.clear()
     push_mod.outbox.clear()
     yield
+    rate_limiter._redis = saved_redis
     settings.resend_api_key = saved_key
     settings.smtp_host = saved_smtp_host
     settings.stripe_secret_key = saved_stripe_key

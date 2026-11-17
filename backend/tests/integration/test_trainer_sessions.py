@@ -18,7 +18,7 @@ async def _signup(client, org_code: str, plan_id: str, email: str) -> dict:
     })
     paid = await client.post("/api/v1/memberships/signup/pay", headers={
         "Idempotency-Key": str(uuid.uuid4()),
-    }, json={"org_code": org_code, "email": email, "plan_id": plan_id})
+    }, json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": created.json()["signup_token"]})
     assert paid.status_code == 200, paid.text
     return {"member_id": created.json()["member_id"], "email": email}
 

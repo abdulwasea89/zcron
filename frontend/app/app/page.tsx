@@ -275,7 +275,7 @@ export default async function DashboardPage() {
         key: `revenue-at-risk:${todayKey}:${revenueAtRiskLabel}`,
         label: "Estimated revenue at risk",
         value: revenueAtRiskLabel,
-        href: "/app/retention",
+        href: "/app/members",
         tone: "danger",
         priority: 8,
       });
@@ -284,7 +284,7 @@ export default async function DashboardPage() {
         key: `at-risk-members:${todayKey}:${retentionSummary.high + retentionSummary.medium}`,
         label: "Follow up on at-risk members",
         value: `${retentionSummary.high + retentionSummary.medium} members · ${revenueAtRiskLabel} at risk`,
-        href: "/app/retention",
+        href: "/app/members",
         tone: "danger",
         priority: 1,
       });
@@ -367,6 +367,35 @@ export default async function DashboardPage() {
     "/app/members": "Add someone to your workspace.",
   };
 
+  const setupCard = canManageWorkspace && <Card className="dash-card">
+      <div className="dash-section-heading"><div><h2>Workspace setup</h2><p className="dash-meta">Finish these so members can join and pay.</p></div>{checklist && <span className="dash-badge" data-tone={remaining === 0 ? "success" : "accent"}>{remaining === 0 ? "Complete" : `${doneSteps}/${totalSteps}`}</span>}</div>
+      {checklist === null ? <DashboardRetry>Setup status couldn’t load.</DashboardRetry> : <>
+        <div className="dash-setup-progress"><ProgressBar value={setupPct} label="Workspace setup completion" /><span className="dash-meta">{setupPct}%</span></div>
+        {nextStep ? <div className="dash-next-step"><div><span className="dash-meta">Next step</span><strong>{nextStep.label}</strong></div><WorkspaceAction href={STEP_HREF[nextStep.key] ?? "/app/settings"} className="dash-button dash-primary">{nextStepAction}<ChevronRight aria-hidden="true" /></WorkspaceAction></div> : <div className="dash-next-step"><CircleCheck aria-hidden="true" /><p>{allSetCopy}</p></div>}
+        {checklistItems.length > 0 && <details className="dash-checklist"><summary><ChevronRight aria-hidden="true" />All setup steps</summary><ul>{checklistItems.map(item => <li key={item.key}>{item.done ? <Check data-complete="true" aria-label="Complete" /> : <Circle aria-label="Incomplete" />}<span>{item.label}</span>{!item.done && <WorkspaceAction href={STEP_HREF[item.key] ?? "/app/settings"} label={`Open: ${item.label}`} className="dash-button dash-ghost">Open<ChevronRight aria-hidden="true" /></WorkspaceAction>}</li>)}</ul></details>}
+      </>}
+    </Card>;
+
+  const planCard = canManageWorkspace && <Card className="dash-card">
+      {saas === null ? <><h2>Workspace plan</h2><DashboardRetry>Plan details couldn’t load.</DashboardRetry></> : <div className="dash-plan">
+        <div className="dash-section-heading"><h2>Workspace plan</h2><span className="dash-badge" data-tone={saasBadgeTone}>{titleCase(saas.saas_status)}</span></div>
+        <div className="dash-plan-name"><span className="dash-icon-tile"><CreditCard aria-hidden="true" /></span><div><strong>{titleCase(saas.saas_tier)}</strong><p className="dash-meta">{saas.current_period_end ? `Renews ${fmtDate(saas.current_period_end)}` : "No renewal scheduled"}</p></div></div>
+        <div className="dash-plan-meter"><div className="dash-plan-meter-row"><span className="dash-meta">Members</span><span className="dash-meta"><strong>{dashboardNumber(saas.current_member_count)}</strong> / {saas.member_cap === null ? "∞" : dashboardNumber(saas.member_cap)}</span></div>{memberCapPct !== null && <ProgressBar value={memberCapPct} label="Member capacity used" />}</div>
+        <Link href="/app/billing" className="dash-button dash-secondary dash-full">Manage plan<ChevronRight aria-hidden="true" /></Link>
+      </div>}
+    </Card>;
+
+  const quickCard = <Card className="dash-card">
+      <div className="dash-section-heading"><h2>Quick actions</h2></div>
+      <nav className="dash-quick-list" aria-label="Quick actions">
+        {quickActions.slice(1).map(action => <WorkspaceAction key={action.href} href={action.href} className="dash-quick-action">
+          <span className="dash-icon-tile"><Icon d={action.icon} /></span>
+          <span className="dash-quick-copy"><strong>{action.label}</strong><span className="dash-meta">{actionDescriptions[action.href] ?? "Open your workspace tools."}</span></span><ChevronRight aria-hidden="true" />
+        </WorkspaceAction>)}
+        {canViewBusinessMetrics && <Link href="/app/analytics" className="dash-quick-action"><span className="dash-icon-tile"><ChartPie aria-hidden="true" /></span><span className="dash-quick-copy"><strong>Analytics</strong><span className="dash-meta">Explore your workspace performance.</span></span><ChevronRight aria-hidden="true" /></Link>}
+      </nav>
+    </Card>;
+
   return <div className="dashboard">
     <header className="dash-header">
       <div>
@@ -384,66 +413,42 @@ export default async function DashboardPage() {
     {canManageWorkspace && saas?.saas_status === "suspended" && <div className="dash-notice" role="status"><strong>Account suspended.</strong> Contact support to reactivate your workspace.</div>}
 
     {canViewBusinessMetrics && <section aria-label="Key metrics" className="dash-kpis">
-      {stats.map(stat => stat.value === null ? <Card key={stat.label} className="dash-card"><p className="dash-stat-label">{stat.label}</p><DashboardRetry>Metric unavailable.</DashboardRetry></Card> :
-        <Link href={stat.href} key={stat.label} className="dash-stat" title={`${stat.label}: ${dashboardNumber(stat.value, stat.currency)}${stat.suffix ?? ""}`}>
-          <Card className={`dash-card${stat.accent ? " dash-card-accent" : ""}`}>
-            <span className="dash-stat-label">{stat.label}<span className="dash-stat-icon"><Icon d={stat.icon} /></span></span>
-            <span className={`dash-stat-value${stat.value === 0 ? " dash-zero" : ""}`}>{dashboardNumber(stat.value, stat.currency, true)}{stat.suffix}</span>
-            <span className="dash-stat-context" data-trend={stat.trend}>{stat.value === 0 && stat.empty ? stat.empty : stat.context}</span>
-          </Card>
+      {stats.map(stat => stat.value === null ? <div key={stat.label} className="dash-kpi"><p className="dash-stat-label">{stat.label}</p><DashboardRetry>Metric unavailable.</DashboardRetry></div> :
+        <Link href={stat.href} key={stat.label} className="dash-kpi" title={`${stat.label}: ${dashboardNumber(stat.value, stat.currency)}${stat.suffix ?? ""}`}>
+          <span className="dash-stat-label"><span className="dash-stat-icon"><Icon d={stat.icon} /></span>{stat.label}</span>
+          <span className={`dash-stat-value${stat.value === 0 ? " dash-zero" : ""}`}>{dashboardNumber(stat.value, stat.currency, true)}{stat.suffix}</span>
+          <span className="dash-stat-context" data-trend={stat.trend}>{stat.value === 0 && stat.empty ? stat.empty : stat.context}</span>
         </Link>)}
     </section>}
 
-    <div className="dash-action-grid">
-      <Card className="dash-card">
-        <DashboardTaskList tasks={priorityTasks} attention={attention} unavailable={tasks === null} storageKey={`acron-dashboard:${org?.id ?? "unknown"}`} />
-      </Card>
-      <Card className="dash-card">
-        <div className="dash-section-heading"><h2>Quick actions</h2></div>
-        <nav className="dash-quick-list" aria-label="Quick actions">
-          {quickActions.slice(1).map(action => <WorkspaceAction key={action.href} href={action.href} className="dash-quick-action">
-            <span className="dash-icon-tile"><Icon d={action.icon} /></span>
-            <span className="dash-quick-copy"><strong>{action.label}</strong><span className="dash-meta">{actionDescriptions[action.href] ?? "Open your workspace tools."}</span></span><ChevronRight aria-hidden="true" />
-          </WorkspaceAction>)}
-          {canViewBusinessMetrics && <Link href="/app/analytics" className="dash-quick-action"><span className="dash-icon-tile"><ChartPie aria-hidden="true" /></span><span className="dash-quick-copy"><strong>Analytics</strong><span className="dash-meta">Explore your workspace performance.</span></span><ChevronRight aria-hidden="true" /></Link>}
-        </nav>
-      </Card>
+    <div className="dash-main">
+      <div className="dash-col">
+        {canViewBusinessMetrics && <Card className="dash-card">
+          <div className="dash-section-heading"><h2>Payment activity</h2><Link href="/app/payments" className="dash-button dash-ghost">View payments<ChevronRight aria-hidden="true" /></Link></div>
+          {trend === null ? <DashboardRetry>Payment activity couldn’t load.</DashboardRetry> : <PaymentTrendChart data={trend} actionHref={isOffice ? "/app/invoices" : "/app/cash"} actionLabel={isOffice ? "Create an invoice" : "Log a cash payment"} />}
+        </Card>}
+        <Card className="dash-card dash-priorities-card">
+          <DashboardTaskList tasks={priorityTasks} attention={attention} unavailable={tasks === null} storageKey={`acron-dashboard:${org?.id ?? "unknown"}`} />
+        </Card>
+        {isTrainer && <section className="dash-trainer-grid" aria-label="Trainer workspace">
+          <Card className="dash-card"><div className="dash-section-heading"><h2>My clients</h2><span className="dash-badge">{trainerClients?.length ?? "—"} assigned</span></div>
+            {trainerClients === null ? <DashboardRetry>Clients couldn’t load.</DashboardRetry> : trainerClients.length ? <ul className="dash-record-list">{trainerClients.slice(0,5).map(client => <li key={client.member_id}><Link href={`/app/members?member=${encodeURIComponent(client.member_id)}`}><span>{client.member_name || client.member_email}</span><span className="dash-badge" data-tone={client.member_status === "active" ? "success" : "neutral"}>{titleCase(client.member_status)}</span></Link></li>)}</ul> : <DashboardEmptyState icon={<Users />} title="No clients assigned" href="/app/staff#my-clients" action="View my clients">Assigned members will appear here so you can follow their progress.</DashboardEmptyState>}
+            {(trainerClients?.length ?? 0) > 5 && <Link href="/app/staff#my-clients" className="dash-button dash-ghost">View all {trainerClients?.length} clients<ChevronRight aria-hidden="true" /></Link>}
+          </Card>
+          <Card className="dash-card"><div className="dash-section-heading"><h2>Upcoming classes</h2><Link href="/app/classes" className="dash-button dash-ghost">Schedule<ChevronRight aria-hidden="true" /></Link></div>
+            {trainerClasses === null ? <DashboardRetry>Classes couldn’t load.</DashboardRetry> : upcomingTrainerClasses.length ? <ul className="dash-record-list">{upcomingTrainerClasses.map(session => <li key={session.id}><div>{session.title}<p className="dash-meta">{fmtDate(session.starts_at)} · {new Date(session.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}</p></div><span className="dash-badge">{session.booked_count}/{session.capacity}</span></li>)}</ul> : <DashboardEmptyState icon={<CalendarDays />} title="No upcoming classes" href="/app/classes" action="View schedule">Your assigned sessions and bookings will appear here.</DashboardEmptyState>}
+          </Card>
+        </section>}
+        {["trainer", "front_desk", "manager"].includes(currentUser?.role ?? "") && <Card className="dash-card"><div className="dash-section-heading"><h2>My upcoming shifts</h2><Link href="/app/my-pay" className="dash-button dash-ghost">My pay<ChevronRight aria-hidden="true" /></Link></div>
+          {mySchedule === null ? <DashboardRetry>Shifts couldn’t load.</DashboardRetry> : mySchedule.length ? <ul className="dash-record-list">{mySchedule.slice(0,5).map(shift => <li key={shift.id}><div>{fmtDate(shift.starts_at)}<p className="dash-meta">{new Date(shift.starts_at + (shift.starts_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}–{new Date(shift.ends_at + (shift.ends_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}</p></div>{shift.note && <span className="dash-meta">{shift.note}</span>}</li>)}</ul> : <DashboardEmptyState icon={<CalendarDays />} title="No upcoming shifts" href="/app/my-pay" action="View my pay">Your scheduled working hours will appear here once assigned.</DashboardEmptyState>}
+        </Card>}
+      </div>
+      <aside className="dash-col" aria-label="Workspace">
+        {quickCard}
+        {remaining > 0 && setupCard}
+        {planCard}
+        {remaining === 0 && setupCard}
+      </aside>
     </div>
-
-    {canViewBusinessMetrics && <Card className="dash-card">
-      <div className="dash-section-heading"><h2>Payment activity</h2><Link href="/app/payments" className="dash-button dash-ghost">View payments<ChevronRight aria-hidden="true" /></Link></div>
-      {trend === null ? <DashboardRetry>Payment activity couldn’t load.</DashboardRetry> : <PaymentTrendChart data={trend} actionHref={isOffice ? "/app/invoices" : "/app/cash"} actionLabel={isOffice ? "Create an invoice" : "Log a cash payment"} />}
-    </Card>}
-
-    {isTrainer && <section className="dash-trainer-grid" aria-label="Trainer workspace">
-      <Card className="dash-card"><div className="dash-section-heading"><h2>My clients</h2><span className="dash-badge">{trainerClients?.length ?? "—"} assigned</span></div>
-        {trainerClients === null ? <DashboardRetry>Clients couldn’t load.</DashboardRetry> : trainerClients.length ? <ul className="dash-record-list">{trainerClients.slice(0,5).map(client => <li key={client.member_id}><Link href={`/app/members?member=${encodeURIComponent(client.member_id)}`}><span>{client.member_name || client.member_email}</span><span className="dash-badge" data-tone={client.member_status === "active" ? "success" : "neutral"}>{titleCase(client.member_status)}</span></Link></li>)}</ul> : <DashboardEmptyState icon={<Users />} title="No clients assigned" href="/app/staff#my-clients" action="View my clients">Assigned members will appear here so you can follow their progress.</DashboardEmptyState>}
-        {(trainerClients?.length ?? 0) > 5 && <Link href="/app/staff#my-clients" className="dash-button dash-ghost">View all {trainerClients?.length} clients<ChevronRight aria-hidden="true" /></Link>}
-      </Card>
-      <Card className="dash-card"><div className="dash-section-heading"><h2>Upcoming classes</h2><Link href="/app/classes" className="dash-button dash-ghost">Schedule<ChevronRight aria-hidden="true" /></Link></div>
-        {trainerClasses === null ? <DashboardRetry>Classes couldn’t load.</DashboardRetry> : upcomingTrainerClasses.length ? <ul className="dash-record-list">{upcomingTrainerClasses.map(session => <li key={session.id}><div>{session.title}<p className="dash-meta">{fmtDate(session.starts_at)} · {new Date(session.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}</p></div><span className="dash-badge">{session.booked_count}/{session.capacity}</span></li>)}</ul> : <DashboardEmptyState icon={<CalendarDays />} title="No upcoming classes" href="/app/classes" action="View schedule">Your assigned sessions and bookings will appear here.</DashboardEmptyState>}
-      </Card>
-    </section>}
-
-    {["trainer", "front_desk", "manager"].includes(currentUser?.role ?? "") && <Card className="dash-card"><div className="dash-section-heading"><h2>My upcoming shifts</h2><Link href="/app/my-pay" className="dash-button dash-ghost">My pay<ChevronRight aria-hidden="true" /></Link></div>
-      {mySchedule === null ? <DashboardRetry>Shifts couldn’t load.</DashboardRetry> : mySchedule.length ? <ul className="dash-record-list">{mySchedule.slice(0,5).map(shift => <li key={shift.id}><div>{fmtDate(shift.starts_at)}<p className="dash-meta">{new Date(shift.starts_at + (shift.starts_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}–{new Date(shift.ends_at + (shift.ends_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}</p></div>{shift.note && <span className="dash-meta">{shift.note}</span>}</li>)}</ul> : <DashboardEmptyState icon={<CalendarDays />} title="No upcoming shifts" href="/app/my-pay" action="View my pay">Your scheduled working hours will appear here once assigned.</DashboardEmptyState>}
-    </Card>}
-
-    {canManageWorkspace && <Card className="dash-card">
-      <div className="dash-section-heading"><h2>Workspace setup</h2>{checklist && <span className="dash-badge" data-tone={remaining === 0 ? "success" : "neutral"}>{remaining === 0 ? "Complete" : `${doneSteps} of ${totalSteps} complete`}</span>}</div>
-      {checklist === null ? <DashboardRetry>Setup status couldn’t load.</DashboardRetry> : <>
-        <div className="dash-setup-progress"><ProgressBar value={setupPct} label="Workspace setup completion" /><span className="dash-meta">{setupPct}%</span></div>
-        {nextStep ? <div className="dash-next-step"><div><span className="dash-meta">Next step</span><strong>{nextStep.label}</strong></div><WorkspaceAction href={STEP_HREF[nextStep.key] ?? "/app/settings"} className="dash-button dash-primary">{nextStepAction}<ChevronRight aria-hidden="true" /></WorkspaceAction></div> : <div className="dash-next-step"><CircleCheck aria-hidden="true" /><p>{allSetCopy}</p></div>}
-        {checklistItems.length > 0 && <details className="dash-checklist"><summary><ChevronRight aria-hidden="true" />View all setup steps</summary><ul>{checklistItems.map(item => <li key={item.key}>{item.done ? <Check data-complete="true" aria-label="Complete" /> : <Circle aria-label="Incomplete" />}<span>{item.label}</span>{!item.done && <WorkspaceAction href={STEP_HREF[item.key] ?? "/app/settings"} label={`Open: ${item.label}`} className="dash-button dash-ghost">Open<ChevronRight aria-hidden="true" /></WorkspaceAction>}</li>)}</ul></details>}
-      </>}
-    </Card>}
-
-    {canManageWorkspace && <Card className="dash-card">
-      {saas === null ? <><h2>Workspace plan</h2><DashboardRetry>Plan details couldn’t load.</DashboardRetry></> : <div className="dash-plan">
-        <div><h2>Workspace plan</h2><div className="dash-plan-name"><CreditCard aria-hidden="true" /><strong>{titleCase(saas.saas_tier)}</strong><span className="dash-badge" data-tone={saasBadgeTone}>{titleCase(saas.saas_status)}</span>{org && <span className="dash-badge" data-tone={org.gym_status === "open" ? "success" : "neutral"}>{titleCase(org.gym_status)}</span>}</div></div>
-        <div className="dash-plan-meter"><span className="dash-meta">{dashboardNumber(saas.current_member_count)} of {saas.member_cap === null ? "unlimited" : dashboardNumber(saas.member_cap)} members</span>{memberCapPct !== null && <ProgressBar value={memberCapPct} label="Member capacity used" />}</div>
-        <div className="dash-plan-footer"><span className="dash-meta">{saas.current_period_end ? `Renews ${fmtDate(saas.current_period_end)}` : "No renewal scheduled"}</span><Link href="/app/billing" className="dash-button dash-secondary">Manage plan<ChevronRight aria-hidden="true" /></Link></div>
-      </div>}
-    </Card>}
   </div>;
 }

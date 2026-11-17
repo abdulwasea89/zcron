@@ -393,7 +393,7 @@ async def member_activity(
     types: str | None = None,
     cursor: str | None = None,
     limit: int = 50,
-    ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
+    ctx: TenantContext = Depends(require_capability(Capability.VIEW_PRIVATE_MEMBER_PROFILE)),
     session: AsyncSession = Depends(get_session),
 ):
     """One newest-first stream of everything recorded about this member.

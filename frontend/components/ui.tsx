@@ -325,7 +325,14 @@ export function Select({
     Children.toArray(children).forEach((child) => {
       if (!isValidElement(child)) return;
       const p = child.props as { value?: string | number; children?: ReactNode; disabled?: boolean };
-      const text = typeof p.children === "string" ? p.children : String(p.value ?? "");
+      // `{a} · {b}` in JSX arrives as an array of parts, not one string; join
+      // them so the trigger shows the option's text instead of its raw value.
+      const parts = (Array.isArray(p.children) ? p.children : [p.children])
+        .filter((part) => part !== null && part !== undefined && typeof part !== "boolean");
+      const joined = parts.every((part) => typeof part === "string" || typeof part === "number")
+        ? parts.join("")
+        : "";
+      const text = joined || String(p.value ?? "");
       out.push({ value: String(p.value ?? ""), label: text, disabled: p.disabled });
     });
     return out;

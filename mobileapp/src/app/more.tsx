@@ -5,8 +5,6 @@ import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAssistantStore } from "@/stores/assistant-store";
-import { useOrgStore } from "@/stores/org-store";
-import { useGymSwitcherUi } from "@/components/gym-switcher";
 
 import { Text } from "@/components/ui/text";
 import { usePalette } from "@/hooks/use-palette";
@@ -88,7 +86,6 @@ export default function MoreScreen() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const role = useAuthStore((s) => s.user?.role);
-  const gym = useOrgStore((s) => s.activeOrg);
   const unread = useNotificationStore((s) => s.unreadCount);
   const sections = sectionsFor(role, unread);
   const reduce = useReducedMotion();
@@ -114,24 +111,6 @@ export default function MoreScreen() {
   return (
     <Animated.View entering={reduce ? undefined : FadeIn.duration(200)} className="flex-1 bg-background">
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: space.gutter - 6, paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>
-        {/* Current gym — tap to switch, join another or create one */}
-        <Animated.View entering={reduce ? undefined : FadeIn.duration(200)}>
-          <Pressable
-            onPress={() => { router.back(); setTimeout(() => useGymSwitcherUi.getState().show(), 120); }}
-            accessibilityRole="button"
-            accessibilityLabel={`${gym?.name ?? "Your gym"}. Switch gym`}
-            className="mb-4 flex-row items-center gap-3 rounded-2xl px-3.5 py-2.5 active:bg-surface-secondary"
-          >
-            <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: p.ink }}>
-              <Text weight="bold" style={{ color: p.inkForeground, fontSize: 16 }}>{(gym?.name ?? "G").charAt(0).toUpperCase()}</Text>
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text type="body" weight="semibold" className="text-foreground" numberOfLines={1}>{gym?.name ?? "Your gym"}</Text>
-              <Text type="body-xs" className="text-muted">Switch gym</Text>
-            </View>
-            <Ionicons name="chevron-down" size={18} color={p.muted} />
-          </Pressable>
-        </Animated.View>
         {sections.map((section, si) => (
           <View key={si} className={si > 0 ? "mt-5" : ""}>
             {section.title ? (

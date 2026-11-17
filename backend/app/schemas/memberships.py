@@ -47,6 +47,8 @@ class SignupSetPasswordOut(BaseModel):
     member_id: str
     organization_id: str
     member_status: str
+    # Short-lived token for the following plan-quote and pay steps.
+    signup_token: str | None = None
 
 
 class RedeemInvite(BaseModel):
@@ -99,6 +101,8 @@ class SignupPay(BaseModel):
     org_code: str
     email: EmailStr
     plan_id: str
+    # From set-password / invite redeem; proves who is paying.
+    signup_token: str
     payment_token: str = "tok_stub"
     promo_code: str | None = None
 
@@ -107,6 +111,7 @@ class SignupQuote(BaseModel):
     org_code: str
     email: EmailStr
     plan_id: str
+    signup_token: str
     promo_code: str | None = None
 
 

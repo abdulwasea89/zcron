@@ -3,7 +3,6 @@ import { Pressable, Share, View, useColorScheme } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Dialog } from "heroui-native";
-import { useAssistantStore } from "@/stores/assistant-store";
 
 import { AppScreen } from "@/components/app-screen";
 import { HeroArt } from "@/components/summary-card";
@@ -78,7 +77,7 @@ export function ProfileHub() {
       : { title: "Your gym pass", body: "Show the QR code at the front desk to check in.", icon: "qr-code-outline" as IconName, onPress: () => router.push("/pass") }
     : isStaff
       ? { title: "My pay", body: "Pay statements, breakdowns and advances.", icon: "wallet-outline" as IconName, onPress: () => router.navigate("/pay") }
-      : { title: "Ask Acron AI", body: "Questions about revenue, members and classes — answered from your data.", icon: "sparkles" as IconName, onPress: () => useAssistantStore.getState().openSheet() };
+      : null;
 
   return (
     <AppScreen
@@ -103,7 +102,8 @@ export function ProfileHub() {
         </View>
       </View>
 
-      <Pressable onPress={highlight.onPress} accessibilityRole="button" className="mb-5 overflow-hidden rounded-2xl active:opacity-90" style={{ backgroundColor: summaryPalette.background }}>
+      {highlight ? (
+        <Pressable onPress={highlight.onPress} accessibilityRole="button" className="mb-5 overflow-hidden rounded-2xl active:opacity-90" style={{ backgroundColor: summaryPalette.background }}>
         <HeroArt />
         <View className="flex-row items-center gap-4 p-4">
           <View className="min-w-0 flex-1">
@@ -115,6 +115,7 @@ export function ProfileHub() {
           </View>
         </View>
       </Pressable>
+      ) : null}
 
       <RowGroup rows={[
         { icon: "person-outline", label: "My profile", onPress: () => router.push("/account") },

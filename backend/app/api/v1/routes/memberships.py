@@ -327,6 +327,7 @@ async def signup_set_password(
         member_id=member.id,
         organization_id=member.organization_id,
         member_status=member.member_status.value,
+        signup_token=members.issue_signup_token(member),
     )
 
 
@@ -343,6 +344,7 @@ async def redeem_invite(data: RedeemInvite, session: AsyncSession = Depends(get_
         member_id=member.id,
         organization_id=member.organization_id,
         member_status=member.member_status.value,
+        signup_token=members.issue_signup_token(member),
     )
 
 
@@ -370,15 +372,12 @@ async def signup_plans(org_code: str, session: AsyncSession = Depends(get_sessio
 @router.post("/signup/quote", response_model=PriceQuoteOut)
 async def signup_quote(data: SignupQuote, session: AsyncSession = Depends(get_session)):
     org = await _org_by_code(session, data.org_code)
-    user = (await session.execute(select(User).where(User.email == data.email.lower()))).scalar_one_or_none()
-    if user is None:
-        raise HTTPException(status_code=404, detail="Membership not found.")
-    member = (await session.execute(select(OrganizationMember).where(
-        OrganizationMember.organization_id == org.id,
-        OrganizationMember.user_id == user.id,
-    ))).scalar_one_or_none()
-    if member is None:
-        raise HTTPException(status_code=404, detail="Membership not found.")
+    # The account comes from the signup token, so this can't be used to probe
+    # whether an arbitrary email belongs to the gym.
+    _user_id, member_id = members.require_signup_token(data.signup_token, org_id=org.id)
+    member = await session.get(OrganizationMember, member_id)
+    if member is None or member.organization_id != org.id:
+        raise HTTPException(status_code=401, detail="Your signup session expired. Please start again.")
     plan = await session.get(MembershipPlan, data.plan_id)
     if plan is None or plan.organization_id != org.id:
         raise HTTPException(status_code=404, detail="Plan not found.")
@@ -395,7 +394,8 @@ async def signup_pay(
 ):
     return await members.pay_and_activate(
         session, org_code=data.org_code, email=data.email, plan_id=data.plan_id,
-        idempotency_key=idempotency_key, promo_code=data.promo_code, ip=get_client_ip(request),
+        idempotency_key=idempotency_key, signup_token=data.signup_token,
+        promo_code=data.promo_code, ip=get_client_ip(request),
     )
 
 

@@ -331,6 +331,7 @@ export interface SignupSetPasswordOut {
   member_id: string;
   organization_id: string;
   member_status: string;
+  signup_token: string | null;
 }
 
 export interface PublicPlanOut {

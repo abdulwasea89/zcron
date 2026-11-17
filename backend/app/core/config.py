@@ -191,10 +191,10 @@ class Settings(BaseSettings):
     hibp_enabled: bool = True
 
     # -------------------------------------------------------- business limits
-    signup_max_per_ip_per_hour: int = 3
-    signup_max_per_email_per_day: int = 2
+    signup_max_per_ip_per_hour: int = 10
+    signup_max_per_email_per_day: int = 10
     signup_max_per_org_code_per_day: int = 50
-    email_resend_max_per_hour: int = 3
+    email_resend_max_per_day: int = 10
 
     idempotency_stuck_seconds: int = 30
 

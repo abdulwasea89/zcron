@@ -14,8 +14,8 @@ async def _owner(client, email: str, gym: str):
         "full_name": gym + " Owner", "email": email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE,
     })
-    await client.post("/api/v1/auth/verify-email", json={"email": email, "code": latest_code_for(email)})
-    body = (await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": email, "code": latest_code_for(email)})
+    body = (await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": email, "details": {"name": gym, "default_currency": "USD"}, "tier": "pro",
     })).json()
     return {"Authorization": f"Bearer {body['access_token']}", "X-Organization-Id": body["organization"]["id"]}

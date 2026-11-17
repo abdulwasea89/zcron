@@ -19,6 +19,7 @@ export function FieldSelect({
   onChange,
   children,
   disabled,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -26,13 +27,15 @@ export function FieldSelect({
   children: ReactNode;
   /** For the "nothing to pick yet" state — mirrors `ui/Select`'s `disabled`. */
   disabled?: boolean;
+  /** Shown while nothing is chosen (value ""). */
+  placeholder?: string;
 }) {
   return (
     <div>
       <span className="mb-1.5 block text-[13px] font-medium text-foreground">{label}</span>
       <RadixSelect value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger disabled={disabled} className="h-9 w-full rounded-md border border-foreground/20 bg-card px-3 text-sm text-foreground outline-none transition-colors hover:border-foreground/35 focus:border-brand focus:ring-2 focus:ring-brand/20">
-          <SelectValue />
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>{children}</SelectContent>
       </RadixSelect>

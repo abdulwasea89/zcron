@@ -3,13 +3,18 @@ import { Image, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { File } from "expo-file-system";
+
+import { useCameraPermissions } from "expo-camera";
 
 import { AppScreen } from "@/components/app-screen";
+import { ReceiptCamera } from "@/components/receipt-camera";
 import { SectionCard } from "@/components/section-card";
 import { Alert, Button } from "@/components/ui";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
 import { money } from "@/lib/format";
+import { forgetPickerPlan, rememberPickerPlan, takeRecoveredReceipt } from "@/lib/pending-receipt";
 
 type RenewalPlan = { plan_id: string; name: string; total: number; currency: string; is_current: boolean };
 type ReceiptOut = { id: string; status: string; is_duplicate: boolean; member_message: string };
@@ -23,8 +28,13 @@ const MAX_BYTES = 10 * 1024 * 1024;
  */
 export default function Screen_upload_receipt() {
   const options = useGet<{ plans: RenewalPlan[] }>("/memberships/me/renewal");
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  // A photo picked just before Android killed the app (see pending-receipt).
+  const [recovered] = useState(takeRecoveredReceipt);
+  const [chosen, setChosen] = useState<string | null>(recovered?.planId ?? null);
+  // Only the uri is used to preview and send the photo.
+  const [photo, setPhoto] = useState<{ uri: string } | null>(recovered?.asset ?? null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReceiptOut | null>(null);
@@ -32,22 +42,35 @@ export default function Screen_upload_receipt() {
   const plans = options.data?.plans ?? [];
   const planId = chosen ?? plans[0]?.plan_id ?? null;
 
-  const pick = async (source: "camera" | "library") => {
+  // The camera runs inside the app, so it never goes to the background (where
+  // Android may kill it and restart it).
+  const openCamera = async () => {
     setError(null);
-    const permission = source === "camera"
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permission = cameraPermission?.granted ? cameraPermission : await requestCameraPermission();
     if (!permission.granted) {
-      setError(source === "camera" ? "Allow camera access in Settings to take a photo." : "Allow photo access in Settings to choose a photo.");
+      setError("Allow camera access in Settings to take a photo.");
       return;
     }
-    const picker = source === "camera" ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
-    const res = await picker({
+    setCameraOpen(true);
+  };
+
+  const pickFromLibrary = async () => {
+    setError(null);
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError("Allow photo access in Settings to choose a photo.");
+      return;
+    }
+    // The gallery is another app. If Android kills ours while it is open, the
+    // restart brings the photo back here with this plan still selected.
+    rememberPickerPlan(planId);
+    const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
       // JPEG instead of HEIC, which the server cannot read.
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
+    forgetPickerPlan();
     if (res.canceled || !res.assets[0]) return;
     const asset = res.assets[0];
     if (asset.fileSize && asset.fileSize > MAX_BYTES) {
@@ -61,10 +84,11 @@ export default function Screen_upload_receipt() {
     if (!photo) return;
     setBusy(true); setError(null);
     try {
+      // SDK 58's global fetch (expo/fetch) can't send React Native's
+      // { uri, name, type } file parts — it throws before the request leaves
+      // the phone. Expo's File is a Blob it can read the bytes from.
       const form = new FormData();
-      const type = photo.mimeType && photo.mimeType !== "image/heic" ? photo.mimeType : "image/jpeg";
-      const name = photo.fileName?.replace(/\.heic$/i, ".jpg") || `receipt.${type === "image/png" ? "png" : "jpg"}`;
-      form.append("file", { uri: photo.uri, name, type } as unknown as Blob);
+      form.append("file", new File(photo.uri) as unknown as Blob);
       if (planId) form.append("plan_id", planId);
       setResult(await api.upload<ReceiptOut>("/receipts/upload", form));
     } catch (e) {
@@ -133,14 +157,19 @@ export default function Screen_upload_receipt() {
             </View>
           ) : (
             <View className="gap-2">
-              <Button variant="secondary" onPress={() => void pick("camera")}>Take a photo</Button>
-              <Button variant="secondary" onPress={() => void pick("library")}>Choose from photos</Button>
+              <Button variant="secondary" onPress={() => void openCamera()}>Take a photo</Button>
+              <Button variant="secondary" onPress={() => void pickFromLibrary()}>Choose from photos</Button>
             </View>
           )}
         </SectionCard>
 
         <Button loading={busy} disabled={!photo} onPress={() => void upload()}>Send to my gym</Button>
       </View>
+      <ReceiptCamera
+        visible={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(shot) => { setCameraOpen(false); setPhoto(shot); }}
+      />
     </AppScreen>
   );
 }

@@ -30,7 +30,7 @@ export function PaymentTrendChart({ data, actionHref, actionLabel }: { data: Pay
     {total === 0 ? <DashboardEmptyState icon={<CircleDollarSign />} title="No payments yet" href={actionHref} action={actionLabel}>
       Record a payment to see your daily activity here. No successful payments in the last {days} days.
     </DashboardEmptyState> : <div className="dash-chart" role="img" aria-label={`Successful payments over the last ${days} days: ${visible.map(day => `${day.label}, ${day.count}`).join("; ")}`}>
-      <ChartContainer config={{ count: { label: "Payments", color: "var(--brand)" } }} className="aspect-auto h-full w-full">
+      <ChartContainer config={{ count: { label: "Payments", color: "var(--violet)" } }} className="aspect-auto h-full w-full">
         <AreaChart data={visible} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
           <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-count)" stopOpacity={0.24} /><stop offset="100%" stopColor="var(--color-count)" stopOpacity={0.01} /></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--dash-line)" strokeDasharray="3 3" />

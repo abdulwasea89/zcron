@@ -24,13 +24,13 @@ async def test_owner_registration_to_published_plan(client):
 
     # Step 1.5: email verification
     code = latest_code_for("alex@ironpulse.com")
-    r = await client.post("/api/v1/auth/verify-email", json={
+    r = _verified = await client.post("/api/v1/auth/verify-email", json={
         "email": "alex@ironpulse.com", "code": code,
     })
     assert r.status_code == 200, r.text
 
     # Step 2-4: gym details + tier + payment -> provision
-    r = await client.post("/api/v1/organizations/register", json={
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "alex@ironpulse.com",
         "details": {"name": "Iron Pulse Boxing", "country": "US", "default_currency": "USD"},
         "tier": "pro",
@@ -84,8 +84,8 @@ async def test_tenant_isolation_header_mismatch(client):
         "full_name": "Ann Owner", "email": "a@a.com", "password": PASSWORD, "confirm_password": PASSWORD,
         **OWNER_PROFILE})
     code = latest_code_for("a@a.com")
-    await client.post("/api/v1/auth/verify-email", json={"email": "a@a.com", "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": "a@a.com", "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "a@a.com",
         "details": {"name": "Gym A"}, "tier": "starter"})
     access = r.json()["access_token"]

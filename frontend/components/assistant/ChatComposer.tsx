@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ReferenceChip } from "./ReferenceChip";
+import type { Reference } from "./ReferencePicker";
 
 /* ── ChatComposer ─────────────────────────────────────────────────────────
    The prompt field itself — auto-growing textarea plus send button. Shared by
@@ -38,7 +40,7 @@ const MAX_ROWS = 5;
    ring — are separated from the radius and padding, which are what set the
    bar's size. */
 const CHAT_COMPOSER_BOX =
-  "border border-foreground/15 bg-surface transition-colors duration-150 focus-within:border-foreground/30";
+  "border border-foreground/15 bg-surface shadow-sm transition-[border-color,box-shadow] duration-150 focus-within:border-violet-border focus-within:shadow-[0_0_0_4px_var(--violet-soft)]";
 
 /* One size, for the in-session composer on the assistant page (`ChatPanel`).
    At rest the row is one line, and the field's height + padding + border fill
@@ -74,6 +76,9 @@ interface ChatComposerProps {
   onReference?: () => void;
   /** Adds the welcome-screen review prompt shortcut. */
   onReview?: () => void;
+  /** Records attached to this prompt, shown as removable chips. */
+  references?: Reference[];
+  onRemoveReference?: (index: number) => void;
 }
 
 export function ChatComposer({
@@ -89,11 +94,13 @@ export function ChatComposer({
   focusSignal = 0,
   onReference,
   onReview,
+  references = [],
+  onRemoveReference,
 }: ChatComposerProps) {
   const [capped, setCapped] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
-  const canSend = value.trim().length > 0 && !sending && !disabled;
+  const canSend = (value.trim().length > 0 || references.length > 0) && !sending && !disabled;
 
   // Auto-grow: collapse first so the box can also shrink when text is
   // deleted, then grow to fit content up to MAX_ROWS. The cap is derived
@@ -142,6 +149,17 @@ export function ChatComposer({
           upward, so a centred button would re-centre on every new line and
           drift up the screen as you type. Pinned to the bottom edge it holds
           a fixed position while the text grows above it. */}
+      {references.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 px-2 pt-1.5" aria-label="Referenced records">
+          {references.map((reference, index) => (
+            <ReferenceChip
+              key={`${reference.kind}:${reference.label}`}
+              reference={reference}
+              onRemove={onRemoveReference ? () => onRemoveReference(index) : undefined}
+            />
+          ))}
+        </div>
+      )}
       <div className="flex items-end gap-1">
         <textarea
           ref={areaRef}
@@ -149,8 +167,16 @@ export function ChatComposer({
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={placeholder}
+          onKeyDown={(e) => {
+            // Backspace in an empty field drops the last attached record.
+            if (e.key === "Backspace" && !value && references.length && onRemoveReference) {
+              e.preventDefault();
+              onRemoveReference(references.length - 1);
+              return;
+            }
+            onKeyDown(e);
+          }}
+          placeholder={references.length ? "Ask about these records…" : placeholder}
           aria-label={ariaLabel}
           className={`w-full resize-none bg-transparent ${FIELD} text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 [scrollbar-color:var(--brand)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-brand [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-[3px] ${
             capped ? "overflow-y-auto" : "overflow-hidden"
@@ -165,20 +191,24 @@ export function ChatComposer({
               type="button"
               onClick={onReference}
               aria-label="Reference a record"
-              title="Reference a record"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/60"
+              title="Reference a plan, member or company"
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/10 px-2.5 text-xs text-muted-foreground transition-colors hover:border-violet-border hover:bg-violet-soft hover:text-violet focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/60"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
+              Reference
             </button>
           )}
           {onReview && (
-            <button type="button" onClick={onReview} className="rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/60">
+            <button type="button" onClick={onReview} className="flex h-8 items-center rounded-full border border-foreground/10 px-2.5 text-xs text-muted-foreground transition-colors hover:border-violet-border hover:bg-violet-soft hover:text-violet focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/60">
               Review for me
             </button>
           )}
-          <span className="ml-auto px-2 text-xs text-muted-foreground">Auto</span>
+          <span className="ml-auto flex items-center gap-1 px-2 text-xs text-muted-foreground" title="The assistant picks the right tools automatically">
+            <svg className="h-3.5 w-3.5 text-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 8.5 13.6 12l3.5 1.6-3.5 1.6L12 18.7l-1.6-3.5L6.9 13.6 10.4 12z" /><path d="M18 3v3M16.5 4.5h3" /></svg>
+            Auto
+          </span>
           <button
             type="submit"
             disabled={!canSend}

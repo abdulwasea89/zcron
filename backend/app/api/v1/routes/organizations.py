@@ -260,11 +260,18 @@ def _to_out(org: Organization) -> OrganizationOut:
 
 @router.post("/register", response_model=RegisterGymResponse)
 async def register_gym(
-    data: RegisterGymRequest, request: Request, session: AsyncSession = Depends(get_session)
+    data: RegisterGymRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
 ):
-    """Step 2-4 — complete owner registration & provision the org."""
+    """Step 2-4 — complete owner registration & provision the org.
 
-    org, access, refresh = await orgs.register_gym(session, data, ip=get_client_ip(request))
+    The owner is the signed-in user (the session /auth/verify-email returns),
+    never an email from the request body.
+    """
+
+    org, access, refresh = await orgs.register_gym(session, data, user=user, ip=get_client_ip(request))
     return RegisterGymResponse(organization=_to_out(org), access_token=access, refresh_token=refresh)
 
 

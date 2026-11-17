@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = await backend<RegisterGymResponse>("/organizations/register", {
       method: "POST",
-      auth: false,
+      // The backend takes the owner from the signed-in session that
+      // verify-email set, not from the email in the body.
       body: {
         owner_email: body.owner_email,
         details: body.details,

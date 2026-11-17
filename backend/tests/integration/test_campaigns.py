@@ -49,9 +49,10 @@ async def _provision_gym(client, *, owner_email="owner@camp.com"):
         },
     )
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
     r = await client.post(
         "/api/v1/organizations/register",
+        headers={"Authorization": f"Bearer {_verified.json()['access_token']}"},
         json={
             "owner_email": owner_email,
             "details": {"name": "Iron Pulse Boxing", "default_currency": "USD"},
@@ -94,10 +95,11 @@ async def _signup_member(client, org_code, plan_id, headers, email, *, marketing
         json={"org_code": org_code, "email": email, "password": MEMBER_PWD},
     )
     member_id = r.json()["member_id"]
+    signup_token = r.json()["signup_token"]
     await client.post(
         "/api/v1/memberships/signup/pay",
         headers={"Idempotency-Key": str(uuid.uuid4())},
-        json={"org_code": org_code, "email": email, "plan_id": plan_id},
+        json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": signup_token},
     )
     if marketing_consent:
         consent = await client.put(

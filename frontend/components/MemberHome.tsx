@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 type Gym = { organization_id?: string; id?: string; name: string; org_code: string; role: string };
@@ -60,6 +61,11 @@ export function MemberHome({ gymName, gymCode, status, planName, gyms, currentOr
             <span className={`rounded-full px-3 py-1 text-xs font-medium ${good ? "bg-success-bg text-success" : "bg-warning-bg text-warning"}`}>{statusLabel}</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Gym code {gymCode}</p>
+          {status === "pending_payment" ? (
+            <Link href={`/join/${encodeURIComponent(gymCode)}?step=plan`} className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
+              Choose a plan and pay
+            </Link>
+          ) : null}
         </section>
 
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
@@ -89,8 +95,8 @@ export function MemberHome({ gymName, gymCode, status, planName, gyms, currentOr
             })}
           </ul>
           <div className="flex flex-wrap gap-3 border-t border-[var(--border)] px-5 py-3 text-sm">
-            <a href="/join" className="auth-link">Join another gym</a>
-            <a href="/redeem" className="auth-link">Accept a staff invite</a>
+            <Link href="/join" className="auth-link">Join another gym</Link>
+            <Link href="/redeem" className="auth-link">Accept a staff invite</Link>
           </div>
           {error ? <p className="px-5 pb-3 text-sm text-danger">{error}</p> : null}
         </section>
