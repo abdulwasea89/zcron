@@ -1,28 +1,30 @@
-# Environment Variables
+# Environment variables
 
-## Backend (.env)
-| Variable | Description | Default |
-|----------|-------------|---------|
-| DATABASE_URL | PostgreSQL connection string | postgresql+asyncpg://localhost/gym_ops |
-| REDIS_URL | Redis connection string | redis://localhost:6379 |
-| SECRET_KEY | JWT signing secret | (required) |
-| INBOX_ENCRYPTION_KEY | Fernet key that encrypts saved inbox provider tokens | (required to connect inbox channels) |
-| INBOX_PUBLIC_WEBHOOK_BASE_URL | Public HTTPS origin of the API that providers call, such as https://api.example.com | (required for inbound channels) |
-| INBOX_META_GRAPH_VERSION | Meta Graph API version for Instagram and Messenger | v25.0 |
-| PAYROLL_ENCRYPTION_KEY | Fernet key that encrypts staff bank account numbers for payroll bank files | (required in production; derived from SECRET_KEY in development) |
-| STRIPE_SECRET_KEY | Platform Stripe secret key | (required) |
-| STRIPE_WEBHOOK_SECRET | Platform webhook signing secret | (required) |
-| STRIPE_CONNECT_CLIENT_ID | Stripe Connect OAuth client ID | (required) |
-| SENTRY_DSN | Error tracking | None |
-| RESEND_API_KEY | Email delivery | None |
-| APP_NAME | Application name | Acron |
-| CORS_ORIGINS | Allowed CORS origins | http://localhost:3000 |
+Keep secrets in local environment files or your deployment's secret manager; never commit them. [`backend/.env.example`](../../backend/.env.example) and [`frontend/.env.local.example`](../../frontend/.env.local.example) are the authoritative templates. Example values are placeholders and must be reviewed before use.
 
-## Frontend (.env.local)
-| Variable | Description | Default |
-|----------|-------------|---------|
-| NEXT_PUBLIC_API_URL | Backend API URL | http://localhost:8000 |
-| NEXT_PUBLIC_WS_URL | WebSocket URL | ws://localhost:8000/ws |
-| NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY | Platform Stripe publishable key | (required) |
-| NEXT_PUBLIC_SUPPORT_EMAIL | Support address on the public site, contact page, and footer | (empty: link hidden) |
-| NEXT_PUBLIC_LEGAL_ENTITY | Legal company name used in the privacy policy and terms | Zcron |
+## Backend
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_ENV` | Application environment. Production enables stricter secret requirements and disables public OpenAPI docs. |
+| `SECRET_KEY` | Signing secret; production requires a stable secret of at least 32 characters. |
+| `MFA_ENCRYPTION_KEY`, `PAYROLL_ENCRYPTION_KEY` | Stable Fernet keys required in production for encrypted MFA and payroll data. |
+| `USE_CLOUD_DB`, `CLOUD_DATABASE_URL` | Enable and connect to PostgreSQL. The default local database is SQLite. |
+| `LOCAL_DATABASE_URL` | Local SQLite database URL. |
+| `REDIS_URL` | Redis connection used for worker and realtime-related services. |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | Stripe platform credentials. |
+| `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID` | Payment webhooks and Connect configuration. |
+| `FRONTEND_URL` | Web origin used in generated links. |
+| `INBOX_ENCRYPTION_KEY`, `INBOX_PUBLIC_WEBHOOK_BASE_URL` | Inbox credential encryption and provider callback origin. |
+| `RESEND_API_KEY`, `SMTP_HOST` and related SMTP settings | Email provider configuration. |
+| `GROQ_API_KEY`, `ASSISTANT_MODEL` | Assistant model provider configuration. |
+
+The backend example contains intentionally incomplete values: review Stripe, Redis and SMTP placeholders rather than assuming they are functional credentials. Apply migrations and validate each integration before serving production traffic. See [backend deployment](../backend-vercel-deployment.md).
+
+## Web
+
+`frontend/.env.local.example` defines `BACKEND_URL`, `NEXT_PUBLIC_BACKEND_URL`, `COOKIE_SECURE` and optional public site settings. Set `COOKIE_SECURE=1` for HTTPS deployments.
+
+## Mobile
+
+`EXPO_PUBLIC_API_URL` is the API origin without `/api/v1`; the client appends the API prefix. Values prefixed `EXPO_PUBLIC_` are embedded in the client and must not contain secrets. EAS preview builds set `EXPO_PUBLIC_STRIPE_DEMO=true`; the production profile sets it to `false`.

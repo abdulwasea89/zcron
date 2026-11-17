@@ -20,7 +20,7 @@ endpoints; hand-written docs link to it rather than restating it.
 | --- | --- | --- |
 | Explanation | `docs/adr/`, `docs/design/` | Why did we decide this? |
 | How-to | `docs/setup/`, runbooks | How do I do this task? |
-| Reference | `docs/api.md`, generated OpenAPI | What are the exact fields? |
+| Reference | `docs/api/endpoint-catalog.md`, generated OpenAPI | What are the exact fields? |
 | Tutorial | README / AGENTS.md | Walk me through it once. |
 
 ## Formatting

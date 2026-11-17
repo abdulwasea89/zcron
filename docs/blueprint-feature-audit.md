@@ -1,6 +1,6 @@
 # Blueprint vs Codebase — Full Feature Status List
 
-> **Superseded summary:** Use the [root audit](../BLUEPRINT_AUDIT.md) and [complete feature matrix](full-feature-table.md) for current totals and status definitions. This document is a PDF-only audit snapshot; its earlier aggregate counts do not include the newer broken/stubbed category or the separate code-only inventory.
+> **Superseded summary:** Use the [feature audit](BLUEPRINT_AUDIT.md) and [complete feature matrix](full-feature-table.md) for the later audit snapshot and its status definitions. This document is a PDF-only audit snapshot; its earlier aggregate counts do not include the newer broken/stubbed category or the separate code-only inventory.
 
 **Blueprint:** `AI-Native CRM Global Product Blueprint_V3.pdf` — 23 pp, extracted to `/tmp/blueprint.txt`.
 **Codebase:** `backend/app` + `frontend/` + `mobileapp/` at commit `b464b68`.

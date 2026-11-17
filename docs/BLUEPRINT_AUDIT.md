@@ -59,7 +59,7 @@ For the original prioritized rows in Parts A and B: P0 — 29 built, 1 improveme
 | Strategy Chapter 5 showcase workflows | S074–S080 | All seven workflows represented |
 | Strategy Chapter 6 architecture and engineering rules | S081–S095, S103, S106 | Ledger, durable execution, policy gateway, tools, evidence, integrations, six rules, and evaluation suite represented |
 | Strategy Chapter 7 owner experience | S096–S100 | Navigation, role workspaces, and trustworthy Ask action sequence represented |
-| Strategy Chapters 8–14 | Section 19 of `backend/STRATEGY_BLUEPRINT_MASTER_REPORT.md` | Pricing, GTM, moat, expansion, operating roadmap, metrics, and decision rules are company requirements rather than software features |
+| Strategy Chapters 8–14 | Section 19 of `docs/backend/STRATEGY_BLUEPRINT_MASTER_REPORT.md` | Pricing, GTM, moat, expansion, operating roadmap, metrics, and decision rules are company requirements rather than software features |
 
 ### Confirmed broken or stubbed behavior
 

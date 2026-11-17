@@ -1,60 +1,36 @@
-# Acron — Gym Operations Platform
+# Acron
 
-Acron is a multi-tenant platform for gyms and fitness businesses. It combines a FastAPI backend, a Next.js web portal, and an Expo mobile app for members, staff, and owners.
+**A connected workspace for running a gym and supporting its members.**
 
-Each organization is an independent tenant. The platform supports gym operations, member billing, staff management, and AI-assisted retention workflows. The product scope is documented in the [functional requirements](requirements/functional_requirements.md) and architecture references below.
+Acron brings membership management, front-desk operations, payments, staff workflows and member engagement together in a multi-tenant platform. Gym teams work in a web portal; members, trainers and staff use an Expo mobile app; a shared FastAPI backend handles the business logic and integrations.
 
-## Product areas
+## What it covers
 
-- **Members and memberships:** organization-scoped member records, plans, enrollment, profiles, and payment history.
-- **Front desk:** QR and manual attendance, visitor/day-pass workflows, cash logging, and receipts.
-- **Payments and payroll:** Stripe billing and Connect integrations, offline payment records, payroll, and reconciliation workflows.
-- **Retention and communications:** onboarding, renewal and inactivity workflows, campaigns, NPS, celebrations, and an email inbox with AI drafting.
-- **Assistant and analytics:** organization-aware analytics, an AI assistant, and approval-gated write actions.
-- **Mobile app:** member, staff, and owner experiences for common operational tasks.
+- **Memberships:** enrollment and invitations, plans, member profiles, renewals and membership changes.
+- **Daily operations:** attendance, classes, visitor management, cash logging and payment-proof review.
+- **Finance and staff:** gym payments, platform subscriptions, expenses, payroll workflows and reporting.
+- **Engagement:** campaigns, onboarding, retention, notifications and an organization-aware assistant.
+- **Multiple organizations:** organization-scoped access and roles for owners, managers, trainers, front-desk staff and members.
 
-Some integrations run in a local stub or fallback mode until credentials are configured. The repository is under active development; review the product requirements and setup documentation before treating a feature as production-ready.
+The repository contains active development and historical planning documents. An implemented workflow is not a guarantee that every external integration has been configured or verified in a particular deployment.
 
-## Repository layout
+## Repository
 
-```text
-backend/       FastAPI API, SQLAlchemy models, services, workers, and tests
-frontend/      Next.js web portal
-mobileapp/     Expo / React Native app
-shared/        Shared TypeScript contracts
-docs/          Architecture, API references, ADRs, and feature audit
-requirements/  Product and engineering requirements
-docker/        Backend image and production Compose configuration
-deploy/        Deployment scripts
-infra/         Staging and production infrastructure notes
-monitoring/    Monitoring configuration and documentation
-```
-
-## Technology
-
-| Area | Stack |
+| Directory | Purpose |
 | --- | --- |
-| Backend | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
-| Data and jobs | SQLite for local development by default; PostgreSQL for cloud deployments; Celery and Redis for background work |
-| Web | Next.js 16, React 19, TypeScript, Tailwind CSS |
-| Mobile | Expo SDK 54, React Native, TypeScript |
-| Payments | Stripe Billing and Stripe Connect integrations |
-| Assistant | LangGraph with a configurable Groq-compatible model provider |
+| [`backend/`](backend/README.md) | FastAPI API, domain services, database migrations, workers and tests |
+| [`frontend/`](frontend/README.md) | Next.js web portal and public pages |
+| [`mobileapp/`](mobileapp/README.md) | Expo / React Native app |
+| [`docs/`](docs/README.md) | Setup, architecture, API references, decisions and historical reports |
+| [`requirements/`](requirements/functional_requirements.md) | Product and engineering requirements |
 
-## Requirements
+**Stack:** Python 3.12+, FastAPI, SQLAlchemy/SQLModel and Alembic; Next.js 16, React 19 and TypeScript; Expo SDK 58 and React Native; SQLite for local development or PostgreSQL for cloud deployments; Redis and Celery for background work. Stripe integrations support platform billing and gym payments.
 
-- Python 3.12+
-- Node.js 20+
-- `uv` for backend dependencies
-- npm for the web and mobile projects
-- Redis when running Celery workers or features that depend on Redis
-- PostgreSQL when using the cloud database configuration
+## Get started
 
-## Run locally
+Use separate terminals for the API and each client. The repository uses `uv` for Python and npm lockfiles for the clients. Node 24 is specified for the mobile app.
 
-### Backend API
-
-The API uses a local SQLite database by default and creates its tables at startup, so a database server is not required for a basic local run.
+### 1. Start the API
 
 ```bash
 cd backend
@@ -62,71 +38,57 @@ uv sync
 uv run uvicorn app.main:app --reload
 ```
 
-The API is available at `http://localhost:8000`; interactive API docs are at `http://localhost:8000/docs`. Configure secrets and integrations in `backend/.env` as needed. The root `.env.example` documents supported settings. To use PostgreSQL, set `USE_CLOUD_DB=yes` and configure `CLOUD_DATABASE_URL`; apply schema migrations with `uv run alembic upgrade head` from `backend/`.
+The local API runs at `http://localhost:8000`; interactive API documentation is at `http://localhost:8000/docs` in development. Local SQLite tables are initialized at startup. For optional settings, consult [`backend/.env.example`](backend/.env.example); replace placeholders with appropriate local values before using them. Never commit credentials.
 
-### Web portal
-
-In a separate terminal:
+### 2. Start the web portal
 
 ```bash
 cd frontend
+cp .env.local.example .env.local
 npm ci
 npm run dev
 ```
 
-The portal runs at `http://localhost:3000`. Its optional local environment template is `frontend/.env.local.example`.
+Open `http://localhost:3000`. Set `BACKEND_URL` and `NEXT_PUBLIC_BACKEND_URL` in `.env.local` if the API is elsewhere.
 
-### Mobile app
-
-In a separate terminal:
+### 3. Start the mobile app
 
 ```bash
 cd mobileapp
 npm ci
-npm start
+npx expo start
 ```
 
-Set `EXPO_PUBLIC_API_URL` to a backend address reachable from the simulator or device. A physical phone usually needs the computer's LAN IP instead of `localhost`.
+Set `EXPO_PUBLIC_API_URL` in `mobileapp/.env` to the API origin reachable from the device. A physical phone normally needs a reachable LAN address instead of `localhost`. See the [mobile README](mobileapp/README.md) for preview-build behavior.
 
-## Background worker
-
-Start Redis, then run the worker from `backend/`:
+## Checks
 
 ```bash
-uv run celery -A app.workers worker -l info
-```
+# Backend
+cd backend
+uv run pytest
+uv run ruff check .
 
-## Useful commands
+# Web
+cd ../frontend
+npm run build
 
-Run these from `backend/`:
-
-```bash
-uv run pytest                 # backend test suite
-uv run ruff check .           # lint backend Python
-uv run mypy app               # type-check backend
-uv run alembic upgrade head   # apply database migrations
-```
-
-Run frontend or mobile linting from the corresponding project directory:
-
-```bash
+# Mobile
+cd ../mobileapp
+npx tsc --noEmit
 npm run lint
 ```
 
-## Architecture and product docs
+Some integration tests require external services or a disposable PostgreSQL database; test results depend on the environment. The standard test fixtures use stubbed email and Stripe integrations.
 
-- [Development setup](docs/setup/development.md)
-- [Environment variables](docs/setup/environment.md)
-- [Architecture overview](docs/architecture.md)
-- [API endpoint catalog](docs/api/endpoint-catalog.md)
-- [Functional requirements](requirements/functional_requirements.md)
-- [Architecture decision records](docs/adr/)
+## Operations and security
 
-## Security and payment boundaries
+- Set `USE_CLOUD_DB=yes` and `CLOUD_DATABASE_URL` for PostgreSQL, then apply migrations with `uv run alembic upgrade head` from `backend/`.
+- Redis and a Celery worker are needed for background work; scheduled jobs also require a scheduler. See the [backend README](backend/README.md) and [deployment notes](docs/backend-vercel-deployment.md).
+- Receipts and signed-form evidence are stored in database binary columns; profile photos are stored as URLs. Stripe dispute evidence is uploaded to Stripe.
+- Stripe, email, AI, push and other provider integrations require appropriate configuration and independent verification. Preview payment simulations do not charge cards or connect real Stripe accounts.
+- Protect production secrets, use tenant-scoped authorization, and test migrations, webhooks and backups before rollout. A health response alone does not verify those dependencies.
 
-- Organization-scoped data access is tied to the authenticated organization context.
-- State-changing operations use idempotency protections where supported.
-- Platform Stripe billing is separate from member payments processed for gyms through Connect.
-- Mobile workflows are intended for member and operational quick actions; administrative financial controls remain in the web portal.
+## Documentation
 
-For deployment, credentials, data migrations, and operational requirements, review the deployment and infrastructure documentation before running the platform outside local development.
+Start with the [documentation index](docs/README.md), [development setup](docs/setup/development.md), [API endpoint catalog](docs/api/endpoint-catalog.md), [security model](docs/architecture/security-model.md), [architecture decisions](docs/adr/) and [backend deployment notes](docs/backend-vercel-deployment.md).

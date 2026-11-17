@@ -1,44 +1,49 @@
-# Development Setup
+# Development setup
 
-> Prerequisites, quick start guide, commands, and code conventions.
+## Requirements
 
-## Prerequisites
-- Python 3.12+, Node.js 20+, pnpm
-- PostgreSQL 16, Redis 7
-- Docker (optional, for local DB)
+- Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) for the backend.
+- Node.js and npm for the web and mobile apps; the mobile app specifies Node 24 in `.nvmrc`.
+- Redis for background workers and other Redis-backed behavior. PostgreSQL is needed when using the cloud database configuration.
 
-## Quick Start
+The checked-in root `docker-compose.yml` is empty; it does not start development services.
+
+## Start the applications
+
+Run each application in its own terminal:
+
 ```bash
-# 1. Start infrastructure
-docker compose up -d postgres redis
-
-# 2. Backend
+# API: defaults to local SQLite
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
-
-# 3. Frontend
-cd frontend
-pnpm install
-pnpm dev
+uv sync
+uv run uvicorn app.main:app --reload
 ```
 
-## Commands
-| Command | Purpose |
-|---------|---------|
-| `pnpm dev:backend` | Start FastAPI + PostgreSQL + Redis |
-| `pnpm dev:web` | Start Next.js dev server |
-| `pnpm lint` | ESLint + Ruff across all packages |
-| `pnpm typecheck` | TypeScript + mypy |
-| `pnpm test` | All test suites |
-| `pnpm db:migrate` | Alembic migration upgrade |
-| `pnpm db:seed` | Seed development data |
-| `pnpm db:reset` | Drop + recreate + migrate |
+```bash
+# Web portal
+cd frontend
+cp .env.local.example .env.local
+npm ci
+npm run dev
+```
 
-## Code Conventions
-- TypeScript: camelCase, explicit return types, no `any`
-- Python: PEP 8, type hints everywhere, async def for routes
-- SQLAlchemy: async sessions, never sync
-- Commits: conventional commits (`feat:`, `fix:`, `docs:`, etc.)
+```bash
+# Mobile app
+cd mobileapp
+npm ci
+npx expo start
+```
+
+The API is at `http://localhost:8000`, and development OpenAPI docs are at `/docs`. The web portal is at `http://localhost:3000`. Set `EXPO_PUBLIC_API_URL` to an API origin reachable by the mobile device. See the [backend](../../backend/README.md), [web](../../frontend/README.md), and [mobile](../../mobileapp/README.md) READMEs for details.
+
+## Useful checks
+
+```bash
+cd backend && uv run pytest
+cd frontend && npm run build
+cd mobileapp && npx tsc --noEmit
+```
+
+Run these commands from the repository root in separate shells. Some tests and features require configured external services; the default test fixtures stub email and Stripe.
+
+For production settings and the worker/scheduler distinction, see [backend deployment](../backend-vercel-deployment.md).
