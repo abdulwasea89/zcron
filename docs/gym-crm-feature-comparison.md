@@ -206,7 +206,7 @@ These are feature gaps against the selected competitors, not an approved roadmap
 
 ### Acron repository references
 
-- [Acron Feature Audit](../BLUEPRINT_AUDIT.md) — historical snapshot dated 14 October 2026; useful for traceability, not current counts.
+- [Acron Feature Audit](BLUEPRINT_AUDIT.md) — historical snapshot dated 14 October 2026; useful for traceability, not current counts.
 - [V1 Gym Admin Plan](V1_GYM_ADMIN_PLAN.md) — more recent completion evidence and live-provider limitations.
 - [Backend API routes](../backend/app/api/v1/routes)
 - [Backend services](../backend/app/services)

@@ -1,5 +1,7 @@
 # UI research — Acron mobile
 
+> Historical research snapshot: version references below describe the app at the time of the redesign; the current app uses Expo SDK 58.
+
 Research behind the November 2026 redesign. It records what was read, what was learned, and which decisions it drove. Verified findings are kept separate from design judgement.
 
 ## 1. What the product is (Phase 1)
