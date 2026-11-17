@@ -19,3 +19,10 @@ node_modules/
 /AGENTS.md
 /CLAUDE.md
 /DESIGN.md
+
+# Local databases and backups
+*.db
+*.db-*
+*.db.bak*
+*.sqlite
+*.sqlite3
