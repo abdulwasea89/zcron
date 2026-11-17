@@ -113,16 +113,25 @@ async def register_owner_start(session: AsyncSession, data: OwnerRegisterStart) 
 
 
 async def verify_email(session: AsyncSession, email: str, code: str) -> User:
+    """Finish owner registration (Section 4.1, step 1.5).
+
+    Only the code issued by /auth/register for this not-yet-verified account
+    is accepted. This endpoint signs the owner in, so it must never work for
+    an existing verified account (that would be a login without password or
+    MFA) or with a code issued by a gym's member-signup flow.
+    """
+
+    user = await _get_user_by_email(session, email)
+    if user is None or user.email_verified:
+        raise HTTPException(status_code=400, detail="Invalid or expired code.")
     try:
         await verif.verify_and_consume(
-            session, email=email, secret=code, purpose=VerificationPurpose.EMAIL_VERIFY
+            session, email=email, secret=code, purpose=VerificationPurpose.EMAIL_VERIFY,
+            user_id=user.id, unscoped_only=True,
         )
     except verif.VerificationError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    user = await _get_user_by_email(session, email)
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found.")
     user.email_verified = True
     session.add(user)
     await record_audit(session, action="user.email_verified", actor_user_id=user.id,

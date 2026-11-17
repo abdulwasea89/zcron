@@ -60,9 +60,10 @@ async def provision_org(client, *, email: str, name: str) -> tuple[str, dict, st
         },
     )
     code = latest_code_for(email)
-    await client.post("/api/v1/auth/verify-email", json={"email": email, "code": code})
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": email, "code": code})
     r = await client.post(
         "/api/v1/organizations/register",
+        headers={"Authorization": f"Bearer {_verified.json()['access_token']}"},
         json={
             "owner_email": email,
             "details": {"name": name, "default_currency": "USD"},

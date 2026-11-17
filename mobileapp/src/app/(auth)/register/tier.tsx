@@ -7,6 +7,7 @@ import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
 import { ChoiceCard } from "@/components/auth/choice-card";
 import { useRegisterStore } from "@/stores/register-store";
+import { api, ApiError } from "@/lib/api";
 import { OWNER_FLOW, flowPosition } from "@/lib/flow";
 import { getIndustry, pluralize, roleLabelOf, type IndustryMeta } from "@/lib/industries";
 
@@ -67,16 +68,35 @@ function tiersFor(ind: IndustryMeta): TierDef[] {
 }
 
 export default function TierScreen() {
-  const { gymDetails, selectedTier, setTier } = useRegisterStore();
+  const { gymDetails, selectedTier, setTier, addingGym, setOnboarding } = useRegisterStore();
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const ind = getIndustry(gymDetails?.industry);
   const TIERS = tiersFor(ind);
   const [selected, setSelected] = useState(selectedTier ?? "pro");
 
   // Enterprise is contracted with sales; self-serve signup cannot activate it.
   const isEnterprise = selected === "enterprise";
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (isEnterprise) return;
     setTier(selected);
+    if (addingGym && gymDetails) {
+      // Signed in already: create the new gym on this account. It stays in
+      // setup (locked) until the plan is paid on the next screen.
+      setCreating(true);
+      setError(null);
+      try {
+        const res = await api.post<{ organization: { id: string }; access_token: string; refresh_token: string }>(
+          "/organizations/create", { details: gymDetails, tier: selected }, { idempotent: true },
+        );
+        setOnboarding({ accessToken: res.access_token, refreshToken: res.refresh_token, orgId: res.organization.id });
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : "Couldn't create the gym. Try again.");
+        return;
+      } finally {
+        setCreating(false);
+      }
+    }
     router.push("/(auth)/register/payment");
   };
 
@@ -87,12 +107,13 @@ export default function TierScreen() {
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/tier")}
       footer={
-        <Button size="lg" onPress={handleContinue} disabled={isEnterprise}>
+        <Button size="lg" onPress={handleContinue} disabled={isEnterprise} loading={creating}>
           {isEnterprise ? "Contact sales for Enterprise" : "Continue"}
         </Button>
       }
     >
       <View className="gap-3">
+        {error ? <Text className="text-center text-sm text-danger">{error}</Text> : null}
         {TIERS.map((tier) => (
           <ChoiceCard
             key={tier.id}

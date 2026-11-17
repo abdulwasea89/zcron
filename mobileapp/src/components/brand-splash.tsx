@@ -1,40 +1,36 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
-import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
-import { Text } from "@/components/ui/text";
-import { HeroArt } from "@/components/summary-card";
-import { fonts, summaryPalette } from "@/lib/theme";
+import { StyleSheet, useColorScheme } from "react-native";
+import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import { AppMark } from "@/components/app-mark";
+import { getPalette } from "@/lib/theme";
 
 /**
- * In-app splash. Picks up exactly where the native splash leaves off (same
- * deep green, same lime "a"), then the wordmark rises in, holds briefly and
- * the whole layer fades away to reveal onboarding, welcome or the dashboard
- * already rendered beneath it. Reduced motion: a short plain fade.
+ * In-app splash. Picks up exactly where the native splash leaves off — the
+ * same app icon, same size, on the same flat background — settles for a
+ * moment, then fades away to reveal the first screen already rendered
+ * beneath it. No gradient, no text. Reduced motion: a short plain fade.
  */
 export function BrandSplash() {
+  const isDark = useColorScheme() === "dark";
+  const background = getPalette(isDark).background;
   const reduce = useReducedMotion();
   const [gone, setGone] = useState(false);
   const layer = useSharedValue(1);
-  const mark = useSharedValue(reduce ? 1 : 0.86);
-  const word = useSharedValue(0);
+  const mark = useSharedValue(1);
 
   useEffect(() => {
     const done = () => setGone(true);
     if (reduce) {
-      word.value = 1;
-      layer.value = withDelay(500, withTiming(0, { duration: 200 }, (f) => { if (f) runOnJS(done)(); }));
+      layer.value = withDelay(400, withTiming(0, { duration: 200 }, (f) => { if (f) runOnJS(done)(); }));
       return;
     }
-    mark.value = withTiming(1, { duration: 420, easing: Easing.out(Easing.back(1.6)) });
-    word.value = withDelay(180, withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) }));
-    layer.value = withSequence(
-      withDelay(1000, withTiming(0, { duration: 320, easing: Easing.in(Easing.quad) }, (f) => { if (f) runOnJS(done)(); })),
-    );
-  }, [reduce, layer, mark, word]);
+    // A slight lift of the icon as the layer dissolves — calm, not bouncy.
+    mark.value = withDelay(650, withTiming(1.06, { duration: 320, easing: Easing.out(Easing.quad) }));
+    layer.value = withDelay(650, withTiming(0, { duration: 320, easing: Easing.out(Easing.quad) }, (f) => { if (f) runOnJS(done)(); }));
+  }, [reduce, layer, mark]);
 
   const layerStyle = useAnimatedStyle(() => ({ opacity: layer.value }));
   const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: mark.value }] }));
-  const wordStyle = useAnimatedStyle(() => ({ opacity: word.value, transform: [{ translateY: (1 - word.value) * 10 }] }));
 
   if (gone) return null;
 
@@ -43,15 +39,10 @@ export function BrandSplash() {
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[StyleSheet.absoluteFill, { backgroundColor: summaryPalette.background, zIndex: 1000, alignItems: "center", justifyContent: "center" }, layerStyle]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: background, zIndex: 1000, alignItems: "center", justifyContent: "center" }, layerStyle]}
     >
-      <HeroArt />
-      <Animated.View style={[{ width: 96, height: 96, borderRadius: 48, backgroundColor: summaryPalette.accent, alignItems: "center", justifyContent: "center" }, markStyle]}>
-        <Text maxFontSizeMultiplier={1} style={{ fontFamily: fonts.bold, fontSize: 58, lineHeight: 66, color: "#0f1412" }}>a</Text>
-      </Animated.View>
-      <Animated.View style={[{ alignItems: "center", marginTop: 18 }, wordStyle]}>
-        <Text maxFontSizeMultiplier={1} style={{ fontFamily: fonts.bold, fontSize: 28, letterSpacing: -0.6, color: summaryPalette.foreground }}>acron</Text>
-        <Text maxFontSizeMultiplier={1} style={{ fontFamily: fonts.medium, fontSize: 13, color: summaryPalette.muted, marginTop: 4 }}>Run your gym. Not the paperwork.</Text>
+      <Animated.View style={markStyle}>
+        <AppMark size={96} />
       </Animated.View>
     </Animated.View>
   );

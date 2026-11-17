@@ -109,15 +109,12 @@ async def _unique_org_code(session: AsyncSession, name: str, *, industry: str | 
 
 
 async def register_gym(
-    session: AsyncSession, data: RegisterGymRequest, *, ip: str | None = None
+    session: AsyncSession, data: RegisterGymRequest, *, user: User, ip: str | None = None
 ) -> tuple[Organization, str, str]:
-    """Provision an org for a verified owner. Returns (org, access, refresh)."""
+    """Provision an org for the signed-in, verified owner. Returns (org, access, refresh)."""
 
-    user = (
-        await session.execute(select(User).where(User.email == data.owner_email.lower()))
-    ).scalar_one_or_none()
-    if user is None:
-        raise HTTPException(status_code=404, detail="Owner account not found.")
+    if data.owner_email and data.owner_email.lower() != user.email:
+        raise HTTPException(status_code=403, detail="Sign in as this owner to register the gym.")
     if not user.email_verified:
         raise HTTPException(status_code=403, detail="Verify your email before registering a gym.")
 

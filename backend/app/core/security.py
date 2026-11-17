@@ -24,6 +24,8 @@ pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 ACCESS = "access"
 REFRESH = "refresh"
 WEBSOCKET = "websocket"
+SIGNUP = "signup"
+SIGNUP_TOKEN_MINUTES = 60
 
 # Password complexity (Section 4.2): 12+ chars, mixed case, number, symbol.
 _PWD_MIN_LEN = 12
@@ -133,6 +135,24 @@ def create_websocket_ticket(
         token_type=WEBSOCKET,
         expires_delta=timedelta(seconds=30),
         extra={"session_id": session_id},
+    )
+
+
+def create_signup_token(*, user_id: str, org_id: str, member_id: str) -> str:
+    """Short-lived proof that this caller finished the signup identity steps.
+
+    Issued only after a verified email code (or the account's own password)
+    and required by the unauthenticated plan-quote and pay steps, so those
+    never act on an email typed into the request body.
+    """
+
+    return _create_token(
+        subject=user_id,
+        org_id=org_id,
+        role=None,
+        token_type=SIGNUP,
+        expires_delta=timedelta(minutes=SIGNUP_TOKEN_MINUTES),
+        extra={"member_id": member_id},
     )
 
 

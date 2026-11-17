@@ -188,50 +188,56 @@ export function DataRequestsSection({ onNavigate }: { onNavigate?: () => void })
   }
 
   return (
-    <div className="space-y-5">
-      <form onSubmit={(event) => void createRequest(event)} className="space-y-3 border-b border-border pb-5">
-        <p className="text-sm text-muted-foreground">Record an access, export, correction, or erasure request received by your team. Lead email/SMS opt-in and STOP opt-out controls are available on each lead profile.</p>
-        <Link href="/app/leads" onClick={onNavigate} className="inline-flex text-xs font-medium text-brand no-underline hover:underline">Manage lead communication consent →</Link>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs text-muted-foreground">Member
-            <Select size="sm" value={memberId} onChange={(event) => setMemberId(event.target.value)}>
-              {members.map((member) => <option key={member.member_id} value={member.member_id}>{member.display_name || member.full_name || member.email} · {member.email}</option>)}
-            </Select>
-          </label>
-          <label className="grid gap-1 text-xs text-muted-foreground">Request type
-            <Select size="sm" value={requestType} onChange={(event) => setRequestType(event.target.value as DataRequest["request_type"])}>
-              {Object.entries(REQUEST_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </Select>
-          </label>
+    <div className="space-y-6 py-5">
+      <form onSubmit={(event) => void createRequest(event)} className="rounded-lg border border-border p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground">Record a request</h3>
+            <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground">Log an access, export, correction or erasure request your team received.</p>
+          </div>
+          <Link href="/app/leads" onClick={onNavigate} className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-violet transition-colors hover:bg-violet-soft">Lead consent →</Link>
         </div>
-        <label className="grid gap-1 text-xs text-muted-foreground">Staff note (optional)
-          <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={2} className="w-full resize-y border border-border bg-background px-3 py-2 text-sm text-foreground" placeholder="What did the member ask for?" />
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_200px]">
+          <Select label="Member" labelVariant="sentence" size="sm" value={memberId} onChange={(event) => setMemberId(event.target.value)}>
+            {members.map((member) => <option key={member.member_id} value={member.member_id}>{`${member.display_name || member.full_name || member.email} · ${member.email}`}</option>)}
+          </Select>
+          <Select label="Request type" labelVariant="sentence" size="sm" value={requestType} onChange={(event) => setRequestType(event.target.value as DataRequest["request_type"])}>
+            {Object.entries(REQUEST_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </div>
+        <label className="mt-3 block">
+          <span className="mb-1.5 block text-[13px] font-medium text-foreground">Staff note <span className="font-normal text-muted-foreground">(optional)</span></span>
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={2} className="w-full resize-y rounded-md border border-foreground/20 bg-transparent px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-foreground/35 focus:border-brand focus:ring-2 focus:ring-brand/20" placeholder="What did the member ask for?" />
         </label>
-        <Button type="submit" disabled={!memberId || busy !== null} loading={busy === "create"}>Record request</Button>
+        <div className="mt-4 flex justify-end">
+          <Button type="submit" disabled={!memberId || busy !== null} loading={busy === "create"}>Record request</Button>
+        </div>
       </form>
 
-      <section className="space-y-3 border-b border-border pb-5">
-        <div>
-          <h3 className="text-sm font-semibold">Member communication consent</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Only enable a channel after the member explicitly opts in. Marketing campaigns skip members without consent.</p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3">
+      <section className="rounded-lg border border-border p-4 sm:p-5">
+        <h3 className="text-sm font-semibold text-foreground">Communication consent</h3>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">Only enable a channel after the selected member explicitly opts in. STOP replies revoke consent for that channel.</p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {([
             ["email", "Marketing email"], ["sms", "Marketing SMS"], ["whatsapp", "Marketing WhatsApp"], ["in_app", "In-app promotions"],
-          ] as const).map(([key, label]) => (
-            <label key={key} className="flex min-h-10 items-center gap-2 border border-border px-3 text-xs">
-              <input type="checkbox" checked={consent.member_id === memberId && consent[key]} disabled={consent.member_id !== memberId} onChange={(event) => setConsent((current) => ({ ...current, [key]: event.target.checked }))} />
-              <span>{label}</span>
-            </label>
-          ))}
+          ] as const).map(([key, label]) => {
+            const checked = consent.member_id === memberId && consent[key];
+            return (
+              <label key={key} className={`flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border px-3 text-[13px] transition-colors ${checked ? "border-violet-border bg-violet-soft text-foreground" : "border-border text-muted-foreground hover:bg-foreground/[0.03]"}`}>
+                <span>{label}</span>
+                <input type="checkbox" className="size-4 accent-violet" checked={checked} disabled={consent.member_id !== memberId} onChange={(event) => setConsent((current) => ({ ...current, [key]: event.target.checked }))} />
+              </label>
+            );
+          })}
         </div>
-        <p className="text-[11px] text-muted-foreground">SMS and WhatsApp campaigns require their connected Twilio sender and separate opt-in permissions. STOP replies revoke consent for the channel used.</p>
-        <Button variant="secondary" disabled={!memberId || consent.member_id !== memberId || consentBusy || busy !== null} loading={consentBusy} onClick={() => void saveConsent()}>Save permissions</Button>
+        <div className="mt-4 flex justify-end">
+          <Button variant="secondary" disabled={!memberId || consent.member_id !== memberId || consentBusy || busy !== null} loading={consentBusy} onClick={() => void saveConsent()}>Save permissions</Button>
+        </div>
       </section>
 
       <div>
         <h3 className="mb-1 text-sm font-semibold">Request log</h3>
-        <p className="mb-3 text-xs text-muted-foreground">Erasure starts by redacting the workspace profile, revoking access, and stopping renewals. Review linked records, processors, backups, and retention rules before closing the request. Payment and attendance remain for accounting. Shared account identities are preserved for other workspaces. Verify requester authority before redaction and record all four reviews before closure.</p>
+        <p className="mb-3 text-xs leading-5 text-muted-foreground">Erasure starts by redacting the workspace profile, revoking access, and stopping renewals. Review linked records, processors, backups, and retention rules before closing the request. Payment and attendance remain for accounting. Shared account identities are preserved for other workspaces. Verify requester authority before redaction and record all four reviews before closure.</p>
         {loading ? <p className="py-4 text-sm text-muted-foreground">Loading requests…</p> : requests.length ? (
           <ul className="divide-y divide-border">
             {requests.map((request) => <li key={request.id} className="py-3">

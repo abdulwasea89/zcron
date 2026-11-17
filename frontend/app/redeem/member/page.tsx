@@ -65,6 +65,20 @@ function RedeemMemberInviteForm() {
         );
         return;
       }
+      // Sign straight in; a member who still has to pay goes to plan choice.
+      const login = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: data.email, password: data.password, org_code: data.orgCode }),
+      });
+      if (login.ok && body?.member_status === "pending_payment") {
+        router.push(`/join/${encodeURIComponent(data.orgCode)}?step=plan`);
+        return;
+      }
+      if (login.ok) {
+        router.push("/app");
+        return;
+      }
       setDone(true);
     } catch {
       setError("Network error. Please try again.");

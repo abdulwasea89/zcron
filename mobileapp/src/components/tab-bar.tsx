@@ -1,11 +1,13 @@
 import React, { use, useEffect, useState } from "react";
 import { Keyboard, Platform, Pressable, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BottomTabBarHeightContext, type BottomTabBarProps, type BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import { BottomTabBarHeightContext, type BottomTabBarProps, type TabsScreenOptions as BottomTabNavigationOptions } from "expo-router/tabs";
 import { router } from "expo-router";
 import { TabIcon } from "@/components/tab-icon";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "@/components/ui/text";
+import { useAssistantStore } from "@/stores/assistant-store";
 import { useNotificationStore } from "@/stores/notification-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useDisplayName } from "@/hooks/use-display-name";
@@ -69,7 +71,7 @@ function isHidden(options: BottomTabNavigationOptions) {
  * current tab sits on a light grey disc with a filled glyph; the profile
  * button shows the user's initials. Each control is named for assistive tech.
  */
-export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function DockTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const isDark = useColorScheme() === "dark";
   const p = getPalette(isDark);
   const insets = useSafeAreaInsets();
@@ -98,6 +100,16 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
   const OUTER = BUTTON + PAD * 2;
   const unread = useNotificationStore((s) => s.unreadCount);
   const assistantFirst = useDockLeadsWithAssistant();
+  const assistantStage = useAssistantStore((s) => s.stage);
+  const openAssistant = useAssistantStore((s) => s.openBar);
+  const assistantOpen = assistantStage !== "closed";
+  // The dock steps aside while the assistant bar grows out of its AI button,
+  // and returns once the bar has folded back into it.
+  const fade = useSharedValue(1);
+  useEffect(() => {
+    fade.value = assistantOpen ? withTiming(0, { duration: 140 }) : withDelay(160, withTiming(1, { duration: 180 }));
+  }, [assistantOpen, fade]);
+  const dockFade = useAnimatedStyle(() => ({ opacity: fade.value }));
   const fullName = useDisplayName();
   const initials = (fullName ?? "").trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
 
@@ -118,14 +130,14 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
     const focused = state.index === index;
     const label = options.title ?? route.name;
     const onPress = () => {
-      const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-      if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+      const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
     };
     return (
       <Pressable
         key={route.key}
         onPress={onPress}
-        onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
+        onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={label}
@@ -147,20 +159,25 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
   if (keyboardOpen) return null;
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + BOTTOM_GAP, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingHorizontal: 12 }}
+    <Animated.View
+      pointerEvents={assistantOpen ? "none" : "box-none"}
+      accessibilityElementsHidden={assistantOpen}
+      importantForAccessibility={assistantOpen ? "no-hide-descendants" : "auto"}
+      style={[dockFade, { position: "absolute", left: 0, right: 0, bottom: insets.bottom + BOTTOM_GAP, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingHorizontal: 12 }]}
     >
       {assistantFirst ? (
         <Pressable
-          onPress={() => router.push("/assistant")}
+          onPress={(e) => {
+            const { pageX, pageY, locationX, locationY } = e.nativeEvent;
+            openAssistant({ x: pageX - locationX, y: pageY - locationY, size: OUTER });
+          }}
           accessibilityRole="button"
           accessibilityLabel="Ask Acron AI"
           accessibilityHint="Ask questions about your gym's data"
           style={({ pressed }) => [round, surface, pressed ? { backgroundColor: p.surfaceSecondary } : null]}
         >
-          <View style={{ width: BUTTON - 6, height: BUTTON - 6, borderRadius: (BUTTON - 6) / 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0c3b2b" }}>
-            <Ionicons name="sparkles" size={19} color="#c6f36d" />
+          <View style={{ width: BUTTON - 6, height: BUTTON - 6, borderRadius: (BUTTON - 6) / 2, alignItems: "center", justifyContent: "center", backgroundColor: p.accent }}>
+            <Ionicons name="sparkles" size={18} color={p.accentForeground} />
           </View>
         </Pressable>
       ) : (
@@ -192,8 +209,8 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
       {profile ? (
         <Pressable
           onPress={() => {
-            const event = navigation.emit({ type: "tabPress", target: profile.route.key, canPreventDefault: true });
-            if (!event.defaultPrevented) navigation.navigate(profile.route.name, profile.route.params);
+            const event = emitter.emit({ type: "tabPress", target: profile.route.key, canPreventDefault: true });
+            if (!event.defaultPrevented) navigateToTab(profile.route.key);
           }}
           accessibilityRole="tab"
           accessibilityState={{ selected: state.index === profile.index }}
@@ -209,6 +226,6 @@ export function DockTabBar({ state, descriptors, navigation }: BottomTabBarProps
           </View>
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

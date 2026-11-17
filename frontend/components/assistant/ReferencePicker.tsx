@@ -84,9 +84,9 @@ export function ReferencePicker({
         className="fixed inset-0 z-20 cursor-default"
       />
       <div className="absolute bottom-full left-4 right-4 z-30 mb-2 sm:left-6 sm:right-6">
-        <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-xl border border-[var(--border)] bg-card shadow-xl shadow-black/10">
+        <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-xl border border-violet-border bg-popover shadow-2xl shadow-black/20">
           <div className="flex items-center gap-2 border-b border-foreground/[0.08] px-3 py-2">
-            <span className="text-muted-foreground"><SearchIcon /></span>
+            <span className="text-violet"><SearchIcon /></span>
             <input
               autoFocus
               value={query}
@@ -98,7 +98,7 @@ export function ReferencePicker({
           </div>
           <ul className="max-h-64 overflow-y-auto p-1">
             {items === null ? (
-              <li className="px-3 py-3 text-xs text-muted-foreground">Loading…</li>
+              <li className="px-3 py-3 text-xs text-muted-foreground">Loading records…</li>
             ) : matches.length === 0 ? (
               <li className="px-3 py-3 text-xs text-muted-foreground">No matching records.</li>
             ) : (
@@ -107,9 +107,9 @@ export function ReferencePicker({
                   <button
                     type="button"
                     onClick={() => onPick({ kind: it.kind, label: it.label })}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-foreground/[0.06]"
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-violet-soft focus-visible:bg-violet-soft focus-visible:outline-none"
                   >
-                    <span className="flex h-5 w-9 shrink-0 items-center justify-center rounded bg-foreground/[0.06] font-mono text-[9px] uppercase tracking-wide text-muted-foreground">
+                    <span className="flex h-5 w-16 shrink-0 items-center justify-center rounded-md bg-violet-soft text-[10px] font-medium uppercase tracking-wide text-violet">
                       {it.kind}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{it.label}</span>

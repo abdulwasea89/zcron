@@ -1,8 +1,10 @@
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeInUp, useReducedMotion } from "react-native-reanimated";
 import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useAssistantStore } from "@/stores/assistant-store";
 
 import { Text } from "@/components/ui/text";
 import { usePalette } from "@/hooks/use-palette";
@@ -30,6 +32,7 @@ function sectionsFor(role: UserRole | undefined, unread: number): Section[] {
       ] },
       { title: "Grow", items: [
         { icon: "megaphone-outline", label: "Announcement", href: "/announce" },
+        { icon: "person-add-outline", label: "Team invites", href: "/team" as Href },
         { icon: "stats-chart-outline", label: "Revenue", href: "/gym-settings/revenue" },
         { icon: "sparkles-outline", label: "Ask Acron AI", href: "/assistant" },
         ...(role === "owner" ? [{ icon: "business-outline" as IconName, label: "Gym settings", href: "/gym-settings" as Href }] : []),
@@ -85,6 +88,10 @@ export default function MoreScreen() {
   const role = useAuthStore((s) => s.user?.role);
   const unread = useNotificationStore((s) => s.unreadCount);
   const sections = sectionsFor(role, unread);
+  const reduce = useReducedMotion();
+  // Rows drift in one after another; reduced motion shows them at once.
+  const rowIn = (i: number) => (reduce ? undefined : FadeInDown.delay(40 + i * 22).duration(260));
+  let rowIndex = 0;
 
   const primary =
     role === "member" ? { icon: "qr-code-outline" as IconName, label: "My pass", href: "/pass" as Href }
@@ -93,12 +100,16 @@ export default function MoreScreen() {
 
   const go = (href: Href) => {
     router.back();
+    if (href === "/assistant") {
+      useAssistantStore.getState().openSheet();
+      return;
+    }
     // Navigate after the menu starts closing, so the destination isn't stacked on top of it.
     setTimeout(() => router.navigate(href), 0);
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <Animated.View entering={reduce ? undefined : FadeIn.duration(200)} className="flex-1 bg-background">
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: space.gutter - 6, paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>
         {sections.map((section, si) => (
           <View key={si} className={si > 0 ? "mt-5" : ""}>
@@ -106,6 +117,7 @@ export default function MoreScreen() {
               <Text type="body-sm" weight="semibold" className="mb-1 px-3.5 text-muted">{section.title}</Text>
             ) : null}
             {section.items.map((item) => (
+              <Animated.View key={item.label} entering={rowIn(rowIndex++)}>
               <Pressable
                 key={item.label}
                 onPress={() => go(item.href)}
@@ -122,13 +134,14 @@ export default function MoreScreen() {
                   </View>
                 ) : null}
               </Pressable>
+              </Animated.View>
             ))}
           </View>
         ))}
       </ScrollView>
 
       {/* Bottom bar: Settings · primary action · Close */}
-      <View pointerEvents="box-none" className="absolute left-0 right-0 flex-row items-center justify-center gap-3" style={{ bottom: insets.bottom + 12 }}>
+      <Animated.View entering={reduce ? undefined : FadeInUp.delay(80).duration(280)} pointerEvents="box-none" className="absolute left-0 right-0 flex-row items-center justify-center gap-3" style={{ bottom: insets.bottom + 12 }}>
         <Pressable onPress={() => go("/settings")} accessibilityRole="button" accessibilityLabel="Settings" className="h-[52px] w-[52px] items-center justify-center rounded-full active:opacity-80" style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border }}>
           <Ionicons name="settings-outline" size={21} color={p.foreground} />
         </Pressable>
@@ -139,7 +152,7 @@ export default function MoreScreen() {
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close menu" className="h-[52px] w-[52px] items-center justify-center rounded-full active:opacity-80" style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border }}>
           <Ionicons name="close" size={22} color={p.foreground} />
         </Pressable>
-      </View>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }

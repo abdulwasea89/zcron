@@ -39,7 +39,9 @@ export function ClassCard({ session: s, booked = false, showDay = false, onPress
       scale={0.97}
       style={width ? { width } : undefined}
     >
-      <View className="min-h-[128px] justify-between p-3.5" style={{ backgroundColor: t.fill, borderRadius: radius.lg, borderCurve: "continuous", opacity: full && !booked ? 0.72 : 1 }}>
+      {/* In a rail (fixed width) every card gets the same height too, so the
+          row reads as an even set whatever the title length. */}
+      <View className="justify-between p-3.5" style={{ height: width ? 150 : undefined, minHeight: 128, backgroundColor: t.fill, borderRadius: radius.lg, borderCurve: "continuous", opacity: full && !booked ? 0.72 : 1 }}>
         <View className="flex-row items-center justify-between gap-2">
           <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.7)" }}>
             <Text type="body-xs" weight="semibold" style={{ color: t.ink }}>

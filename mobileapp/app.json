@@ -29,15 +29,16 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/with-stripe-android-lint-fix",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0c3b2b",
+          "backgroundColor": "#ffffff",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96,
           "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#0c3b2b",
+            "backgroundColor": "#0b0b0b",
             "image": "./assets/images/splash-icon.png"
           }
         }

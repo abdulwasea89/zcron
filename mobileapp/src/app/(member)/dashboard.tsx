@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, Share, View, useColorScheme } from "react-native";
+import { Pressable, ScrollView, View, useColorScheme } from "react-native";
 import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 
@@ -14,12 +14,13 @@ import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { PressableScale, Stagger } from "@/components/motion";
 import { ClassCard } from "@/components/class-card";
+import { InviteCard, type MemberReferralOverview } from "@/components/invite-card";
 import { Panel, PanelRow, QuickActions, ToneIcon } from "@/components/surface";
 import { useGet } from "@/hooks/use-api";
 import { useOrgStore } from "@/stores/org-store";
 import { getIndustry } from "@/lib/industries";
 import { elevation, getPalette, getTone, radius, space, summaryPalette } from "@/lib/theme";
-import { Code, Eyebrow, TitleCompact } from "@/components/ui/typography";
+import { TitleCompact } from "@/components/ui/typography";
 import { formatDay, firstName, money } from "@/lib/format";
 import type {
   ClassSessionOut,
@@ -31,14 +32,6 @@ import type {
 
 type MemberStatus = string;
 
-type MemberReferralOverview = {
-  enabled: boolean;
-  code: string | null;
-  organization_code: string;
-  reward_description: string;
-  referrals: { id: string; referred_name: string | null; status: string }[];
-  earned_rewards: { id: string; description: string; status: string }[];
-};
 
 const STATUS_BANNER: Partial<
   Record<MemberStatus, { tone: "accent" | "success" | "warning" | "danger" | "neutral"; title: string; message: string }>
@@ -113,7 +106,6 @@ export default function Screen_dashboard() {
   return (
     <AppScreen
       title={greetingName}
-      subtitle={orgName || activeOrg?.org_code || "Your gym"}
       onRefresh={refresh}
       headerVariant="dashboard"
     >
@@ -222,29 +214,9 @@ export default function Screen_dashboard() {
             </SectionCard>
 
             {referrals.data?.enabled && referrals.data.code ? (
-              <SectionCard title="Invite a friend">
-                <Panel padded>
-                 <View className="gap-3">
-                  <View className="flex-row items-center gap-3">
-                    <ToneIcon icon="gift.fill" android="share" tone="accent" size={38} />
-                    <Text type="body" weight="semibold" className="flex-1 text-foreground">Give a friend a reason to join</Text>
-                  </View>
-                  <Text type="body-sm" color="muted">
-                    Share both codes. When your friend joins and pays, you both earn {referrals.data.reward_description}.
-                  </Text>
-                  <View className="items-center border border-dashed border-separator bg-surface-secondary px-3 py-4" style={{ borderRadius: radius.md }}>
-                    <Eyebrow>Your referral code</Eyebrow>
-                    <Code className="mt-1">{referrals.data.code}</Code>
-                  </View>
-                  <Button onPress={() => void Share.share({
-                    message: `Join ${orgName || "my gym"}! Organization code: ${referrals.data?.organization_code}. Referral code: ${referrals.data?.code}.`,
-                  })}>Share invite</Button>
-                  <Text type="body-xs" color="muted">
-                    {referrals.data.referrals.filter((item) => item.status === "qualified").length} friend{referrals.data.referrals.filter((item) => item.status === "qualified").length === 1 ? "" : "s"} joined · {referrals.data.earned_rewards.filter((reward) => reward.status === "fulfilled").length} reward{referrals.data.earned_rewards.filter((reward) => reward.status === "fulfilled").length === 1 ? "" : "s"} delivered
-                  </Text>
-                 </View>
-                </Panel>
-              </SectionCard>
+              <View className="mb-8">
+                <InviteCard data={referrals.data} gymName={orgName} />
+              </View>
             ) : null}
 
 

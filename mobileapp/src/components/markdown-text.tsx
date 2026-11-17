@@ -24,7 +24,8 @@ function Inline({ text }: { text: string }) {
 }
 
 export function MarkdownText({ children }: { children: string }) {
-  const lines = children.replace(/\r/g, "").split("\n");
+  // Models often escape characters like "\$" that we render literally anyway.
+  const lines = children.replace(/\r/g, "").replace(/\\([$%&#_~])/g, "$1").split("\n");
   return (
     <View className="gap-2">
       {lines.map((raw, i) => {

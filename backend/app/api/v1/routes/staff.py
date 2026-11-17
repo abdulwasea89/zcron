@@ -421,7 +421,8 @@ async def create_invite(
     ctx: TenantContext = Depends(require_capability(Capability.MANAGE_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):
-    invite = await staff.create_invite(session, org_id=ctx.org_id, data=data, actor_id=ctx.user_id)
+    invite = await staff.create_invite(session, org_id=ctx.org_id, data=data, actor_id=ctx.user_id,
+                                       actor_role=ctx.role)
     return StaffInviteOut(id=invite.id, code=invite.code, role=invite.role,
                           email=invite.email, used=invite.used)
 
@@ -458,7 +459,7 @@ async def update_invite_role(
     session: AsyncSession = Depends(get_session),
 ):
     invite = await staff.update_invite_role(session, org_id=ctx.org_id, invite_id=invite_id,
-                                             role=data.role, actor_id=ctx.user_id)
+                                             role=data.role, actor_id=ctx.user_id, actor_role=ctx.role)
     return StaffInviteOut(id=invite.id, code=invite.code, role=invite.role,
                           email=invite.email, used=invite.used)
 
@@ -476,7 +477,8 @@ async def revoke_invite(
 @router.post("/invites/redeem", response_model=LoginResponse)
 async def redeem_invite(data: StaffInviteRedeem, session: AsyncSession = Depends(get_session)):
     member, access, refresh = await staff.redeem_invite(
-        session, code=data.code, full_name=data.full_name, password=data.password
+        session, code=data.code, full_name=data.full_name, password=data.password,
+        mfa_code=data.mfa_code,
     )
     return LoginResponse(access_token=access, refresh_token=refresh,
                          organization_id=member.organization_id, role=member.role.value)

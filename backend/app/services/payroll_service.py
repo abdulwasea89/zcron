@@ -273,6 +273,21 @@ async def request_advance(
     await session.flush()
     await record_audit(session, action="advance.requested", organization_id=org_id, actor_user_id=user_id,
                        entity_type="pay_advance", entity_id=advance.id)
+    # Tell the owners/managers there's a request waiting on them.
+    from app.core.constants import NotificationKind
+    from app.services.notifications_service import notify_org_owners
+
+    user = await session.get(User, user_id)
+    name = member.display_name or (user.full_name if user else None) or "A staff member"
+    org = await session.get(Organization, org_id)
+    currency = (org.default_currency if org else "USD").upper()
+    await notify_org_owners(
+        session, org_id=org_id, category=NotificationKind.SYSTEM,
+        title="Pay advance requested",
+        body=f"{name} asked for a {currency} {data.amount:,.2f} advance"
+             f"{f' ({data.reason})' if data.reason else ''}. Review it in Payroll.",
+        data={"advance_id": advance.id, "member_id": member.id},
+    )
     return advance
 
 
@@ -298,6 +313,20 @@ async def decide_advance(
     await record_audit(session, action=f"advance.{'approved' if approve else 'rejected'}",
                        organization_id=org_id, actor_user_id=actor_id,
                        entity_type="pay_advance", entity_id=advance.id)
+    # Let the staff member know the outcome.
+    from app.core.constants import NotificationKind
+    from app.services.notifications_service import create_notification
+
+    staff = await session.get(OrganizationMember, advance.staff_member_id)
+    if staff is not None:
+        await create_notification(
+            session, org_id=org_id, recipient_user_id=staff.user_id, category=NotificationKind.SYSTEM,
+            title="Pay advance approved" if approve else "Pay advance declined",
+            body=(f"Your advance of {advance.amount:,.2f} was approved. "
+                  f"{advance.repayment_per_period:,.2f} comes off each payslip until it's repaid."
+                  if approve else f"Your advance request of {advance.amount:,.2f} was declined."),
+            data={"advance_id": advance.id},
+        )
     return advance
 
 

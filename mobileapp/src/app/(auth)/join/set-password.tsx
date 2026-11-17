@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { TextInput, View } from "react-native";
 import { router, Redirect } from "expo-router";
 
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Field, FieldGroup } from "@/components/auth/field-group";
 import { PasswordStrength } from "@/components/auth/password-strength";
+import { useAuthStore } from "@/stores/auth-store";
 import { api, ApiError } from "@/lib/api";
 import { useJoinStore } from "@/stores/join-store";
 import { signupPasswordSchema } from "@/lib/validations";
@@ -14,14 +16,16 @@ import { JOIN_FLOW, flowPosition } from "@/lib/flow";
 import type { SignupSetPasswordOut } from "@/types/api";
 
 export default function SetPassword() {
-  const { orgCode, email, referralCode, setMemberId } = useJoinStore();
+  // Joining another gym from the gym switcher: the account (and password) already exists.
+  const signedIn = useAuthStore((st) => Boolean(st.accessToken));
+  const { orgCode, email, referralCode, setMemberId, setSignupToken } = useJoinStore();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const confirmRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   if (!email) {
     // Declarative: navigating imperatively during render crashes before the
@@ -57,7 +61,10 @@ export default function SetPassword() {
         referral_code: referralCode || undefined,
       });
       setMemberId(res.member_id);
-      router.push("/(auth)/join/pick-plan");
+      setSignupToken(res.signup_token);
+      // Approval gyms: nothing to pay until the gym says yes.
+      if (res.member_status === "pending_approval") router.replace("/(auth)/join/waiting");
+      else router.push("/(auth)/join/pick-plan");
     } catch (e) {
       if (e instanceof ApiError) setError(e.message);
       else setError("Network error. Please try again.");
@@ -68,8 +75,10 @@ export default function SetPassword() {
 
   return (
     <AuthScreen
-      title="Create a password"
-      subtitle="You'll use this with your email and org code to sign in."
+      title={signedIn ? "Confirm your password" : "Create a password"}
+      subtitle={signedIn
+        ? "You already have an Acron account, so enter your current password. It stays the same for all your gyms."
+        : "You'll use this with your email and org code to sign in."}
       back
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/set-password")}
       footer={

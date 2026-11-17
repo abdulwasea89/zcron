@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { TextInput, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
@@ -13,11 +14,12 @@ import { redeemSchema } from "@/lib/validations";
 import type { SignupSetPasswordOut } from "@/types/api";
 
 export default function RedeemInvite() {
-  const { setOrg, setEmail: setJoinEmail } = useJoinStore();
+  const { setOrg, setEmail: setJoinEmail, setMemberId, setSignupToken } = useJoinStore();
+  const params = useLocalSearchParams<{ code?: string; org_code?: string; email?: string }>();
   const [form, setForm] = useState({
-    org_code: "",
-    email: "",
-    code: "",
+    org_code: (params.org_code ?? "").toUpperCase(),
+    email: params.email ?? "",
+    code: params.code ?? "",
     password: "",
     confirm_password: "",
   });
@@ -25,10 +27,10 @@ export default function RedeemInvite() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const emailRef = useRef<TextInput>(null);
-  const codeRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const codeRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const update = (field: keyof typeof form, value: string) => {
     setForm((p) => ({ ...p, [field]: value }));
@@ -52,7 +54,7 @@ export default function RedeemInvite() {
 
     setLoading(true);
     try {
-      await api.post<SignupSetPasswordOut>("/memberships/invite/redeem", {
+      const result = await api.post<SignupSetPasswordOut>("/memberships/invite/redeem", {
         org_code: parse.data.org_code,
         email: parse.data.email,
         code: parse.data.code,
@@ -63,6 +65,8 @@ export default function RedeemInvite() {
          next screen finds no org code and bounces back to the start. */
       setOrg(parse.data.org_code, "", "");
       setJoinEmail(parse.data.email);
+      setMemberId(result.member_id);
+      setSignupToken(result.signup_token);
       router.push("/(auth)/join/pick-plan");
     } catch (e) {
       if (e instanceof ApiError) setError(e.message);
@@ -97,7 +101,7 @@ export default function RedeemInvite() {
           onChangeText={(t) => update("org_code", t.toUpperCase())}
           autoCapitalize="characters"
           autoCorrect={false}
-          autoFocus
+          autoFocus={!params.org_code}
           returnKeyType="next"
           onSubmitEditing={() => emailRef.current?.focus()}
           submitBehavior="submit"
@@ -123,7 +127,8 @@ export default function RedeemInvite() {
           placeholder="From your invite email"
           value={form.code}
           onChangeText={(t) => update("code", t)}
-          autoCapitalize="characters"
+          // Invite codes are case-sensitive (e.g. hnSG7Ok5z…): never capitalize.
+          autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="next"
           onSubmitEditing={() => passwordRef.current?.focus()}

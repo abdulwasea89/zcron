@@ -3,9 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { StaffPerformanceCard } from "@/components/StaffPerformanceCard";
-import { Alert, Badge, Button, Card, EmptyState, Input, Spinner, TableToolbar } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Input, Select, Spinner, TableToolbar } from "@/components/ui";
+import { Dialog } from "@/components/Dialog";
 import { FieldSelect } from "@/components/FieldSelect";
 import { SelectItem } from "@/components/ui/select";
 import {
@@ -133,6 +135,8 @@ export default function StaffPage() {
   const [availabilityEnd, setAvailabilityEnd] = useState("");
   const [availabilityError, setAvailabilityError] = useState("");
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
+  const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
+  const [availabilityDialogOpen, setAvailabilityDialogOpen] = useState(false);
 
   const isOwner = currentUser?.role === "owner";
   const canManageSchedule = isOwner || currentUser?.role === "manager";
@@ -256,6 +260,8 @@ export default function StaffPage() {
       setScheduleStarts("");
       setScheduleEnds("");
       setScheduleNote("");
+      setShiftDialogOpen(false);
+      toast.success("Shift added to the schedule.");
       await load();
     } catch (e) {
       setScheduleError((e as ApiError).message);
@@ -287,6 +293,8 @@ export default function StaffPage() {
       });
       setAvailabilityStart("");
       setAvailabilityEnd("");
+      setAvailabilityDialogOpen(false);
+      toast.success("Availability saved.");
       setAvailability(await api.get<TrainerAvailability[]>("/staff/availability"));
     } catch (error) {
       setAvailabilityError((error as ApiError).message || "Could not save trainer availability.");
@@ -513,18 +521,18 @@ export default function StaffPage() {
       <PageHeader
         title="Staff"
         subtitle="Manage your team members and invites"
-        action={
+        action={<div className="flex items-center gap-2">
+          {currentUser && ["owner", "manager"].includes(currentUser.role) && <Link href="/app/training" className="inline-flex h-8 items-center rounded-md border border-foreground/15 bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]">Session credits</Link>}
           <Button onClick={() => { setInviteResult(null); setShowInviteForm(true); }}>
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
             Invite staff
           </Button>
-        }
+        </div>}
       />
 
       {currentUser && ["owner", "manager"].includes(currentUser.role) && <StaffPerformanceCard />}
-      {currentUser && ["owner", "manager"].includes(currentUser.role) && <Link href="/app/training" className="mb-5 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Manage trainer session credits →</Link>}
 
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
@@ -1033,83 +1041,104 @@ export default function StaffPage() {
         </Card>
       )}
 
-      {/* Planned shifts stay separate from recorded attendance hours. */}
-      {canManageSchedule && <section className="mt-8 border border-border bg-background" aria-labelledby="schedule-title">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      {/* Planned shifts stay separate from recorded attendance hours. Each
+          section is a heading + list; adding opens a dialog instead of an
+          always-open form row. */}
+      {canManageSchedule && <section className="mt-10" aria-labelledby="schedule-title">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="schedule-title" className="text-sm font-semibold">Staff schedule</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Plan shifts separately from clocked work hours.</p>
+            <h2 id="schedule-title" className="text-sm font-semibold">Shift schedule <span className="ml-1 text-xs font-normal text-muted-foreground">{schedule.length} upcoming</span></h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Plan who works when. These are planned shifts, not the hours staff clock in.</p>
           </div>
-          <span className="text-xs tabular-nums text-muted-foreground">{schedule.length} upcoming</span>
+          <Button variant="secondary" onClick={() => { setScheduleError(""); setShiftDialogOpen(true); }} disabled={!scheduleStaff.length}>+ Add shift</Button>
         </div>
-        <form onSubmit={createScheduledShift} className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-5">
-          <label className="block text-xs text-muted-foreground sm:col-span-2 lg:col-span-1">
-            Staff member
-            <select required value={scheduleStaffId} onChange={(event) => setScheduleStaffId(event.target.value)} className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground">
-              <option value="">Choose staff…</option>
-              {scheduleStaff.map((person) => <option key={person.member_id} value={person.member_id}>{person.display_name || person.full_name || person.email}</option>)}
-            </select>
-          </label>
-          <Input label="Starts" type="datetime-local" required value={scheduleStarts} onChange={(event) => setScheduleStarts(event.target.value)} />
-          <Input label="Ends" type="datetime-local" required value={scheduleEnds} onChange={(event) => setScheduleEnds(event.target.value)} />
-          <Input label="Note (optional)" value={scheduleNote} maxLength={300} onChange={(event) => setScheduleNote(event.target.value)} placeholder="Front desk, opening…" />
-          <div className="flex items-end"><Button type="submit" loading={scheduleSaving} disabled={!scheduleStaffId || !scheduleStarts || !scheduleEnds}>Add shift</Button></div>
-          {scheduleError && <div className="sm:col-span-2 lg:col-span-5"><Alert>{scheduleError}</Alert></div>}
-        </form>
-        {schedule.length ? <div className="divide-y divide-border">
-          {schedule.map((shift) => {
+        {schedule.length ? <div className="overflow-x-auto"><table className={TABLE}>
+          <thead><tr className={THEAD_ROW}>
+            <th className={`${TH} ${CELL_FIRST}`}>Staff</th>
+            <th className={`${TH} ${CELL}`}>When</th>
+            <th className={`${TH} ${CELL}`}>Note</th>
+            <th className={`${TH} ${CELL_LAST} text-right`}></th>
+          </tr></thead>
+          <tbody>{schedule.map((shift) => {
             const person = scheduleStaff.find((item) => item.member_id === shift.staff_member_id);
-            return <div key={shift.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{person?.display_name || person?.full_name || person?.email || "Staff member"}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{new Date(shift.starts_at + (shift.starts_at.endsWith("Z") ? "" : "Z")).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} – {new Date(shift.ends_at + (shift.ends_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{shift.note ? ` · ${shift.note}` : ""}</p>
-              </div>
-              <Button variant="secondary" onClick={() => void removeScheduledShift(shift)} aria-label="Remove scheduled shift">Remove</Button>
-            </div>;
-          })}
-        </div> : <p className="px-4 py-5 text-sm text-muted-foreground">No upcoming shifts have been planned.</p>}
+            const start = new Date(shift.starts_at + (shift.starts_at.endsWith("Z") ? "" : "Z"));
+            const end = new Date(shift.ends_at + (shift.ends_at.endsWith("Z") ? "" : "Z"));
+            return <tr key={shift.id} className={TR}>
+              <td className={`${TD} ${CELL_FIRST} py-2.5 text-[13px] font-medium`}>{person?.display_name || person?.full_name || person?.email || "Staff member"}</td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px] tabular-nums`}>{start.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} – {end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px] text-muted-foreground`}>{shift.note || "—"}</td>
+              <td className={`${TD} ${CELL_LAST} py-2 text-right`}><button type="button" onClick={() => void removeScheduledShift(shift)} aria-label="Remove scheduled shift" className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-danger-bg hover:text-danger">Remove</button></td>
+            </tr>;
+          })}</tbody>
+        </table></div> : <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">No upcoming shifts. Add one to plan who covers the desk and classes.</p>}
       </section>}
 
-      {canManageSchedule && <section className="mt-6 border border-border bg-background" aria-labelledby="availability-title">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      {canManageSchedule && <section className="mt-10" aria-labelledby="availability-title">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="availability-title" className="text-sm font-semibold">Trainer availability</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Set recurring weekly windows to help staff plan classes and sessions.</p>
+            <h2 id="availability-title" className="text-sm font-semibold">Trainer availability <span className="ml-1 text-xs font-normal text-muted-foreground">{availability.length} weekly</span></h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">The hours each trainer can usually work, every week. Used when planning classes and sessions.</p>
           </div>
-          <span className="text-xs tabular-nums text-muted-foreground">{availability.length} windows</span>
+          <Button variant="secondary" onClick={() => { setAvailabilityError(""); setAvailabilityDialogOpen(true); }} disabled={!scheduleTrainers.length}>+ Add availability</Button>
         </div>
-        <form onSubmit={createAvailability} className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-5">
-          <label className="block text-xs text-muted-foreground sm:col-span-2 lg:col-span-1">
-            Trainer
-            <select required value={availabilityTrainerId} onChange={(event) => setAvailabilityTrainerId(event.target.value)} className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground">
-              <option value="">Choose trainer…</option>
-              {scheduleTrainers.map((person) => <option key={person.member_id} value={person.member_id}>{person.display_name || person.full_name || person.email}</option>)}
-            </select>
-          </label>
-          <label className="block text-xs text-muted-foreground">
-            Day
-            <select value={availabilityWeekday} onChange={(event) => setAvailabilityWeekday(event.target.value)} className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground">
-              {WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}
-            </select>
-          </label>
-          <Input label="Available from" type="time" required value={availabilityStart} onChange={(event) => setAvailabilityStart(event.target.value)} />
-          <Input label="Available until" type="time" required value={availabilityEnd} onChange={(event) => setAvailabilityEnd(event.target.value)} />
-          <div className="flex items-end"><Button type="submit" loading={availabilitySaving} disabled={!availabilityTrainerId || !availabilityStart || !availabilityEnd}>Add window</Button></div>
-          {availabilityError && <div className="sm:col-span-2 lg:col-span-5"><Alert>{availabilityError}</Alert></div>}
-        </form>
-        {availability.length ? <div className="divide-y divide-border">
-          {availability.map((window) => {
+        {availability.length ? <div className="overflow-x-auto"><table className={TABLE}>
+          <thead><tr className={THEAD_ROW}>
+            <th className={`${TH} ${CELL_FIRST}`}>Trainer</th>
+            <th className={`${TH} ${CELL}`}>Day</th>
+            <th className={`${TH} ${CELL}`}>Hours</th>
+            <th className={`${TH} ${CELL_LAST} text-right`}></th>
+          </tr></thead>
+          <tbody>{availability.map((window) => {
             const trainer = scheduleTrainers.find((person) => person.member_id === window.trainer_member_id);
-            return <div key={window.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{trainer?.display_name || trainer?.full_name || trainer?.email || "Trainer"}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{WEEKDAYS[window.weekday]} · {window.start_time.slice(0, 5)}–{window.end_time.slice(0, 5)}</p>
-              </div>
-              <Button variant="secondary" onClick={() => void removeAvailability(window)} aria-label="Remove trainer availability">Remove</Button>
-            </div>;
-          })}
-        </div> : <p className="px-4 py-5 text-sm text-muted-foreground">No weekly availability has been entered.</p>}
+            return <tr key={window.id} className={TR}>
+              <td className={`${TD} ${CELL_FIRST} py-2.5 text-[13px] font-medium`}>{trainer?.display_name || trainer?.full_name || trainer?.email || "Trainer"}</td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px]`}>{WEEKDAYS[window.weekday]}</td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px] tabular-nums`}>{window.start_time.slice(0, 5)} – {window.end_time.slice(0, 5)}</td>
+              <td className={`${TD} ${CELL_LAST} py-2 text-right`}><button type="button" onClick={() => void removeAvailability(window)} aria-label="Remove trainer availability" className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-danger-bg hover:text-danger">Remove</button></td>
+            </tr>;
+          })}</tbody>
+        </table></div> : <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">No weekly availability yet.</p>}
       </section>}
+
+      <Dialog open={shiftDialogOpen} onClose={() => setShiftDialogOpen(false)} title="Add a shift" subtitle="Plan when a staff member is working.">
+        <form onSubmit={createScheduledShift} className="space-y-4">
+          {scheduleError && <Alert inline>{scheduleError}</Alert>}
+          <Select label="Staff member" labelVariant="sentence" value={scheduleStaffId} onChange={(event) => setScheduleStaffId(event.target.value)}>
+            <option value="">Choose staff…</option>
+            {scheduleStaff.map((person) => <option key={person.member_id} value={person.member_id}>{person.display_name || person.full_name || person.email}</option>)}
+          </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Starts" labelVariant="sentence" type="datetime-local" required value={scheduleStarts} onChange={(event) => setScheduleStarts(event.target.value)} />
+            <Input label="Ends" labelVariant="sentence" type="datetime-local" required min={scheduleStarts || undefined} value={scheduleEnds} onChange={(event) => setScheduleEnds(event.target.value)} />
+          </div>
+          <Input label="Note" labelVariant="sentence" hint="Optional" value={scheduleNote} maxLength={300} onChange={(event) => setScheduleNote(event.target.value)} placeholder="Front desk, opening…" />
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" onClick={() => setShiftDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={scheduleSaving} disabled={!scheduleStaffId || !scheduleStarts || !scheduleEnds}>Add shift</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={availabilityDialogOpen} onClose={() => setAvailabilityDialogOpen(false)} title="Add availability" subtitle="A recurring weekly window when this trainer can work.">
+        <form onSubmit={createAvailability} className="space-y-4">
+          {availabilityError && <Alert inline>{availabilityError}</Alert>}
+          <Select label="Trainer" labelVariant="sentence" value={availabilityTrainerId} onChange={(event) => setAvailabilityTrainerId(event.target.value)}>
+            <option value="">Choose trainer…</option>
+            {scheduleTrainers.map((person) => <option key={person.member_id} value={person.member_id}>{person.display_name || person.full_name || person.email}</option>)}
+          </Select>
+          <Select label="Day" labelVariant="sentence" value={availabilityWeekday} onChange={(event) => setAvailabilityWeekday(event.target.value)}>
+            {WEEKDAYS.map((day, index) => <option key={day} value={String(index)}>{day}</option>)}
+          </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="From" labelVariant="sentence" type="time" required value={availabilityStart} onChange={(event) => setAvailabilityStart(event.target.value)} />
+            <Input label="Until" labelVariant="sentence" type="time" required value={availabilityEnd} onChange={(event) => setAvailabilityEnd(event.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" onClick={() => setAvailabilityDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={availabilitySaving} disabled={!availabilityTrainerId || !availabilityStart || !availabilityEnd}>Save availability</Button>
+          </div>
+        </form>
+      </Dialog>
 
       {/* Trainer: my clients */}
       {currentUser?.role === "trainer" && (

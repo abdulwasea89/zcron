@@ -35,6 +35,18 @@
   --shadow-lg: 0 14px 30px -8px rgba(0, 0, 0, 0.22), 0 4px 10px -6px rgba(0, 0, 0, 0.12);
 }
 
+/* The highlight accent (named --violet for history) follows each theme: it is
+   the theme's own brand colour, so Notion is blue, Helix orange, Light/Dark/
+   Midnight green, Solarized blue, OLED cyan. Only ChatGPT Dark, whose brand
+   is a neutral white, uses purple. Used for active navigation, beta markers,
+   assistant highlights and references. */
+:root {
+  --violet: var(--brand);
+  --violet-soft: color-mix(in srgb, var(--violet) 12%, transparent);
+  --violet-border: color-mix(in srgb, var(--violet) 38%, transparent);
+}
+.chatgpt { --violet: #a376ed; } /* purple only here */
+
 /* ─────────────────────────────────────────────────────────────────────────
    LIGHT  — warm off-white, deeper green accent (shipped theme: midnight)
    ───────────────────────────────────────────────────────────────────────── */
@@ -662,6 +674,9 @@
   --color-info-bg: var(--info-bg);
   --color-info-border: var(--info-border);
   --color-brand: var(--brand);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-violet-border: var(--violet-border);
   --color-brand-foreground: var(--brand-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -1178,36 +1193,8 @@ body {
   letter-spacing: -0.02em;
 }
 
-.auth-frame:has(.auth-login-form) {
-  font-family: var(--font-manrope), var(--font-sans);
-}
-.auth-frame:has(.auth-login-form) .auth-heading h1 {
-  font-family: inherit;
-  font-size: 32px;
-  font-weight: 600;
-  line-height: 1.2;
-}
 .auth-login-form .password-toggle { font-family: inherit; }
 
-.auth-frame:has(.auth-login-form) { grid-template-columns: minmax(0, 1fr); }
-.auth-frame:has(.auth-login-form) .auth-brand-panel { display: none; }
-.auth-frame:has(.auth-login-form) .auth-form-panel {
-  border: 0;
-  padding: 40px 24px;
-}
-
-.auth-frame:has(.auth-login-form) .auth-mobile-brand {
-  display: flex;
-  margin-bottom: 28px;
-}
-.auth-frame:has(.auth-login-form) .auth-mobile-brand .auth-brand-name {
-  font-family: var(--font-wordmark), var(--font-sans);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.06em;
-  line-height: 1.2;
-}
-.auth-frame:has(.auth-login-form) .auth-heading { margin-top: 0; }
 
 .auth-heading-desc {
   max-width: 340px;
@@ -1383,6 +1370,154 @@ body {
     from { opacity: 0; transform: translateY(12px) scale(0.99); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   AUTH — split layout: textured brand panel left, centred form right.
+   (Overrides the earlier ribbon panel rules above.)
+   ───────────────────────────────────────────────────────────────────────── */
+.auth-brand-panel {
+  background: #050505;
+  color: #f4f4f5;
+  border-right: 1px solid rgb(255 255 255 / 0.08);
+}
+.auth-brand-panel::after { display: none; }
+.auth-mesh,
+.auth-mesh-tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-size: 7px 7px;
+}
+/* Fine dot grids: green fading in from the top-left, amber from the bottom-right. */
+.auth-mesh {
+  background-image: radial-gradient(circle at 1.5px 1.5px, #10b981 1.3px, transparent 1.8px);
+  -webkit-mask-image: radial-gradient(80% 65% at 0% 0%, #000 10%, transparent 75%);
+          mask-image: radial-gradient(80% 65% at 0% 0%, #000 10%, transparent 75%);
+}
+.auth-mesh-tint {
+  background-image: radial-gradient(circle at 1.5px 1.5px, #f97316 1.3px, transparent 1.8px);
+  -webkit-mask-image: radial-gradient(85% 70% at 100% 100%, #000 10%, transparent 75%);
+          mask-image: radial-gradient(85% 70% at 100% 100%, #000 10%, transparent 75%);
+}
+.auth-brand-center {
+  margin: auto;
+  display: flex;
+  max-width: 340px;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  text-align: center;
+}
+.auth-brand-center .auth-brand-mark { width: 52px; height: 52px; color: #34d399; }
+.auth-brand-center p {
+  margin: 0;
+  font-size: clamp(26px, 2.4vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #fafafa;
+}
+.auth-brand-panel-inner { justify-content: center; }
+
+.auth-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  text-decoration: none;
+}
+.auth-home:hover { opacity: 0.75; }
+.auth-form-panel-inner > .auth-home { align-self: flex-start; }
+.auth-form-panel { justify-content: flex-start; }
+.auth-form-panel-inner { margin: 0 auto; padding-top: 4px; }
+@media (min-width: 1024px) {
+  .auth-form-panel { padding-top: 44px; }
+  .auth-form-panel-inner { margin: 0 auto auto; }
+  .auth-form-panel-inner .auth-heading { margin-top: 6vh; }
+}
+
+.auth-heading { text-align: center; }
+.auth-heading h1 {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.auth-eyebrow { justify-content: center; }
+.auth-heading-desc { margin-top: 10px; font-size: 14px; }
+.auth-mobile-brand { justify-content: center; margin-bottom: 0; }
+.auth-mobile-brand .auth-brand-mark { width: 30px; height: 30px; color: var(--brand); }
+
+/* Neon-style fields: square-ish hairline inputs, label above. */
+.auth-form-panel input,
+.auth-form-panel select,
+.auth-form-panel textarea { border-radius: 6px; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   LANDING — always dark (see PublicShell `dark`), pure black canvas.
+   ───────────────────────────────────────────────────────────────────────── */
+html:has(.landing), body:has(.landing) { background: #000; }
+.landing {
+  --background: #000;
+  --border: rgb(255 255 255 / 0.12);
+  --landing-accent: #34d399;
+  --landing-accent-soft: #c7f2dd;
+  --landing-panel: #0a0a0a;
+}
+.landing-announce {
+  background:
+    linear-gradient(90deg, rgb(52 211 153 / 0.18), rgb(56 189 248 / 0.12) 45%, rgb(251 146 60 / 0.16)),
+    #050505;
+  border-bottom: 1px solid var(--border);
+}
+.landing-bars {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%),
+    linear-gradient(to right, transparent 0%, #000 35%);
+  -webkit-mask-composite: source-in;
+          mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%),
+    linear-gradient(to right, transparent 0%, #000 35%);
+          mask-composite: intersect;
+}
+.landing-bar {
+  position: absolute;
+  opacity: var(--bar-opacity, 0.6);
+  border-radius: 1px;
+  filter: drop-shadow(0 0 6px rgb(52 211 153 / 0.35));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-bar { animation: landing-flicker 5s ease-in-out infinite; }
+  @keyframes landing-flicker {
+    0%, 100% { opacity: calc(var(--bar-opacity, 0.6) * 0.25); transform: translateY(0); }
+    50% { opacity: var(--bar-opacity, 0.6); transform: translateY(-14px); }
+  }
+}
+.landing-columns::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 56px 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+}
+.landing-columns { isolation: isolate; }
+.landing-band {
+  display: inline;
+  padding: 0.04em 0.3em;
+  background: rgb(16 185 129 / 0.16);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.landing-glow {
+  background:
+    radial-gradient(50% 80% at 85% 100%, rgb(52 211 153 / 0.16), transparent 70%),
+    radial-gradient(40% 60% at 10% 120%, rgb(251 146 60 / 0.12), transparent 70%);
 }
 
 /* Let the inbox use the available workspace without changing other pages. */

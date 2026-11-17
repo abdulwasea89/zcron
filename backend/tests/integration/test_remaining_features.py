@@ -22,8 +22,8 @@ def _invite_code_for(email: str) -> str:
     from app.integrations.email import outbox
 
     for mail in reversed(outbox):
-        if mail.to in (email.lower(), email) and "Use this code to join:" in mail.body:
-            return mail.body.split("Use this code to join:", 1)[1].strip()
+        if mail.to in (email.lower(), email) and "Invite code:" in mail.body:
+            return mail.body.split("Invite code:", 1)[1].splitlines()[0].strip()
     raise AssertionError(f"No invite email found for {email}")
 
 PASSWORD = "Sup3rStr0ng!Pass"
@@ -35,8 +35,8 @@ async def _provision_gym(client, *, owner_email="owner@g.com", gym="Iron Pulse B
         "full_name": "Alex", "email": owner_email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": owner_email,
         "details": {"name": gym, "default_currency": "USD"},
         "tier": tier})

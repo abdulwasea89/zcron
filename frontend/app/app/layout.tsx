@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ViewTransition } from "react";
 import { Sidebar } from "@/components/Sidebar";
+import { MemberHome } from "@/components/MemberHome";
 import { AssistantChatsProvider } from "@/components/assistant/AssistantChats";
 import { AssistantShell } from "@/components/assistant/AssistantShell";
 import { RealtimeProvider } from "@/components/Realtime";
@@ -43,6 +44,26 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
     throw error;
   }
+  // Who's signed in, in this gym. Members get their own home, never the admin
+  // portal; staff get a sidebar trimmed to the pages their role can open.
+  let me: { role?: string; member_status?: string | null } = {};
+  try {
+    me = await backend<{ role: string; member_status: string | null }>("/auth/me");
+  } catch {
+    me = {};
+  }
+  if (me.role === "member") {
+    let planName: string | null = null;
+    let gyms: { organization_id?: string; id?: string; name: string; org_code: string; role: string }[] = [];
+    try {
+      planName = (await backend<{ current_plan: { name: string } | null }>("/memberships/me/change-options")).current_plan?.name ?? null;
+    } catch { planName = null; }
+    try {
+      gyms = await backend<typeof gyms>("/auth/my-organizations");
+    } catch { gyms = []; }
+    return <MemberHome gymName={org.name} gymCode={org.org_code} status={me.member_status ?? null} planName={planName} gyms={gyms} currentOrgId={org.id} />;
+  }
+
   let ownerEmail = "";
   let profile: Record<string, string | null> = {};
   if (!org.onboarding_complete) {
@@ -77,6 +98,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 orgId={org.id}
                 industry={org.industry}
                 tier={org.saas_tier}
+                role={me.role}
               />
               <div className="relative flex min-w-0 flex-1 flex-col">
                 {/* Content column: centered, capped at 1240 (DESIGN §10.2). */}
@@ -109,6 +131,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               orgId={org.id}
               industry={org.industry}
               tier={org.saas_tier}
+              role={me.role}
             />
             <div className="relative flex min-w-0 flex-1 flex-col">
               <main className="w-full flex-1 self-center px-5 py-8 sm:px-8 lg:max-w-[1240px] lg:py-10">

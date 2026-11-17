@@ -287,3 +287,58 @@ async def test_fulfilling_referral_reward_posts_wallet_credit_once(db):
     assert result.status == "fulfilled"
     assert account.balance_minor == 2500
     assert len(entries) == 1 and entries[0].amount_minor == 2500
+
+
+@pytest.mark.asyncio
+async def test_referral_reward_limit_per_period(db):
+    """Past the program's monthly cap the referrer earns nothing more; friends still do."""
+    from app.core.constants import MemberStatus, Role
+    from app.models.membership import OrganizationMember
+    from app.models.referral import Referral, ReferralCode, ReferralProgram, ReferralReward
+    from app.services.referrals_service import qualify_referral_for_member, rewards_left
+
+    org = Organization(name="Referral cap", org_code="REF-CAP")
+    users = [User(email=f"ref-cap-{index}@example.com", hashed_password="unused") for index in range(3)]
+    db.add_all([org, *users])
+    await db.flush()
+    referrer, friend_a, friend_b = [
+        OrganizationMember(organization_id=org.id, user_id=user.id, role=Role.MEMBER,
+                           member_status=MemberStatus.ACTIVE)
+        for user in users
+    ]
+    db.add_all([referrer, friend_a, friend_b])
+    await db.flush()
+    code = ReferralCode(organization_id=org.id, member_id=referrer.id, code="CAPTEST")
+    program = ReferralProgram(organization_id=org.id, enabled=True, reward_description="Free week",
+                              reward_limit=1, reward_limit_period="month")
+    db.add_all([code, program])
+    await db.flush()
+    for friend in (friend_a, friend_b):
+        db.add(Referral(organization_id=org.id, referral_code_id=code.id,
+                        referrer_member_id=referrer.id, referred_member_id=friend.id))
+    await db.flush()
+
+    assert await rewards_left(db, org_id=org.id, member_id=referrer.id, program=program) == 1
+    await qualify_referral_for_member(db, org_id=org.id, member_id=friend_a.id)
+    await db.flush()
+    assert await rewards_left(db, org_id=org.id, member_id=referrer.id, program=program) == 0
+    await qualify_referral_for_member(db, org_id=org.id, member_id=friend_b.id)
+    await db.flush()
+
+    rewards = (await db.execute(select(ReferralReward).where(
+        ReferralReward.organization_id == org.id,
+    ))).scalars().all()
+    by_member: dict[str, int] = {}
+    for reward in rewards:
+        by_member[reward.recipient_member_id] = by_member.get(reward.recipient_member_id, 0) + 1
+    assert by_member == {referrer.id: 1, friend_a.id: 1, friend_b.id: 1}
+
+
+def test_referral_limit_needs_both_fields():
+    from app.schemas.referrals import ReferralProgramUpdate
+
+    with pytest.raises(ValidationError):
+        ReferralProgramUpdate(enabled=True, reward_description="Free week", reward_limit=2)
+    ok = ReferralProgramUpdate(enabled=True, reward_description="Free week",
+                               reward_limit=2, reward_limit_period="year")
+    assert ok.reward_limit_period == "year"

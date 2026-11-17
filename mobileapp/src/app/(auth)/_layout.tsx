@@ -29,10 +29,13 @@ export default function AuthLayout() {
       <Stack.Screen name="join/set-password" />
       <Stack.Screen name="join/pick-plan" />
       <Stack.Screen name="join/pay" />
+      <Stack.Screen name="join/waiting" />
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="magic-link" />
       <Stack.Screen name="recover-codes" />
       <Stack.Screen name="redeem" />
+      <Stack.Screen name="staff-invite" />
+      <Stack.Screen name="code" />
       <Stack.Screen name="mfa" />
       <Stack.Screen name="mfa-enroll" />
     </Stack>

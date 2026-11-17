@@ -51,8 +51,8 @@ async def test_enterprise_cannot_be_self_served(client):
 
     await client.post("/api/v1/auth/register", json={
         "full_name": "Eve", "email": "eve@g.com", "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
-    await client.post("/api/v1/auth/verify-email", json={"email": "eve@g.com", "code": latest_code_for("eve@g.com")})
-    registered = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": "eve@g.com", "code": latest_code_for("eve@g.com")})
+    registered = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "eve@g.com", "details": {"name": "Eve Gym", "default_currency": "USD"}, "tier": "enterprise"})
     assert registered.status_code == 422 and "Contact sales" in registered.json()["detail"]
 
@@ -62,8 +62,8 @@ async def test_production_without_stripe_refuses_direct_registration(client, mon
 
     await client.post("/api/v1/auth/register", json={
         "full_name": "Pat", "email": "pat@g.com", "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
-    await client.post("/api/v1/auth/verify-email", json={"email": "pat@g.com", "code": latest_code_for("pat@g.com")})
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": "pat@g.com", "code": latest_code_for("pat@g.com")})
     monkeypatch.setattr(settings, "app_env", "production")
-    r = await client.post("/api/v1/organizations/register", json={
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "pat@g.com", "details": {"name": "Pat Gym", "default_currency": "USD"}, "tier": "starter"})
     assert r.status_code == 503

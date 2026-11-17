@@ -18,6 +18,7 @@ type MaterialGlyph = ComponentProps<typeof MaterialIcons>["name"];
  */
 const MATERIAL_FALLBACK: Record<string, MaterialGlyph> = {
   account_balance: "account-balance",
+  work: "work",
   access_time: "access-time",
   add: "add",
   bell: "notifications",
@@ -148,7 +149,7 @@ export function Icon({ name, android, size = 24, color, weight = "regular", clas
       className={className}
       fallback={
         android ? (
-          <MaterialIcons name={MATERIAL_FALLBACK[android] ?? "error"} size={size} color={resolvedColor} />
+          <MaterialIcons name={MATERIAL_FALLBACK[android] ?? "error"} size={size} color={resolvedColor as string} />
         ) : null
       }
     />

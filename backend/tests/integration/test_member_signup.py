@@ -19,8 +19,8 @@ async def _provision_gym_with_plan(client) -> tuple[str, str, dict]:
         "full_name": "Alex", "email": "owner@g.com",
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for("owner@g.com")
-    await client.post("/api/v1/auth/verify-email", json={"email": "owner@g.com", "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": "owner@g.com", "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "owner@g.com",
         "details": {"name": "Iron Pulse Boxing", "default_currency": "USD"},
         "tier": "pro"})
@@ -42,7 +42,7 @@ async def _provision_gym_with_plan(client) -> tuple[str, str, dict]:
 
 
 @pytest.mark.asyncio
-async def test_full_member_signup(client):
+async def test_full_member_signup(client, db):
     org_code, plan_id, _ = await _provision_gym_with_plan(client)
     email = "sarah@member.com"
 
@@ -65,6 +65,7 @@ async def test_full_member_signup(client):
                           json={"org_code": org_code, "email": email, "password": MEMBER_PWD})
     assert r.status_code == 200, r.text
     assert r.json()["member_status"] == "pending_payment"
+    signup_token = r.json()["signup_token"]
 
     # See public plans
     r = await client.get("/api/v1/memberships/signup/plans", params={"org_code": org_code})
@@ -75,7 +76,7 @@ async def test_full_member_signup(client):
     key = str(uuid.uuid4())
     r = await client.post("/api/v1/memberships/signup/pay",
                           headers={"Idempotency-Key": key},
-                          json={"org_code": org_code, "email": email, "plan_id": plan_id})
+                          json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": signup_token})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["member_status"] == "active"
@@ -86,8 +87,24 @@ async def test_full_member_signup(client):
     # Idempotent replay: same key -> no double charge, still 200
     r2 = await client.post("/api/v1/memberships/signup/pay",
                            headers={"Idempotency-Key": key},
-                           json={"org_code": org_code, "email": email, "plan_id": plan_id})
+                           json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": signup_token})
     assert r2.status_code == 200, r2.text
+    from sqlmodel import select
+    from app.models.payment import Payment
+    payments = (await db.execute(select(Payment).where(Payment.organization_id == member_org))).scalars().all()
+    assert len(payments) == 1
+    new_key = await client.post("/api/v1/memberships/signup/pay", headers={"Idempotency-Key": str(uuid.uuid4())},
+                                json={"org_code": org_code, "email": email, "plan_id": plan_id,
+                                      "signup_token": signup_token})
+    assert new_key.status_code == 409
+    tampered = await client.post("/api/v1/memberships/signup/pay", headers={"Idempotency-Key": key},
+                                 json={"org_code": org_code, "email": email, "plan_id": plan_id,
+                                       "signup_token": signup_token, "promo_code": "CHANGED"})
+    assert tampered.status_code == 422
+    unauthorized = await client.post("/api/v1/memberships/signup/pay", headers={"Idempotency-Key": key},
+                                     json={"org_code": org_code, "email": email, "plan_id": plan_id,
+                                           "signup_token": "invalid"})
+    assert unauthorized.status_code == 401
 
     # Complete profile
     r = await client.post("/api/v1/memberships/me/profile",
@@ -107,11 +124,12 @@ async def test_idempotency_key_required_for_payment(client):
     code = latest_code_for(email)
     await client.post("/api/v1/memberships/signup/verify-email",
                       json={"org_code": org_code, "email": email, "code": code})
-    await client.post("/api/v1/memberships/signup/set-password",
+    created = await client.post("/api/v1/memberships/signup/set-password",
                       json={"org_code": org_code, "email": email, "password": MEMBER_PWD})
+    signup_token = created.json()["signup_token"]
     # No Idempotency-Key header -> 400
     r = await client.post("/api/v1/memberships/signup/pay",
-                          json={"org_code": org_code, "email": email, "plan_id": plan_id})
+                          json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": signup_token})
     assert r.status_code == 400
 
 
@@ -122,8 +140,8 @@ async def test_signup_blocked_when_no_published_plan(client):
         "full_name": "Bob Owner", "email": "b@g.com", "password": PASSWORD, "confirm_password": PASSWORD,
         **OWNER_PROFILE})
     code = latest_code_for("b@g.com")
-    await client.post("/api/v1/auth/verify-email", json={"email": "b@g.com", "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": "b@g.com", "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "b@g.com", "details": {"name": "No Plans Gym"}, "tier": "starter"})
     org_code = r.json()["organization"]["org_code"]
 

@@ -57,6 +57,9 @@ interface RegisterState {
   gymDetails: GymDetails | null;
   selectedTier: "starter" | "pro" | "enterprise" | null;
   draft: OwnerDraft;
+  /** True when a signed-in owner is adding another gym to their account
+   *  (gym details → plan → pay), rather than registering a new account. */
+  addingGym: boolean;
 }
 
 interface RegisterActions {
@@ -67,6 +70,8 @@ interface RegisterActions {
   setOnboarding: (session: OnboardingSession | null) => void;
   setGymDetails: (details: GymDetails) => void;
   setTier: (tier: "starter" | "pro" | "enterprise") => void;
+  /** Start "add another gym" for the signed-in account. */
+  startAddingGym: (email: string, fullName: string) => void;
   reset: () => void;
 }
 
@@ -80,7 +85,10 @@ export const useRegisterStore = create<RegisterState & RegisterActions>()(
       gymDetails: null,
       selectedTier: null,
       draft: EMPTY_DRAFT,
+      addingGym: false,
 
+      startAddingGym: (email, fullName) =>
+        set({ addingGym: true, email, fullName, onboarding: null, gymDetails: null, selectedTier: null, verifiedAt: null, draft: { ...EMPTY_DRAFT, email, full_name: fullName } }),
       setOnboarding: (onboarding) => set({ onboarding }),
       setAccount: (email, fullName) => set({ email, fullName }),
       patchDraft: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
@@ -96,6 +104,7 @@ export const useRegisterStore = create<RegisterState & RegisterActions>()(
           gymDetails: null,
           selectedTier: null,
           draft: EMPTY_DRAFT,
+          addingGym: false,
         }),
     }),
     {
@@ -108,6 +117,7 @@ export const useRegisterStore = create<RegisterState & RegisterActions>()(
         verifiedAt: state.verifiedAt,
         gymDetails: state.gymDetails,
         selectedTier: state.selectedTier,
+        addingGym: state.addingGym,
         /*
           `draft` is deliberately absent: it carries a plaintext password
           between screens, and persisting it would write that password to disk

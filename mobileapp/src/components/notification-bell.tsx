@@ -47,8 +47,23 @@ export function NotificationBell() {
       </Pressable>
 
       {unreadCount > 0 ? (
-        <View pointerEvents="none" className="absolute -right-0.5 -top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-danger px-1">
-          <Text maxFontSizeMultiplier={1.1} className="text-[10px] leading-none text-danger-foreground" style={{ fontFamily: fonts.bold }}>
+        // 20pt tall with a 2pt ring leaves 16pt inside: room for a 13pt line,
+        // so Android's font padding no longer cuts the digits in half.
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute", top: -4, right: -4,
+            height: 20, minWidth: 20, paddingHorizontal: 4, borderRadius: 10, borderWidth: 2,
+            alignItems: "center", justifyContent: "center",
+            backgroundColor: palette.danger, borderColor: palette.background,
+          }}
+        >
+          <Text
+            maxFontSizeMultiplier={1}
+            numberOfLines={1}
+            className="text-danger-foreground"
+            style={{ fontFamily: fonts.bold, fontSize: 10, lineHeight: 13, includeFontPadding: false, textAlignVertical: "center" }}
+          >
             {unreadCount > 99 ? "99+" : unreadCount}
           </Text>
         </View>

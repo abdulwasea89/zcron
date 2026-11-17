@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import type { ScrollViewInstance } from "react-native";
 import { Pressable, ScrollView, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -49,7 +50,7 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const markSeen = useOnboardingStore((s) => s.markSeen);
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
   const last = index === SLIDES.length - 1;
   const artHeight = Math.min(Math.round(height * 0.5), 440);

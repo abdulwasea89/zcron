@@ -55,7 +55,7 @@ export default function SessionsScreen() {
     <AppScreen title="Signed-in devices" subtitle="Sign out any device you don't recognise" showBackButton showNotifications={false} onRefresh={sessions.refetch}>
       {error ? <Text type="body-sm" accessibilityLiveRegion="polite" className="mb-3 text-danger">{error}</Text> : null}
       {sessions.loading && !sessions.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : sessions.error ? (
         <DashboardError message={sessions.error} onRetry={sessions.refetch} />
       ) : active.length === 0 ? (

@@ -1,10 +1,13 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Text } from "@/components/ui/text";
 import { AppScreen } from "@/components/app-screen";
-import { SectionCard } from "@/components/section-card";
-import { Alert, Badge, Button, Input } from "@/components/ui";
-import { EmptyState } from "@/components/empty-state";
+import { FloatingSheet } from "@/components/floating-sheet";
+import { PreviewStripeSheet, stripeDemoEnabled } from "@/components/preview-stripe-sheet";
+import { Alert, Badge, Button } from "@/components/ui";
+import { usePalette } from "@/hooks/use-palette";
+import { fonts } from "@/lib/theme";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
 import { useStripe } from "@stripe/stripe-react-native";
@@ -18,7 +21,14 @@ type ChangeRequest = {
 };
 type ChangeOptions = { current_plan: { id: string; name: string; price: number; currency: string } | null; plans: PlanOption[] };
 
-export default function Screen_membership_change() {
+/**
+ * Membership plan: your current plan, anything waiting on you or the gym,
+ * the plans you can move to (each confirmed in a small sheet with a reason),
+ * past requests, and a quiet cancel at the bottom.
+ */
+export default function MembershipChangeScreen() {
+  const p = usePalette();
+  const [cancelOpen, setCancelOpen] = useState(false);
   const options = useGet<ChangeOptions>("/memberships/me/change-options", ["plan.changed", "membership.changed"]);
   const requests = useGet<ChangeRequest[]>("/memberships/me/change-requests", ["membership.changed"]);
   const [selectedPlan, setSelectedPlan] = useState<PlanOption | null>(null);
@@ -27,6 +37,7 @@ export default function Screen_membership_change() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const pending = requests.data?.some((item) => item.status === "pending" || item.status === "offered");
 
@@ -56,6 +67,7 @@ export default function Screen_membership_change() {
   };
 
   const payUpgrade = async (request: ChangeRequest) => {
+    if (stripeDemoEnabled) { setError(null); setNotice(null); setPreviewOpen(true); return; }
     setBusy(true); setError(null); setNotice(null);
     try {
       const checkout = await api.post<{ payment_required: boolean; payment_id: string | null;
@@ -84,74 +96,159 @@ export default function Screen_membership_change() {
 
   const currency = options.data?.current_plan?.currency ?? "USD";
   const money = (amount: number, code: string) => `${new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(amount)}`;
+  const current = options.data?.current_plan ?? null;
+  const kindOf = (plan: PlanOption) => (plan.price > (current?.price ?? 0) ? "Upgrade" : plan.price < (current?.price ?? 0) ? "Downgrade" : "Switch");
+  const open = (requests.data ?? []).filter((r) => ["pending", "offered", "payment_pending"].includes(r.status));
+  const past = (requests.data ?? []).filter((r) => !["pending", "offered", "payment_pending"].includes(r.status));
+  const label = (t: string) => t.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+  const chips = (options: string[], value: string, set: (v: string) => void) => (
+    <View className="mb-2 flex-row flex-wrap gap-2">
+      {options.map((o) => (
+        <Pressable key={o} onPress={() => set(o)} accessibilityRole="button" accessibilityState={{ selected: value === o }} className="h-8 justify-center rounded-full px-3 active:opacity-70" style={{ backgroundColor: value === o ? p.ink : p.surfaceSecondary }}>
+          <Text type="body-xs" weight="medium" style={{ color: value === o ? p.inkForeground : p.foreground }}>{o}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+  const reasonBox = (value: string, set: (v: string) => void, placeholder: string) => (
+    <TextInput value={value} onChangeText={set} placeholder={placeholder} placeholderTextColor={p.placeholder} multiline maxLength={500} accessibilityLabel="Reason"
+      style={{ fontFamily: fonts.regular, fontSize: 14, color: p.foreground, borderWidth: 1, borderColor: p.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, minHeight: 64, textAlignVertical: "top" }} />
+  );
 
   return (
-    <AppScreen title="Membership plan" subtitle="Request a plan change or manage your membership." showBackButton>
-      <View className="gap-5">
-        {error ? <Alert type="error" message={error} /> : null}
-        {notice ? <Alert type="success" message={notice} /> : null}
-        <SectionCard title="Current plan">
-          {options.loading && !options.data ? <Text type="body-sm" color="muted">Loading your plan…</Text> :
-            options.data?.current_plan ? <View className="gap-1">
-              <Text type="body" className="text-foreground">{options.data.current_plan.name}</Text>
-              <Text type="body-sm" color="muted">{money(options.data.current_plan.price, currency)} per billing period</Text>
-            </View> : <Text type="body-sm" color="muted">No active plan found.</Text>}
-        </SectionCard>
+    <AppScreen title="Membership plan" showBackButton onRefresh={() => { options.refetch(); requests.refetch(); }}>
+      {error ? <View className="mb-4"><Alert type="error" message={error} onDismiss={() => setError(null)} /></View> : null}
+      {notice ? <View className="mb-4"><Alert type="success" message={notice} onDismiss={() => setNotice(null)} /></View> : null}
 
-        <SectionCard title="Available plans">
-          {options.data?.plans.length ? <View className="gap-2">
-            {options.data.plans.map((plan) => {
-              const type = plan.price > (options.data?.current_plan?.price ?? 0) ? "upgrade" :
-                plan.price < (options.data?.current_plan?.price ?? 0) ? "downgrade" : "transfer";
-              const selected = selectedPlan?.id === plan.id;
-              return <Button key={plan.id} variant={selected ? "primary" : "secondary"} disabled={busy || pending}
-                onPress={() => setSelectedPlan(plan)}>
-                {plan.name} · {money(plan.price, plan.currency)} · {type}
-              </Button>;
-            })}
-          </View> : <EmptyState title="No other plans available" message="Ask your gym team if you need a different membership." />}
-          {selectedPlan ? <View className="mt-4 gap-3">
-            <Input label="Reason" placeholder="Tell us what you need" value={reason} onChangeText={setReason} multiline maxLength={500} />
-            <Button loading={busy} disabled={reason.trim().length < 3}
-              onPress={() => {
-                const current = options.data?.current_plan?.price ?? 0;
-                const type = selectedPlan.price > current ? "upgrade" : selectedPlan.price < current ? "downgrade" : "transfer";
-                void submit(type, selectedPlan.id, reason);
-              }}>Request plan change</Button>
-          </View> : null}
-        </SectionCard>
-
-        <SectionCard title="Cancel membership">
-          <Text type="body-sm" color="muted">Cancellation is reviewed by your gym. They may offer a pause as an alternative.</Text>
-          <Input label="Reason" placeholder="Tell us why you want to cancel" value={cancelReason} onChangeText={setCancelReason} multiline maxLength={500} />
-          <Button variant="secondary" loading={busy} disabled={busy || pending || cancelReason.trim().length < 3}
-            onPress={() => void submit("cancel", null, cancelReason)}>Request cancellation</Button>
-        </SectionCard>
-
-        <SectionCard title="Your requests">
-          {requests.loading && !requests.data ? <Text type="body-sm" color="muted">Loading requests…</Text> :
-            requests.data?.length ? <View className="gap-3">{requests.data.map((request) => <View key={request.id} className="gap-2 rounded-xl bg-surface p-4">
-              <View className="flex-row items-center justify-between gap-3">
-                <Text type="body-sm" className="text-foreground">{request.request_type.replace("_", " ")}</Text>
-                <Badge tone={request.status === "approved" ? "success" : request.status === "rejected" ? "danger" : "warning"} label={request.status} />
-              </View>
-              <Text type="body-xs" color="muted">{request.reason}</Text>
-              {request.save_offer ? <Text type="body-sm" className="text-foreground">Save offer: {request.save_offer}</Text> : null}
-              {request.effective_at ? <Text type="body-xs" color="muted">Effective {new Date(request.effective_at).toLocaleDateString()}</Text> : null}
-              {request.status === "payment_pending" ? <Button loading={busy} disabled={busy} onPress={() => void payUpgrade(request)}>
-                Pay prorated difference · {money(request.amount_due, currency)}
-              </Button> : null}
-              {request.decision_note ? <Text type="body-xs" color="muted">Gym note: {request.decision_note}</Text> : null}
-              {request.status === "offered" ? <View className="flex-row gap-2">
-                <Button disabled={busy} onPress={() => void respond(request, true)}>
-                  {request.offer_type === "pause" ? "Accept pause" : "Accept offer"}
-                </Button>
-                <Button variant="secondary" disabled={busy} onPress={() => void respond(request, false)}>Decline & cancel</Button>
-              </View> : null}
-            </View>)}</View> : <EmptyState title="No change requests" message="Your plan and cancellation requests will appear here." />}
-          {pending ? <Text type="body-xs" color="muted">You can send another request after the current one is resolved.</Text> : null}
-        </SectionCard>
+      {/* Current plan */}
+      <View className="mb-6 rounded-2xl bg-surface p-4" style={{ borderWidth: 1, borderColor: p.border }}>
+        <Text type="body-xs" className="text-muted">Your plan</Text>
+        {options.loading && !options.data ? (
+          <Text type="body-sm" className="mt-1 text-muted">Loading…</Text>
+        ) : current ? (
+          <View className="mt-1 flex-row items-end justify-between gap-3">
+            <Text className="flex-1 text-foreground" style={{ fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.3 }} numberOfLines={1}>{current.name}</Text>
+            <Text type="body-sm" weight="semibold" className="text-foreground">{money(current.price, currency)}</Text>
+          </View>
+        ) : <Text type="body-sm" className="mt-1 text-muted">No active plan.</Text>}
       </View>
+
+      {/* Requests waiting on someone */}
+      {open.map((request) => (
+        <View key={request.id} className="mb-6 rounded-2xl p-4" style={{ borderWidth: 1, borderColor: p.warning }}>
+          <View className="flex-row items-center justify-between">
+            <Text type="body-sm" weight="semibold" className="text-foreground">{label(request.request_type)} request</Text>
+            <Badge tone="warning" label={request.status === "payment_pending" ? "Payment needed" : request.status === "offered" ? "Offer for you" : "With the gym"} />
+          </View>
+          <Text type="body-xs" className="mt-1 text-muted">{request.reason}</Text>
+          {request.save_offer ? <Text type="body-sm" className="mt-2 text-foreground">{request.save_offer}</Text> : null}
+          {request.decision_note ? <Text type="body-xs" className="mt-1 text-muted">Gym note: {request.decision_note}</Text> : null}
+          {request.status === "payment_pending" ? (
+            <Button className="mt-3" loading={busy} disabled={busy} onPress={() => void payUpgrade(request)}>{stripeDemoEnabled ? "Simulate payment" : "Pay difference"} · {money(request.amount_due, currency)}</Button>
+          ) : null}
+          {request.status === "offered" ? (
+            <View className="mt-3 flex-row gap-2">
+              <Button className="flex-1" size="sm" disabled={busy} onPress={() => void respond(request, true)}>{request.offer_type === "pause" ? "Accept pause" : "Accept offer"}</Button>
+              <Button className="flex-1" size="sm" variant="secondary" disabled={busy} onPress={() => void respond(request, false)}>Decline & cancel</Button>
+            </View>
+          ) : null}
+          {request.status === "pending" ? <Text type="body-xs" className="mt-2 text-muted">Your current plan stays in place while the gym reviews this.</Text> : null}
+        </View>
+      ))}
+
+      {/* Other plans */}
+      <Text type="body-sm" weight="semibold" className="mb-2 ml-1 text-foreground">Change plan</Text>
+      {options.data?.plans.length ? (
+        <View className="mb-6 overflow-hidden rounded-2xl bg-surface" style={{ borderWidth: 1, borderColor: p.border }}>
+          {options.data.plans.map((plan, i) => {
+            const kind = kindOf(plan);
+            const diff = plan.price - (current?.price ?? 0);
+            return (
+              <Pressable key={plan.id} disabled={busy || !!pending} onPress={() => { setReason(""); setSelectedPlan(plan); }} accessibilityRole="button" accessibilityHint={pending ? "You already have a request open" : `${kind} to this plan`}
+                className={`flex-row items-center gap-3 px-4 py-3.5 active:bg-surface-secondary ${i > 0 ? "border-t border-border" : ""}`} style={{ opacity: pending ? 0.5 : 1 }}>
+                <View className="min-w-0 flex-1">
+                  <Text type="body-sm" weight="semibold" className="text-foreground" numberOfLines={1}>{plan.name}</Text>
+                  <Text type="body-xs" className="text-muted">{money(plan.price, plan.currency)} · {plan.billing_type.replace(/_/g, " ")}</Text>
+                </View>
+                <View className="items-end">
+                  <Text type="body-xs" weight="semibold" style={{ color: kind === "Upgrade" ? p.accent : p.muted }}>{kind}</Text>
+                  {diff !== 0 ? <Text type="body-xs" className="text-muted">{diff > 0 ? "+" : "−"}{money(Math.abs(diff), plan.currency)}</Text> : null}
+                </View>
+                <Ionicons name="chevron-forward" size={15} color={p.muted} />
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <Text type="body-sm" className="mb-6 ml-1 text-muted">No other plans right now. Ask the gym team if you need something different.</Text>
+      )}
+
+      {/* Past requests */}
+      {past.length ? (
+        <>
+          <Text type="body-sm" weight="semibold" className="mb-2 ml-1 text-foreground">History</Text>
+          <View className="mb-6 overflow-hidden rounded-2xl bg-surface" style={{ borderWidth: 1, borderColor: p.border }}>
+            {past.map((r, i) => (
+              <View key={r.id} className={`flex-row items-center gap-3 px-4 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
+                <View className="min-w-0 flex-1">
+                  <Text type="body-sm" className="text-foreground">{label(r.request_type)}</Text>
+                  <Text type="body-xs" className="text-muted" numberOfLines={1}>{new Date(r.created_at).toLocaleDateString()}{r.decision_note ? ` · ${r.decision_note}` : ""}</Text>
+                </View>
+                <Badge tone={r.status === "approved" || r.status === "completed" ? "success" : r.status === "rejected" ? "danger" : "neutral"} label={label(r.status)} />
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      <Pressable disabled={busy || !!pending || !current} onPress={() => { setCancelReason(""); setCancelOpen(true); }} accessibilityRole="button" className="mb-4 flex-row items-center justify-center gap-1.5 py-3 active:opacity-60" style={{ opacity: pending || !current ? 0.4 : 1 }}>
+        <Text type="body-sm" weight="semibold" className="text-danger">Cancel membership</Text>
+      </Pressable>
+
+      <PreviewStripeSheet open={previewOpen} onClose={() => setPreviewOpen(false)} kind="payment"
+        onComplete={() => setNotice("Simulation complete. No payment was made and your plan has not changed.")} />
+
+      {/* Confirm a plan change */}
+      <FloatingSheet open={selectedPlan !== null} onClose={() => setSelectedPlan(null)} label="Change plan">
+        {selectedPlan ? (
+          <View>
+            <Text type="body" weight="semibold" className="text-foreground">{kindOf(selectedPlan)} to {selectedPlan.name}</Text>
+            <View className="my-3 overflow-hidden rounded-xl" style={{ borderWidth: 1, borderColor: p.border }}>
+              {[
+                { l: "From", v: current ? `${current.name} · ${money(current.price, currency)}` : "No plan" },
+                { l: "To", v: `${selectedPlan.name} · ${money(selectedPlan.price, selectedPlan.currency)}` },
+              ].map((row, i) => (
+                <View key={row.l} className={`flex-row justify-between gap-3 px-3.5 py-2.5 ${i > 0 ? "border-t border-border" : ""}`}>
+                  <Text type="body-xs" className="text-muted">{row.l}</Text>
+                  <Text type="body-xs" weight="semibold" className="flex-1 text-right text-foreground" numberOfLines={1}>{row.v}</Text>
+                </View>
+              ))}
+            </View>
+            <Text type="body-xs" weight="semibold" className="mb-2 text-muted">WHY?</Text>
+            {chips(["Want more classes", "Need to save money", "Schedule changed"], reason, setReason)}
+            {reasonBox(reason, setReason, "Or tell the gym in your own words")}
+            <Text type="body-xs" className="mt-2 text-muted">The gym reviews it. {kindOf(selectedPlan) === "Upgrade" ? "If approved you'll pay the prorated difference here." : "Your plan stays the same until it's approved."}</Text>
+            <Button className="mt-4" loading={busy} disabled={reason.trim().length < 3}
+              onPress={() => void submit(kindOf(selectedPlan) === "Switch" ? "transfer" : kindOf(selectedPlan).toLowerCase(), selectedPlan.id, reason)}>Send request</Button>
+          </View>
+        ) : null}
+      </FloatingSheet>
+
+      {/* Cancel */}
+      <FloatingSheet open={cancelOpen} onClose={() => setCancelOpen(false)} label="Cancel membership">
+        <View>
+          <Text type="body" weight="semibold" className="text-foreground">Cancel your membership?</Text>
+          <Text type="body-xs" className="mb-3 mt-1 text-muted">The gym reviews cancellations and may offer a pause instead.</Text>
+          {chips(["Moving away", "Too expensive", "Not using it", "Injury"], cancelReason, setCancelReason)}
+          {reasonBox(cancelReason, setCancelReason, "Anything else the gym should know?")}
+          <View className="mt-4 flex-row gap-2">
+            <Button className="flex-1" variant="secondary" onPress={() => setCancelOpen(false)}>Keep plan</Button>
+            <Button className="flex-1" variant="danger" loading={busy} disabled={cancelReason.trim().length < 3}
+              onPress={() => { setCancelOpen(false); void submit("cancel", null, cancelReason); }}>Request cancel</Button>
+          </View>
+        </View>
+      </FloatingSheet>
     </AppScreen>
   );
 }

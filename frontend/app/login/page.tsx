@@ -71,7 +71,26 @@ function LoginForm() {
     <AuthShell
       title={needsMfa ? "One more quick check" : "Welcome back"}
       description={needsMfa ? "Enter the code from your authenticator app to continue securely." : undefined}
-      footer={<>New to Zcron? <Link href="/register" className="auth-link">Create your organization</Link></>}
+      footer={
+        <div className="space-y-2 text-left">
+          <p className="text-center text-sm text-[var(--muted)]">New here? Pick what fits you:</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Link href="/join" className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm transition-colors hover:bg-[var(--surface-secondary,rgba(127,127,127,0.08))]">
+              <span className="block font-medium text-[var(--foreground)]">Join a gym</span>
+              <span className="block text-xs text-[var(--muted)]">Member, with its gym code</span>
+            </Link>
+            <Link href="/redeem" className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm transition-colors hover:bg-[var(--surface-secondary,rgba(127,127,127,0.08))]">
+              <span className="block font-medium text-[var(--foreground)]">Staff invite</span>
+              <span className="block text-xs text-[var(--muted)]">Manager, trainer, front desk</span>
+            </Link>
+            <Link href="/register" className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm transition-colors hover:bg-[var(--surface-secondary,rgba(127,127,127,0.08))]">
+              <span className="block font-medium text-[var(--foreground)]">Register a gym</span>
+              <span className="block text-xs text-[var(--muted)]">Owners, start here</span>
+            </Link>
+          </div>
+          <p className="text-center text-xs text-[var(--muted)]">Got a member invite email? <Link href="/redeem/member" className="auth-link">Use your invite code</Link></p>
+        </div>
+      }
     >
       <div className="auth-form-card auth-login-form">
         {error && (
@@ -85,14 +104,14 @@ function LoginForm() {
             <>
               <Input
                 ref={emailRef}
-                label="Work email"
+                label="Email"
                 labelVariant="sentence"
                 type="email"
                 autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setFieldErrors((p) => ({ ...p, email: "" })); }}
-                placeholder="you@yourcompany.com"
+                placeholder="you@example.com"
                 error={fieldErrors.email}
               />
 
@@ -119,12 +138,12 @@ function LoginForm() {
               />
 
               <Input
-                label="Org code"
+                label="Gym code"
                 labelVariant="sentence"
                 value={orgCode}
                 onChange={(e) => { setOrgCode(e.target.value.toUpperCase()); setFieldErrors((p) => ({ ...p, orgCode: "" })); }}
                 placeholder="IRON-PULS-3K9"
-                hint="Leave blank to go to your last organization"
+                hint="Members and staff: your gym's code. Owners can leave it blank."
                 autoComplete="organization"
                 error={fieldErrors.orgCode}
               />
@@ -134,7 +153,7 @@ function LoginForm() {
                   href="/recover-codes"
                   className="text-sm font-medium text-[var(--muted)]  transition-colors"
                 >
-                  Don&apos;t remember your org code?
+                  Forgot your gym code?
                 </Link>
                 <Link
                   href="/forgot-password"

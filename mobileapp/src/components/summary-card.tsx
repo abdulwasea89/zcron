@@ -1,6 +1,5 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { Text } from "@/components/ui/text";
 import { Eyebrow, Money } from "@/components/ui/typography";
 import { elevation, fonts, radius, summaryPalette as p } from "@/lib/theme";
@@ -15,36 +14,24 @@ interface SummaryCardProps {
   money?: boolean;
 }
 
-/** Static gradient + glow art. Hidden from assistive technology. */
+/**
+ * Flat hero fill — ChatGPT-style raised graphite, no gradient or glow. Kept as
+ * a component so cards that layer content over it stay unchanged.
+ */
 export function HeroArt() {
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-      <Defs>
-        <LinearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={p.gradientFrom} />
-          <Stop offset="1" stopColor={p.gradientTo} />
-        </LinearGradient>
-        <RadialGradient id="glowA" cx="0.5" cy="0.5" r="0.5">
-          <Stop offset="0" stopColor={p.glowA} stopOpacity="0.45" />
-          <Stop offset="1" stopColor={p.glowA} stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id="glowB" cx="0.5" cy="0.5" r="0.5">
-          <Stop offset="0" stopColor={p.glowB} stopOpacity="0.35" />
-          <Stop offset="1" stopColor={p.glowB} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100" height="100" fill="url(#bg)" />
-      <Circle cx="92" cy="6" r="46" fill="url(#glowA)" />
-      <Circle cx="10" cy="104" r="40" fill="url(#glowB)" />
-    </Svg>
-    </View>
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: p.background }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
   );
 }
 
 /**
- * The focal card on a screen — membership, revenue today, total paid. A
- * deep-green gradient with soft glows, identical in light and dark, a small
+ * The focal card on a screen — membership, revenue today, total paid. Flat
+ * graphite, identical in light and dark, with a small
  * label, and a large figure whose cents recede.
  */
 export function SummaryCard({ label, title, description, trailing, children, money }: SummaryCardProps) {

@@ -29,8 +29,8 @@ async def _provision_office(client, *, owner_email="office.owner@g.com", name="A
         "full_name": "Opal", "email": owner_email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": owner_email,
         "details": {"name": name, "industry": "office", "default_currency": "USD"},
         "tier": tier})
@@ -393,8 +393,8 @@ async def _gym_provision(client, *, owner_email="gym.owner@g.com", name="Iron Gy
         "full_name": "Gym", "email": owner_email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": owner_email,
         "details": {"name": name, "default_currency": "USD"},
         "tier": "pro"})

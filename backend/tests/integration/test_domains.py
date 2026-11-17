@@ -28,8 +28,8 @@ async def _provision_gym(client, *, owner_email="owner@g.com", gym="Iron Pulse B
         "full_name": "Alex", "email": owner_email,
         "password": PASSWORD, "confirm_password": PASSWORD, **OWNER_PROFILE})
     code = latest_code_for(owner_email)
-    await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
-    r = await client.post("/api/v1/organizations/register", json={
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": owner_email, "code": code})
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": owner_email,
         "details": {"name": gym, "default_currency": "USD"},
         "tier": tier})
@@ -61,10 +61,11 @@ async def _signup_member(client, org_code, plan_id, email) -> dict:
     r = await client.post("/api/v1/memberships/signup/set-password",
                           json={"org_code": org_code, "email": email, "password": MEMBER_PWD})
     member_id = r.json()["member_id"]
+    signup_token = r.json()["signup_token"]
     key = str(uuid.uuid4())
     r = await client.post("/api/v1/memberships/signup/pay",
                           headers={"Idempotency-Key": key},
-                          json={"org_code": org_code, "email": email, "plan_id": plan_id})
+                          json={"org_code": org_code, "email": email, "plan_id": plan_id, "signup_token": signup_token})
     body = r.json()
     member_headers = {"Authorization": f"Bearer {body['access_token']}",
                       "X-Organization-Id": body["organization_id"]}
@@ -119,7 +120,7 @@ async def test_cash_receipt_is_tenant_scoped(client):
         "member_id": member_id, "plan_id": plan_id, "amount": 149.0, "method": "cash"})
     payment_id = r.json()["payment_id"]
 
-    other_headers, *_ = await _provision_gym(client)
+    other_headers, *_ = await _provision_gym(client, owner_email="other-receipts@example.com")
     r = await client.get(f"/api/v1/cash/payments/{payment_id}/receipt", headers=other_headers)
     assert r.status_code == 404, r.text
 
@@ -141,7 +142,7 @@ async def test_cash_reconciliation_discrepancy(client):
 @pytest.mark.asyncio
 async def test_cash_member_search_allows_front_desk(client, monkeypatch):
     """Front-desk staff can search members for cash logging and list plans,
-    but still can't read the admin directory (which exposes salaries)."""
+    and read the member directory — members only, never staff or salaries."""
 
     from app.services import organizations_service
 
@@ -183,9 +184,13 @@ async def test_cash_member_search_allows_front_desk(client, monkeypatch):
     assert r.status_code == 200, r.text
     assert any(p["id"] == plan_id for p in r.json())
 
-    # ...but the admin directory (with salary fields) stays owner/manager-only.
+    # The directory is readable by front desk, but members only: no staff
+    # (so no employee enumeration) and no salary fields.
     r = await client.get("/api/v1/members", headers=th)
-    assert r.status_code == 403
+    assert r.status_code == 200, r.text
+    assert r.json() and all(row["role"] == "member" for row in r.json())
+    r = await client.get("/api/v1/members", headers=th, params={"role": "front_desk"})
+    assert all(row["role"] == "member" for row in r.json())
 
 
 # ------------------------------------------------------------------ receipts

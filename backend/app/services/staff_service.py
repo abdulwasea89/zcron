@@ -15,24 +15,34 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.constants import MemberStatus, Role, ShiftStatus
-from app.core.security import hash_password, now_utc
+from app.core.security import hash_password, now_utc, verify_password
 from app.models.membership import OrganizationMember
 from app.models.organization import Organization
 from app.models.staff import Shift, StaffInvite, Task
 from app.models.user import User
 from app.realtime import events
 from app.schemas.staff import CompensationUpdate, StaffInviteCreate, TaskCreateIn, TaskUpdateIn
-from app.services import auth_service
+from app.services import auth_service, mfa_service
 from app.services.audit_service import record_audit
 from app.utils.org_code import _rand
 
 
 # ------------------------------------------------------------------ invites
-async def create_invite(
-    session: AsyncSession, *, org_id: str, data: StaffInviteCreate, actor_id: str
-) -> StaffInvite:
-    if data.role not in {Role.TRAINER, Role.FRONT_DESK, Role.MANAGER}:
+def _check_invite_role(role: Role, actor_role: Role | None) -> None:
+    """Staff invites can't grant more than the inviter holds: only the owner
+    invites managers (industry overrides give some front desks MANAGE_MEMBERS)."""
+
+    if role not in {Role.TRAINER, Role.FRONT_DESK, Role.MANAGER}:
         raise HTTPException(status_code=422, detail="Invalid staff role.")
+    if role == Role.MANAGER and actor_role != Role.OWNER:
+        raise HTTPException(status_code=403, detail="Only the owner can invite a manager.")
+
+
+async def create_invite(
+    session: AsyncSession, *, org_id: str, data: StaffInviteCreate, actor_id: str,
+    actor_role: Role | None = None,
+) -> StaffInvite:
+    _check_invite_role(data.role, actor_role)
     code = f"STAFF-{_rand(4)}-{_rand(4)}"
     invite = StaffInvite(
         organization_id=org_id,
@@ -86,10 +96,14 @@ async def update_invite_email(
 
 
 async def update_invite_role(
-    session: AsyncSession, *, org_id: str, invite_id: str, role: str, actor_id: str
+    session: AsyncSession, *, org_id: str, invite_id: str, role: str, actor_id: str,
+    actor_role: Role | None = None,
 ) -> StaffInvite:
-    if role not in {Role.TRAINER.value, Role.FRONT_DESK.value, Role.MANAGER.value}:
+    try:
+        parsed = Role(role)
+    except ValueError:
         raise HTTPException(status_code=422, detail="Invalid staff role.")
+    _check_invite_role(parsed, actor_role)
     invite = await session.get(StaffInvite, invite_id)
     if invite is None or invite.organization_id != org_id:
         raise HTTPException(status_code=404, detail="Invite not found.")
@@ -114,7 +128,7 @@ async def list_invites(session: AsyncSession, *, org_id: str) -> list[StaffInvit
 
 
 async def redeem_invite(
-    session: AsyncSession, *, code: str, full_name: str, password: str
+    session: AsyncSession, *, code: str, full_name: str, password: str, mfa_code: str | None = None
 ) -> tuple[OrganizationMember, str, str]:
     """Redeem a staff invite -> create user+membership, return (member, access, refresh)."""
 
@@ -140,6 +154,24 @@ async def redeem_invite(
                     hashed_password=hash_password(password), email_verified=True)
         session.add(user)
         await session.flush()
+    elif not user.hashed_password or not verify_password(password, user.hashed_password):
+        # The email already has an account (e.g. they own or work at another
+        # gym). Holding the invite code is not proof of owning that account —
+        # the inviting gym can see its own codes — so the redeemer must sign in
+        # with the account's existing password. Without this, an invite bound
+        # to someone else's email would hand over a session for their account,
+        # and /auth/switch-org would then open every other gym they belong to.
+        raise HTTPException(
+            status_code=401,
+            detail="This email already has an Acron account. Enter that account's password to accept the invite.",
+        )
+    elif user.mfa_enabled and not mfa_service.check_code(user, mfa_code):
+        # This issues a session, so it must ask for the second factor exactly
+        # like /auth/login does.
+        raise HTTPException(
+            status_code=401,
+            detail="Enter the 6-digit code from your authenticator app to accept the invite.",
+        )
 
     existing = (
         await session.execute(

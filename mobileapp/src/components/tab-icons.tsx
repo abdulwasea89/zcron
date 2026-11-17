@@ -53,5 +53,5 @@ interface TabGlyphIconProps {
 }
 
 export function TabGlyphIcon({ name, active, size, color }: TabGlyphIconProps) {
-  return <Ionicons name={GLYPHS[name][active ? "active" : "line"]} size={size} color={color} />;
+  return <Ionicons name={GLYPHS[name][active ? "active" : "line"]} size={size} color={color as string} />;
 }

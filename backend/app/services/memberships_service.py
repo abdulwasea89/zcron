@@ -27,6 +27,9 @@ from app.core.constants import (
     MemberStatus,
     PaymentKind,
     PaymentMethod,
+    PlanBillingType,
+    PlanStatus,
+    PlanVisibility,
     PaymentStatus,
     Role,
     SaasStatus,
@@ -34,7 +37,7 @@ from app.core.constants import (
     VerificationPurpose,
 )
 from app.core.rate_limit import rate_limiter
-from app.core.security import hash_password, now_utc
+from app.core.security import SIGNUP, create_signup_token, hash_password, now_utc, safe_decode, verify_password
 from app.core.industry import MoneyMode, get_industry
 from app.integrations.email import send_email_safe as send_email
 from app.integrations.push import send_push
@@ -103,6 +106,24 @@ async def _member_for(session: AsyncSession, org_id: str, user_id: str) -> Organ
             )
         )
     ).scalar_one_or_none()
+
+
+def issue_signup_token(member: OrganizationMember) -> str:
+    return create_signup_token(user_id=member.user_id, org_id=member.organization_id, member_id=member.id)
+
+
+def require_signup_token(token: str | None, *, org_id: str) -> tuple[str, str]:
+    """Return (user_id, member_id) from a valid signup token for this gym.
+
+    The quote and pay steps are unauthenticated, so the account they act on
+    comes from this token, never from the email in the request body.
+    """
+
+    payload = safe_decode(token or "")
+    if (not payload or payload.get("type") != SIGNUP or payload.get("org_id") != org_id
+            or not payload.get("sub") or not payload.get("member_id")):
+        raise HTTPException(status_code=401, detail="Your signup session expired. Please start again.")
+    return payload["sub"], payload["member_id"]
 
 
 async def _active_member_count(session: AsyncSession, org_id: str) -> int:
@@ -226,18 +247,24 @@ async def set_password(
     """Create (or reuse) the user and a pending_payment / pending_approval member."""
 
     org = await _org_by_code(session, org_code)
-    await auth_service.validate_password_or_raise(password)
     referred_by = None
     if referral_code:
         from app.services.referrals_service import validate_code
 
         referred_by = await validate_code(session, org_id=org.id, code=referral_code)
 
-    # The email must have a consumed verification for this org.
     user = (
         await session.execute(select(User).where(User.email == email.lower()))
     ).scalar_one_or_none()
+    # Creating or claiming an account needs proof of the email: a code for
+    # this gym consumed in the verify step just before (Security Rule #6).
+    # An existing verified account proves itself with its password below.
+    if (user is None or not user.email_verified) and not await verif.has_recent_consumed(
+        session, email=email, purpose=VerificationPurpose.EMAIL_VERIFY, organization_id=org.id,
+    ):
+        raise HTTPException(status_code=403, detail="Verify your email first.")
     if user is None:
+        await auth_service.validate_password_or_raise(password)
         user = User(
             email=email.lower(),
             hashed_password=hash_password(password),
@@ -246,8 +273,24 @@ async def set_password(
         session.add(user)
         await session.flush()
     else:
-        # Existing cross-org user joining a new gym (Section 14 / 17.5).
+        # Existing cross-org user joining a new gym (Section 14 / 17.5). Their
+        # account and password already exist: confirm it rather than ignore
+        # what they typed (the password is never changed here).
+        if user.email_verified and (not user.hashed_password or not verify_password(password, user.hashed_password)):
+            raise HTTPException(
+                status_code=401,
+                detail="This email already has an Acron account. Enter that account's password to join.",
+            )
+        if user.email_verified and user.mfa_enabled:
+            # Joining continues with tokens; an MFA account must sign in
+            # with its second factor first and join from inside the app.
+            raise HTTPException(
+                status_code=401,
+                detail="This account uses two-step sign-in. Log in first, then join this gym from the app.",
+            )
         if not user.email_verified:
+            await auth_service.validate_password_or_raise(password)
+            user.hashed_password = hash_password(password)
             user.email_verified = True
             session.add(user)
 
@@ -329,9 +372,29 @@ async def redeem_invite(
     ).scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="Invited account not found.")
-    user.hashed_password = hash_password(password)
-    user.email_verified = True
-    session.add(user)
+    if user.email_verified:
+        # A real, already-claimed account (they belong to another gym, or own
+        # one). The invite code can be seen by the inviting gym, so it is not
+        # proof of owning the account: never overwrite its password here —
+        # require the existing one instead. Otherwise any gym could reset a
+        # stranger's password and, via /auth/switch-org, reach all their gyms.
+        if not user.hashed_password or not verify_password(password, user.hashed_password):
+            raise HTTPException(
+                status_code=401,
+                detail="This email already has an Acron account. Enter that account's password to accept the invite.",
+            )
+        if user.mfa_enabled:
+            # Accepting continues to a session (pay step), so an account with
+            # two-step sign-in must log in with its second factor instead.
+            raise HTTPException(
+                status_code=401,
+                detail="This account uses two-step sign-in. Log in first, then accept the invite from the app.",
+            )
+    else:
+        # Shell account created by the invite itself: claiming sets the password.
+        user.hashed_password = hash_password(password)
+        user.email_verified = True
+        session.add(user)
 
     member = await _member_for(session, org.id, user.id)
     if member is None:
@@ -732,6 +795,7 @@ async def pay_and_activate(
     email: str,
     plan_id: str,
     idempotency_key: str,
+    signup_token: str,
     promo_code: str | None = None,
     ip: str | None = None,
 ) -> LoginResponse:
@@ -743,42 +807,27 @@ async def pay_and_activate(
     """
 
     org = await _org_by_code(session, org_code)
-    user = (
-        await session.execute(select(User).where(User.email == email.lower()))
-    ).scalar_one_or_none()
-    if user is None:
-        raise HTTPException(status_code=404, detail="Account not found.")
-    member = await _member_for(session, org.id, user.id)
-    if member is None:
-        raise HTTPException(status_code=404, detail="Membership not found.")
+    user_id, member_id = require_signup_token(signup_token, org_id=org.id)
+    user = await session.get(User, user_id)
+    member = await session.get(OrganizationMember, member_id)
+    if (user is None or member is None or member.user_id != user.id or member.organization_id != org.id
+            or user.email != email.lower()):
+        raise HTTPException(status_code=401, detail="Your signup session expired. Please start again.")
     if member.member_status == MemberStatus.PENDING_APPROVAL:
         raise HTTPException(status_code=403, detail="Awaiting admin approval before payment.")
+    # Only the authenticated, unbanned member may replay a completed signup.
+    if member.role != Role.MEMBER or member.banned:
+        raise HTTPException(status_code=409, detail="Please log in to manage this membership.")
 
-    plan = await session.get(MembershipPlan, plan_id)
-    if plan is None or plan.organization_id != org.id:
-        raise HTTPException(status_code=404, detail="Plan not found.")
-
-    # Enforce the SaaS-tier member cap (Section 3.1). A member who already holds
-    # a seat (renewal / re-activation) does not count against the cap again.
-    if org.member_cap is not None and member.member_status not in {
-        MemberStatus.ACTIVE, MemberStatus.GRACE, MemberStatus.FROZEN
-    }:
-        if await _active_member_count(session, org.id) >= org.member_cap:
-            raise HTTPException(
-                status_code=402,
-                detail="This gym has reached its member capacity. Please contact the gym.",
-            )
-
-    # Claim idempotency (Section 13.3). Replays return the cached result.
-    endpoint = "POST /memberships/pay"
     claim = await idempotency_service.claim(
-        session, key=idempotency_key, endpoint=endpoint,
+        session, key=idempotency_key, endpoint="POST /memberships/pay",
         body={"org_code": org_code, "email": email, "plan_id": plan_id,
               "promo_code": promo_code.strip().upper() if promo_code else None},
         organization_id=org.id, user_id=user.id,
     )
     if not claim.claimed:
-        # Already processed: re-issue a session for the (now active) member.
+        if member.member_status != MemberStatus.ACTIVE:
+            raise HTTPException(status_code=409, detail="Please log in to manage this membership.")
         access, refresh = await auth_service.create_session(
             session, user=user, org_id=org.id, role=Role.MEMBER, ip=ip
         )
@@ -786,6 +835,20 @@ async def pay_and_activate(
             access_token=access, refresh_token=refresh, organization_id=org.id,
             role=Role.MEMBER.value, member_status=member.member_status.value,
             user=auth_service.login_user_payload(user, org.id, Role.MEMBER, member),
+        )
+
+    if member.member_status not in {MemberStatus.PENDING_PAYMENT, MemberStatus.EXPIRED}:
+        raise HTTPException(status_code=409, detail="Please log in to manage this membership.")
+
+    plan = await session.get(MembershipPlan, plan_id)
+    if (plan is None or plan.organization_id != org.id or plan.status != PlanStatus.PUBLISHED
+            or plan.visibility != PlanVisibility.PUBLIC):
+        raise HTTPException(status_code=404, detail="Plan not found.")
+
+    if org.member_cap is not None and await _active_member_count(session, org.id) >= org.member_cap:
+        raise HTTPException(
+            status_code=402,
+            detail="This gym has reached its member capacity. Please contact the gym.",
         )
 
     quote = await quote_member_payment(
@@ -886,3 +949,200 @@ async def complete_profile(
     member.profile_complete = True
     session.add(member)
     return member
+
+
+# ------------------------------------------------- member-initiated renewal
+# A member whose membership is running, in grace, expired, or cancelled pays
+# the gym again from the app. Unlike signup it never creates a second running
+# membership: paying while a term on the same plan is still running buys the
+# next term, starting when the current one ends.
+MANUAL_RENEWAL_NOTE = "member_manual_renewal"
+_RENEWABLE = {MemberStatus.ACTIVE, MemberStatus.GRACE, MemberStatus.EXPIRED, MemberStatus.CANCELLED}
+
+
+async def renewal_options(session: AsyncSession, *, org_id: str, user_id: str) -> dict:
+    """Plans the member can renew on, their current plan first, with quotes."""
+
+    member = await _member_for(session, org_id, user_id)
+    if member is None or member.role != Role.MEMBER:
+        raise HTTPException(status_code=404, detail="Member account not found.")
+    current = (await session.execute(select(Subscription).where(
+        Subscription.organization_id == org_id, Subscription.member_id == member.id,
+    ).order_by(Subscription.started_at.desc()).limit(1))).scalar_one_or_none()
+    plans = (await session.execute(select(MembershipPlan).where(
+        MembershipPlan.organization_id == org_id, MembershipPlan.status == PlanStatus.PUBLISHED,
+        MembershipPlan.visibility.in_([PlanVisibility.PUBLIC, PlanVisibility.MEMBERS_ONLY]),
+        MembershipPlan.billing_type != PlanBillingType.DROP_IN,
+    ))).scalars().all()
+    current_plan_id = current.plan_id if current else None
+    plans = sorted(plans, key=lambda p: (p.id != current_plan_id, p.price))
+    out = []
+    for plan in plans:
+        quote = await quote_member_payment(session, org_id=org_id, member_id=member.id, plan=plan)
+        out.append({"plan_id": plan.id, "name": plan.name, "billing_type": plan.billing_type.value,
+                    "total": quote.total, "currency": quote.currency, "is_current": plan.id == current_plan_id})
+    return {
+        "member_status": member.member_status.value,
+        "current_period_end": current.current_period_end if current else None,
+        "plans": out,
+    }
+
+
+async def create_renewal_payment(session: AsyncSession, *, org_id: str, user_id: str, plan_id: str) -> dict:
+    """Prepare a card payment for the member's next term on the gym's Stripe account."""
+
+    member = await _member_for(session, org_id, user_id)
+    if member is None or member.role != Role.MEMBER:
+        raise HTTPException(status_code=404, detail="Member account not found.")
+    if member.banned or member.member_status not in _RENEWABLE:
+        raise HTTPException(status_code=409, detail="This account cannot renew a membership here. Contact your gym.")
+    org = await session.get(Organization, org_id)
+    plan = await session.get(MembershipPlan, plan_id)
+    if (org is None or plan is None or plan.organization_id != org_id or plan.status != PlanStatus.PUBLISHED
+            or plan.visibility not in {PlanVisibility.PUBLIC, PlanVisibility.MEMBERS_ONLY}
+            or plan.billing_type == PlanBillingType.DROP_IN):
+        raise HTTPException(status_code=404, detail="This plan is not available for renewal.")
+    if org.stripe_connect_status != ConnectStatus.ACTIVE or not org.stripe_connect_account_id:
+        raise HTTPException(status_code=409, detail="This gym does not take card payments in the app yet. Pay at the front desk or upload a receipt.")
+    quote = await quote_member_payment(session, org_id=org_id, member_id=member.id, plan=plan)
+    if quote.total <= 0:
+        raise HTTPException(status_code=422, detail="This plan has nothing to pay. Ask your gym to renew it for you.")
+
+    pending = (await session.execute(select(Payment).where(
+        Payment.organization_id == org_id, Payment.member_id == member.id,
+        Payment.note == MANUAL_RENEWAL_NOTE, Payment.status == PaymentStatus.PENDING,
+    ).order_by(Payment.created_at.desc()).with_for_update())).scalars().first()
+    if pending is not None and (pending.plan_id != plan.id or round(pending.amount, 2) != round(quote.total, 2)):
+        # A different plan or price: retire the stale attempt rather than charge it.
+        pending.status = PaymentStatus.FAILED
+        session.add(pending)
+        pending = None
+    if pending is None:
+        payment = Payment(
+            organization_id=org_id, member_id=member.id, plan_id=plan.id,
+            kind=PaymentKind.MEMBER_FEE, method=PaymentMethod.CARD, status=PaymentStatus.PENDING,
+            amount=quote.total, tax_amount=quote.tax_amount, tax_included=quote.tax_included,
+            plan_price_amount=quote.plan_price, joining_fee_amount=quote.joining_fee,
+            discount_amount=quote.discount_amount, currency=plan.currency, note=MANUAL_RENEWAL_NOTE,
+        )
+        session.add(payment)
+        await session.flush()
+        payment.idempotency_key = f"member-renewal-{payment.id}"
+        session.add(payment)
+    else:
+        payment = pending
+    try:
+        intent = await connect_stripe.create_member_intent(
+            connected_account_id=org.stripe_connect_account_id,
+            amount_cents=int(round(payment.amount * 100)), currency=payment.currency.lower(),
+            idempotency_key=payment.idempotency_key or payment.id,
+            description=f"{org.name} — {plan.name} renewal",
+            metadata={"purpose": "member_renewal", "payment_id": payment.id, "member_id": member.id,
+                      "organization_id": org_id, "plan_id": plan.id},
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Could not start the secure payment.") from exc
+    if intent.amount != int(round(payment.amount * 100)) or intent.currency.lower() != payment.currency.lower():
+        raise HTTPException(status_code=502, detail="Stripe returned an unexpected amount.")
+    payment.stripe_payment_intent_id = intent.id
+    session.add(payment)
+    return {"payment_id": payment.id, "payment_intent_id": intent.id, "client_secret": intent.client_secret,
+            "connected_account_id": org.stripe_connect_account_id, "merchant_name": org.name,
+            "amount": payment.amount, "currency": payment.currency}
+
+
+async def confirm_renewal_payment(session: AsyncSession, *, org_id: str, user_id: str,
+                                  payment_intent_id: str) -> dict:
+    """Ask Stripe whether the renewal was paid; extend the membership if so."""
+
+    member = await _member_for(session, org_id, user_id)
+    if member is None or member.role != Role.MEMBER:
+        raise HTTPException(status_code=404, detail="Member account not found.")
+    payment = (await session.execute(select(Payment).where(
+        Payment.organization_id == org_id, Payment.member_id == member.id,
+        Payment.stripe_payment_intent_id == payment_intent_id, Payment.note == MANUAL_RENEWAL_NOTE,
+    ).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+    if payment is None:
+        raise HTTPException(status_code=404, detail="Renewal payment not found.")
+    if payment.status == PaymentStatus.SUCCEEDED and payment.subscription_id:
+        return await _renewal_result(session, payment)
+    if payment.status in {PaymentStatus.REFUNDED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.FAILED}:
+        raise HTTPException(status_code=409, detail="This payment can no longer be confirmed.")
+    org = await session.get(Organization, org_id)
+    try:
+        intent = await connect_stripe.inspect_member_intent(
+            connected_account_id=org.stripe_connect_account_id, intent_id=payment_intent_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Could not verify the Stripe payment.") from exc
+    if (intent is None or intent.amount != int(round(payment.amount * 100))
+            or intent.currency.lower() != payment.currency.lower()):
+        raise HTTPException(status_code=402, detail="Stripe has not confirmed this payment.")
+    if intent.status == "processing":
+        return {"status": "processing", "payment_id": payment.id}
+    if intent.status != "succeeded":
+        raise HTTPException(status_code=402, detail="Stripe has not confirmed this payment.")
+    payment.status = PaymentStatus.SUCCEEDED
+    payment.paid_at = now_utc()
+    payment.stripe_charge_id = intent.charge_id
+    payment.stripe_payment_method_type = intent.payment_method_type
+    payment.stripe_payment_method_id = intent.payment_method_id
+    session.add(payment)
+    # The finalizer re-reads the payment under a row lock; write first so it sees "succeeded".
+    await session.flush()
+    await finalize_manual_renewal(session, payment)
+    return await _renewal_result(session, payment)
+
+
+async def _renewal_result(session: AsyncSession, payment: Payment) -> dict:
+    sub = await session.get(Subscription, payment.subscription_id) if payment.subscription_id else None
+    return {"status": "active", "payment_id": payment.id,
+            "current_period_end": sub.current_period_end if sub else None}
+
+
+async def finalize_manual_renewal(session: AsyncSession, payment: Payment) -> None:
+    """Apply a paid renewal once (the app's confirm and Stripe's webhook may race)."""
+
+    locked = (await session.execute(select(Payment).where(Payment.id == payment.id).with_for_update()
+                                    .execution_options(populate_existing=True))).scalar_one()
+    if locked.note != MANUAL_RENEWAL_NOTE or locked.subscription_id or locked.status != PaymentStatus.SUCCEEDED:
+        return
+    org = await session.get(Organization, locked.organization_id)
+    member = await session.get(OrganizationMember, locked.member_id) if locked.member_id else None
+    plan = await session.get(MembershipPlan, locked.plan_id) if locked.plan_id else None
+    if not org or not member or not plan:
+        raise HTTPException(status_code=409, detail="The renewal is not linked to a member and plan.")
+
+    from app.services.plan_entitlements import subscription_terms
+
+    now = now_utc()
+    running = (await session.execute(select(Subscription).where(
+        Subscription.organization_id == org.id, Subscription.member_id == member.id,
+        Subscription.plan_id == plan.id,
+        Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.GRACE]),
+    ).order_by(Subscription.started_at.desc()).limit(1).with_for_update())).scalar_one_or_none()
+    if running is not None and (running.current_period_end is None or running.current_period_end > now):
+        period_end, classes_added = subscription_terms(plan, at=running.current_period_end or now)
+        if plan.billing_type == PlanBillingType.ONE_TIME_PACK:
+            running.classes_remaining = (running.classes_remaining or 0) + (classes_added or 0)
+            running.credits_allowance = (running.credits_allowance or 0) + (classes_added or 0)
+            if period_end is not None and running.current_period_end is not None:
+                period_end = max(period_end, running.current_period_end)
+        running.current_period_end = period_end
+        running.status = SubscriptionStatus.ACTIVE
+        running.grace_until = None
+        session.add(running)
+        locked.subscription_id = running.id
+        session.add(locked)
+        member.member_status = MemberStatus.ACTIVE
+        session.add(member)
+        from app.services import winback_service
+        await winback_service.mark_recovered(session, org_id=org.id, member_id=member.id, amount=locked.amount)
+    else:
+        # Lapsed, cancelled, or a different plan: a fresh term from today.
+        await _activate_membership(session, org=org, member=member, plan=plan, payment=locked)
+    await record_audit(session, action="member.renewed", organization_id=org.id, actor_user_id=member.user_id,
+                       entity_type="member", entity_id=member.id,
+                       metadata={"payment_id": locked.id, "plan_id": plan.id, "amount": locked.amount,
+                                 "extended_existing": running is not None and locked.subscription_id == running.id})
+    await events.membership_changed(org.id, member_id=member.id, status=MemberStatus.ACTIVE.value)

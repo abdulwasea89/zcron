@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, Badge, Button, Card, CardHeader, Input, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, CategoryTabs, EmptyState, Input, Select, Spinner, Textarea } from "@/components/ui";
+import { FieldSelect } from "@/components/FieldSelect";
+import { SelectItem } from "@/components/ui/select";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/components/Table";
 import { api, ApiError } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { toast } from "sonner";
 
 type GymForm = {
   id: string; form_key: string; title: string; form_type: "waiver" | "health";
@@ -40,6 +44,9 @@ export default function FormsPage() {
   const [fileInputKey, setFileInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [tab, setTab] = useState<"forms" | "records">("forms");
 
   const load = useCallback(async () => {
     try {
@@ -75,7 +82,7 @@ export default function FormsPage() {
     setEditing(form); setTitle(form.title); setFormType(form.form_type); setBody(form.body);
   }
 
-  async function saveForm() {
+  async function saveForm(): Promise<boolean> {
     setBusy(true); setError("");
     try {
       const saved = editing
@@ -84,7 +91,9 @@ export default function FormsPage() {
       setForms((old) => [saved, ...old.map((form) => form.id === editing?.id ? { ...form, active: false } : form)]);
       setOptions((old) => [saved, ...old.filter((form) => form.id !== editing?.id)]);
       setFormId(saved.id); setEditing(null); setTitle(""); setBody("");
-    } catch (e) { setError(errorMessage(e)); }
+      toast.success(editing ? "New version published." : "Form created.");
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; }
     finally { setBusy(false); }
   }
 
@@ -99,75 +108,185 @@ export default function FormsPage() {
     finally { setBusy(false); }
   }
 
-  async function recordAcceptance(event: React.FormEvent<HTMLFormElement>) {
+  async function recordAcceptance(event: React.FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
-    if (!file || !memberId || !formId) { setError("Choose a member, active form, and signed file."); return; }
+    if (!file || !memberId || !formId) { setError("Choose a member, active form, and signed file."); return false; }
     const data = new FormData(); data.set("form_id", formId); data.set("signed_by_name", signer); data.set("file", file);
     setBusy(true); setError("");
     try {
       await api.post(`/gym-forms/members/${memberId}/acceptances`, data);
       setSigner(""); setFile(null); setFileInputKey((key) => key + 1);
       if (canManage) setAcceptances(await api.get<Acceptance[]>(`/gym-forms/members/${memberId}/acceptances`));
-    } catch (e) { setError(errorMessage(e)); }
+      toast.success("Signed record saved.");
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; }
     finally { setBusy(false); }
   }
 
   if (!user) return <Spinner label="Loading forms..." />;
-  if (!canCollect) return <main className="mx-auto max-w-5xl p-6"><Alert>You do not have access to member forms.</Alert></main>;
+  if (!canCollect) return <Alert inline>You do not have access to member forms.</Alert>;
+
+  const selectedMember = members.find((member) => member.member_id === memberId);
+  const resetEditor = () => { setEditing(null); setTitle(""); setBody(""); setFormType("waiver"); };
 
   return (
-    <main className="mx-auto max-w-6xl p-6 sm:p-8">
-      <PageHeader title="Waivers & forms" subtitle="Manage gym-authored forms and record signed copies collected by staff." />
+    <>
+      <PageHeader
+        title="Waivers & forms"
+        subtitle="Manage gym-authored forms and record signed copies collected by staff."
+        action={<div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setRecording(true)} disabled={!options.length} title={options.length ? undefined : "Create a form first"}>Record signed copy</Button>
+          {canManage && <Button onClick={() => { resetEditor(); setEditorOpen(true); }}>+ New form</Button>}
+        </div>}
+      />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
-      <div className="grid gap-5 xl:grid-cols-2">
-        {canManage && <Card>
-          <CardHeader title="Form library" subtitle="Edits publish a new version; existing signed copies keep the version originally signed." />
-          <div className="space-y-4 p-5">
-            <div className="space-y-2">
-              {activeForms.map((form) => <div key={form.id} className="flex items-center justify-between gap-3 border-b border-foreground/10 py-2 last:border-0">
-                <button type="button" onClick={() => beginEdit(form)} className="min-w-0 text-left hover:text-brand">
-                  <span className="block truncate text-sm font-medium">{form.title}</span>
-                  <span className="text-xs text-muted-foreground">{form.form_type === "health" ? "Health form" : "Waiver"} · v{form.version}</span>
-                </button>
-                <Button variant="ghost" disabled={busy} onClick={() => void archive(form)}>Archive</Button>
-              </div>)}
-              {activeForms.length === 0 && <p className="text-sm text-muted-foreground">No active forms yet.</p>}
+
+      {canManage && <CategoryTabs
+        variant="underline"
+        className="mb-5"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: "forms", label: "Forms", count: activeForms.length },
+          { value: "records", label: "Signed records" },
+        ]}
+      />}
+
+      {canManage && tab === "forms" && <section>
+        {activeForms.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-10 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-soft text-violet">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
+            </span>
+            <div>
+              <p className="text-sm font-medium text-foreground">No forms yet</p>
+              <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">Add your gym’s waiver or health form. Members sign it on paper and staff upload the signed copy here.</p>
             </div>
-            <div className="space-y-3 border-t border-foreground/10 pt-4">
-              <p className="text-sm font-semibold">{editing ? `Publish a new version of ${editing.title}` : "Create a form"}</p>
-              <Input label="Form title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} />
-              <label className="block text-xs text-muted-foreground">Type<select className="mt-1 h-9 w-full rounded-md border border-foreground/15 bg-card px-2 text-sm text-foreground" value={formType} onChange={(e) => setFormType(e.target.value as "waiver" | "health")}><option value="waiver">Waiver</option><option value="health">Health form</option></select></label>
-              <label className="block text-xs text-muted-foreground">Form text<textarea className="mt-1 min-h-32 w-full rounded-md border border-foreground/15 bg-card p-2 text-sm text-foreground" value={body} onChange={(e) => setBody(e.target.value)} minLength={20} maxLength={20000} /></label>
-              <p className="text-xs text-muted-foreground">Use gym-approved wording. Acron does not provide legal or medical templates.</p>
-              <div className="flex gap-2"><Button loading={busy} disabled={title.trim().length < 2 || body.trim().length < 20} onClick={() => void saveForm()}>{editing ? "Publish new version" : "Create form"}</Button>{editing && <Button variant="secondary" onClick={() => { setEditing(null); setTitle(""); setBody(""); }}>Cancel</Button>}</div>
-            </div>
+            <Button onClick={() => { resetEditor(); setEditorOpen(true); }}>+ New form</Button>
           </div>
-        </Card>}
+        ) : (
+          <div className="overflow-x-auto"><table className={TABLE}>
+            <thead><tr className={THEAD_ROW}>
+              <th className={`${TH} ${CELL_FIRST}`}>Form</th>
+              <th className={`${TH} ${CELL}`}>Type</th>
+              <th className={`${TH} ${CELL}`}>Version</th>
+              <th className={`${TH} ${CELL}`}>Created</th>
+              <th className={`${TH} ${CELL_LAST} text-right`}>Actions</th>
+            </tr></thead>
+            <tbody>{activeForms.map((form) => <tr key={form.id} className={TR}>
+              <td className={`${TD} ${CELL_FIRST} py-2.5 text-[13px] font-medium`}>{form.title}</td>
+              <td className={`${TD} ${CELL} py-2.5`}><Badge tone={form.form_type === "health" ? "info" : "neutral"} size="sm">{form.form_type === "health" ? "Health form" : "Waiver"}</Badge></td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px] tabular-nums`}>v{form.version}</td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px] text-muted-foreground`}>{new Date(form.created_at).toLocaleDateString()}</td>
+              <td className={`${TD} ${CELL_LAST} py-2`}>
+                <div className="flex items-center justify-end gap-1">
+                  <button type="button" className={ROW_ACTION} onClick={() => { beginEdit(form); setEditorOpen(true); }}>New version</button>
+                  <button type="button" className={`${ROW_ACTION} hover:bg-danger-bg hover:text-danger`} disabled={busy} onClick={() => void archive(form)}>Archive</button>
+                </div>
+              </td>
+            </tr>)}</tbody>
+          </table></div>
+        )}
+        {activeForms.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Editing a form publishes a new version; signed copies keep the version that was signed.</p>}
+      </section>}
 
-        <Card>
-          <CardHeader title="Record a signed copy" subtitle="Upload a scan or photo collected by staff. Signed evidence is restricted to owners and managers." />
-          <form className="space-y-4 p-5" onSubmit={(e) => void recordAcceptance(e)}>
-            <label className="block text-xs text-muted-foreground">Member<select required className="mt-1 h-9 w-full rounded-md border border-foreground/15 bg-card px-2 text-sm text-foreground" value={memberId} onChange={(e) => { setAcceptances([]); setMemberId(e.target.value); }}><option value="">Choose a member</option>{members.map((member) => <option key={member.member_id} value={member.member_id}>{member.member_name ?? member.member_email} · {member.member_email}</option>)}</select></label>
-            <label className="block text-xs text-muted-foreground">Active form<select required className="mt-1 h-9 w-full rounded-md border border-foreground/15 bg-card px-2 text-sm text-foreground" value={formId} onChange={(e) => setFormId(e.target.value)}><option value="">Choose a form</option>{options.map((form) => <option key={form.id} value={form.id}>{form.title} · v{form.version}</option>)}</select></label>
-            <Input label="Name on signed document" value={signer} onChange={(e) => setSigner(e.target.value)} minLength={2} maxLength={160} required />
-            <label className="block text-xs text-muted-foreground">Signed document (PDF, PNG, JPEG, or WebP)<input key={fileInputKey} name="signed-file" className="mt-1 block w-full text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-foreground/5 file:px-3 file:py-2 file:text-xs" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-            <p className="text-xs text-muted-foreground">Maximum file size: 10 MB. The form version and wording are preserved with the record.</p>
-            <Button type="submit" loading={busy} disabled={!options.length || !members.length}>Save signed record</Button>
-          </form>
-        </Card>
-      </div>
-
-      {canManage && memberId && <Card className="mt-5">
-        <CardHeader title="Signed records" subtitle={members.find((member) => member.member_id === memberId)?.member_name ?? "Selected member"} />
-        <div className="divide-y divide-foreground/10">
-          {acceptances.map((record) => <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div><p className="text-sm font-medium">{record.form_title} <Badge tone="neutral">v{record.form_version}</Badge></p><p className="text-xs text-muted-foreground">Signed by {record.signed_by_name} · recorded {new Date(record.recorded_at).toLocaleString()}</p></div>
-            <a className="text-sm font-medium text-brand hover:underline" href={`/api/download/gym-forms/acceptances/${record.id}/evidence`}>Review signed file ↗</a>
-          </div>)}
-          {!acceptances.length && <p className="px-5 py-4 text-sm text-muted-foreground">No signed forms recorded for this member.</p>}
+      {canManage && tab === "records" && <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">Pick a member to see the signed copies on file.</p>
+          <div className="w-full sm:w-80">
+            <Select size="sm" value={memberId} onChange={(e) => { setAcceptances([]); setMemberId(e.target.value); }}>
+              <option value="">Choose a member</option>
+              {members.map((member) => <option key={member.member_id} value={member.member_id}>{`${member.member_name ?? member.member_email} · ${member.member_email}`}</option>)}
+            </Select>
+          </div>
         </div>
-      </Card>}
-      <p className="mt-5 text-xs text-muted-foreground">Form records support staff administration; they do not certify legal validity or replace professional medical review. <Link className="text-brand hover:underline" href="/app">Back to dashboard</Link></p>
-    </main>
+        {!memberId ? (
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">Choose a member to see their signed forms.</p>
+        ) : acceptances.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">No signed forms recorded for {selectedMember?.member_name ?? "this member"}.</p>
+        ) : (
+          <div className="overflow-x-auto"><table className={TABLE}>
+            <thead><tr className={THEAD_ROW}>
+              <th className={`${TH} ${CELL_FIRST}`}>Form</th>
+              <th className={`${TH} ${CELL}`}>Signed by</th>
+              <th className={`${TH} ${CELL}`}>Recorded</th>
+              <th className={`${TH} ${CELL_LAST} text-right`}>File</th>
+            </tr></thead>
+            <tbody>{acceptances.map((record) => <tr key={record.id} className={TR}>
+              <td className={`${TD} ${CELL_FIRST} py-2.5 text-[13px] font-medium`}>{record.form_title} <span className="ml-1 text-xs font-normal text-muted-foreground">v{record.form_version}</span></td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px]`}>{record.signed_by_name}</td>
+              <td className={`${TD} ${CELL} py-2.5 text-[12px] text-muted-foreground`}>{new Date(record.recorded_at).toLocaleString()}</td>
+              <td className={`${TD} ${CELL_LAST} py-2 text-right`}><a className={ROW_ACTION} href={`/api/download/gym-forms/acceptances/${record.id}/evidence`}>Review file ↗</a></td>
+            </tr>)}</tbody>
+          </table></div>
+        )}
+      </section>}
+
+      {!canManage && <EmptyState title="Record signed copies" hint="Upload a scan or photo of a signed waiver or health form collected at the desk." action={<Button onClick={() => setRecording(true)} disabled={!options.length}>Record signed copy</Button>} />}
+
+      <p className="mt-10 text-[11px] text-muted-foreground/80">Form records support staff administration; they do not certify legal validity or replace professional medical review.</p>
+
+      <Sheet open={editorOpen} onOpenChange={(open) => { setEditorOpen(open); if (!open) resetEditor(); }}>
+        <SheetContent className="[--sheet-max-w:560px]">
+          <SheetHeader>
+            <SheetTitle>{editing ? `New version of ${editing.title}` : "New form"}</SheetTitle>
+            <SheetDescription>Use gym-approved wording. Acron does not provide legal or medical templates.</SheetDescription>
+          </SheetHeader>
+          <SheetBody className="space-y-4">
+            <Input label="Form title" labelVariant="sentence" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} placeholder="e.g. Liability waiver" hint={title.length > 0 && title.trim().length < 2 ? "Title needs at least 2 characters." : undefined} />
+            <FieldSelect label="Type" value={formType} onChange={(value) => setFormType(value as "waiver" | "health")}>
+              <SelectItem value="waiver">Waiver</SelectItem>
+              <SelectItem value="health">Health form</SelectItem>
+            </FieldSelect>
+            <div>
+              <Textarea label="Form text" labelVariant="sentence" className="min-h-64" value={body} onChange={(e) => setBody(e.target.value)} minLength={20} maxLength={20000} placeholder="Paste the full wording members will sign (at least 20 characters)." />
+              {/* The create button stays disabled until both minimums are met;
+                  say so instead of leaving a silently greyed-out button. */}
+              <p className={`mt-1.5 text-xs ${body.trim().length >= 20 ? "text-muted-foreground" : "text-warning"}`}>
+                {body.trim().length >= 20
+                  ? `${body.trim().length.toLocaleString()} characters`
+                  : `Form text needs at least 20 characters — ${20 - body.trim().length} more to go.`}
+              </p>
+            </div>
+          </SheetBody>
+          <SheetFooter>
+            <Button variant="secondary" onClick={() => setEditorOpen(false)}>Cancel</Button>
+            <Button loading={busy} disabled={title.trim().length < 2 || body.trim().length < 20} onClick={() => void saveForm().then((ok) => { if (ok) setEditorOpen(false); })}>{editing ? "Publish new version" : "Create form"}</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={recording} onOpenChange={setRecording}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Record a signed copy</SheetTitle>
+            <SheetDescription>Upload a scan or photo collected by staff. Signed evidence is visible to owners and managers only.</SheetDescription>
+          </SheetHeader>
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => void recordAcceptance(e).then((ok) => { if (ok) setRecording(false); })}>
+            <SheetBody className="space-y-4">
+              <FieldSelect label="Member" value={memberId} onChange={(value) => { setAcceptances([]); setMemberId(value); }} placeholder="Choose a member">
+                {members.map((member) => <SelectItem key={member.member_id} value={member.member_id}>{`${member.member_name ?? member.member_email} · ${member.member_email}`}</SelectItem>)}
+              </FieldSelect>
+              <FieldSelect label="Form" value={formId} onChange={setFormId} placeholder="Choose a form">
+                {options.map((form) => <SelectItem key={form.id} value={form.id}>{`${form.title} · v${form.version}`}</SelectItem>)}
+              </FieldSelect>
+              <Input label="Name on signed document" labelVariant="sentence" value={signer} onChange={(e) => setSigner(e.target.value)} minLength={2} maxLength={160} required />
+              <label className="block">
+                <span className="mb-1.5 block text-[13px] font-medium text-foreground">Signed document</span>
+                <input key={fileInputKey} name="signed-file" className="block w-full rounded-md border border-dashed border-foreground/20 p-3 text-sm text-muted-foreground file:mr-3 file:h-8 file:rounded-md file:border-0 file:bg-violet-soft file:px-3 file:text-xs file:font-medium file:text-violet" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <span className="mt-1.5 block text-xs text-muted-foreground">PDF, PNG, JPEG or WebP up to 10 MB. The form version and wording are kept with the record.</span>
+              </label>
+            </SheetBody>
+            <SheetFooter>
+              <Button type="button" variant="secondary" onClick={() => setRecording(false)}>Cancel</Button>
+              <Button type="submit" loading={busy} disabled={!options.length || !members.length || !memberId || !formId}>Save signed record</Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
+
+const ROW_ACTION =
+  "inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-50";

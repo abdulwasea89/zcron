@@ -60,7 +60,7 @@ export default function MemberOnboardingScreen() {
 
   return (
     <AppScreen title="Your first 90 days" subtitle="Small steps help make training a lasting habit." showBackButton>
-      {journey.loading ? <DashboardSkeleton /> : journey.error && !missingJourney ? (
+      {journey.loading ? <DashboardSkeleton variant="list" /> : journey.error && !missingJourney ? (
         <DashboardError message={journey.error} onRetry={journey.refetch} />
       ) : missingJourney ? (
         <View className="rounded-xl bg-surface-secondary p-5">

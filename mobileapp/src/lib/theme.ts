@@ -1,10 +1,10 @@
 /**
- * Acron design tokens — "soft premium".
+ * Acron design tokens — the web portal's ChatGPT theme, on mobile.
  *
- * A light, tinted canvas with borderless white cards, one friendly geometric
- * sans (Plus Jakarta Sans), black pill primary actions, a deep-green gradient
- * hero, and a floating pill tab bar. Dark mode keeps the same structure on
- * neutral charcoal.
+ * Dark: an almost-black canvas, graphite surfaces, hairline borders and
+ * neutral white primary actions. Light: the same structure in white and soft
+ * greys with black actions. Purple is reserved for accents (links, focus,
+ * the assistant). Flat — no gradients — with one sans, Plus Jakarta Sans.
  *
  * Colors mirror the CSS variables in `src/global.css` (which drive every
  * `className`). Native chrome that never sees a class name reads these.
@@ -13,47 +13,48 @@
  */
 export const palette = {
   light: {
-    background: "#eff2f0",
+    background: "#f4f4f5",
     surface: "#ffffff",
-    surfaceSecondary: "#f4f6f5",
-    surfaceTertiary: "#e6ebe8",
-    foreground: "#0f1412",
-    muted: "#5b6862",
-    border: "#e2e7e4",
-    separator: "#cdd5d1",
-    placeholder: "#86928c",
-    /** Brand green: links, active states, progress. */
-    accent: "#11744b",
+    surfaceSecondary: "#efeff1",
+    surfaceTertiary: "#e4e4e7",
+    foreground: "#0d0d0d",
+    muted: "#5d5d5d",
+    border: "#e9e9ec",
+    separator: "#d4d4d8",
+    placeholder: "#8f8f8f",
+    /** Purple: links, active states, progress, the assistant. */
+    accent: "#7c4ddc",
     accentForeground: "#ffffff",
     /** Primary action fill — the black pill. */
-    ink: "#0f1412",
+    ink: "#0d0d0d",
     inkForeground: "#ffffff",
-    /** Highlight: active tab disc, hero chips. Always paired with `ink` text. */
-    lime: "#c6f36d",
-    success: "#0f7a45",
-    warning: "#a85d00",
-    danger: "#cc1f2b",
-    info: "#0a66b0",
+    /** Soft highlight. Always paired with `ink` text. */
+    lime: "#e4d7fb",
+    success: "#1a7f4b",
+    warning: "#9a5b00",
+    danger: "#c62828",
+    info: "#1f62b8",
   },
   dark: {
-    background: "#0b0d0c",
-    surface: "#161a18",
-    surfaceSecondary: "#1e2321",
-    surfaceTertiary: "#2a302d",
-    foreground: "#f1f4f2",
-    muted: "#9aa6a0",
-    border: "#232926",
-    separator: "#3b433f",
-    placeholder: "#78847e",
-    accent: "#4fd394",
-    accentForeground: "#04130b",
-    ink: "#f1f4f2",
-    inkForeground: "#0b0d0c",
-    lime: "#c6f36d",
-    success: "#3ddc97",
-    warning: "#f8c062",
-    danger: "#ff6b6b",
-    info: "#6cb6f5",
+    background: "#0b0b0b",
+    surface: "#171717",
+    surfaceSecondary: "#212121",
+    surfaceTertiary: "#2a2a2a",
+    foreground: "#f3f3f3",
+    muted: "#a6a6a6",
+    border: "#262626",
+    separator: "#3a3a3a",
+    placeholder: "#7d7d7d",
+    accent: "#a376ed",
+    accentForeground: "#17121f",
+    /** Primary action fill — the white pill, as in ChatGPT. */
+    ink: "#ececec",
+    inkForeground: "#0b0b0b",
+    lime: "#d9c8fa",
+    success: "#83c79a",
+    warning: "#ddb76d",
+    danger: "#f07676",
+    info: "#82b5ee",
   },
 } as const;
 
@@ -64,24 +65,25 @@ export type Palette = { readonly [K in keyof (typeof palette)["light"]]: string 
 export const getPalette = (isDark: boolean): Palette => (isDark ? palette.dark : palette.light);
 
 /**
- * The hero card: a deep-green gradient with soft lime/teal glows (drawn with
- * react-native-svg). Identical in both schemes so it reads as the same object.
+ * The hero card: flat graphite in both schemes (ChatGPT's raised surface),
+ * with a soft purple for its one accent. `gradientFrom`/`gradientTo` stay for
+ * older call sites and are the same flat colour — no gradients.
  */
 export const summaryPalette = {
-  background: "#0c3b2b",
-  gradientFrom: "#0a2f22",
-  gradientTo: "#12634a",
-  glowA: "#c6f36d",
-  glowB: "#2ed3b7",
+  background: "#1c1c1c",
+  gradientFrom: "#1c1c1c",
+  gradientTo: "#1c1c1c",
+  glowA: "#a376ed",
+  glowB: "#8b8ff3",
   border: "rgba(255,255,255,0.08)",
   foreground: "#ffffff",
-  muted: "#cfe3d9",
-  accent: "#c6f36d",
-  divider: "rgba(255,255,255,0.14)",
-  control: "rgba(255,255,255,0.12)",
+  muted: "#b4b4b4",
+  accent: "#c4a7f5",
+  divider: "rgba(255,255,255,0.12)",
+  control: "rgba(255,255,255,0.10)",
   /** Kept for older call sites. */
-  ring: "#1d5a43",
-  ringFill: "#0f4632",
+  ring: "#3a3a3a",
+  ringFill: "#2a2a2a",
 } as const;
 
 export type Tone = "accent" | "success" | "warning" | "danger" | "info" | "neutral";
@@ -92,20 +94,20 @@ export type Tone = "accent" | "success" | "warning" | "danger" | "info" | "neutr
  */
 const tones = {
   light: {
-    accent: { fill: "#dcf3e6", ink: "#0b5b3a" },
-    success: { fill: "#dcf3e6", ink: "#0b5b3a" },
+    accent: { fill: "#efe8fc", ink: "#5b2fb8" },
+    success: { fill: "#def3e6", ink: "#0f5c35" },
     warning: { fill: "#fdefd6", ink: "#8a4600" },
     danger: { fill: "#fde4e4", ink: "#a8141f" },
     info: { fill: "#e0eefc", ink: "#0a5291" },
-    neutral: { fill: "#eef1ef", ink: "#46524c" },
+    neutral: { fill: "#efefef", ink: "#454545" },
   },
   dark: {
-    accent: { fill: "rgba(79,211,148,0.16)", ink: "#8ce6b9" },
-    success: { fill: "rgba(61,220,151,0.15)", ink: "#8debc2" },
+    accent: { fill: "rgba(163,118,237,0.18)", ink: "#cdb6f7" },
+    success: { fill: "rgba(131,199,154,0.16)", ink: "#a8dcb9" },
     warning: { fill: "rgba(248,192,98,0.16)", ink: "#fcd38f" },
     danger: { fill: "rgba(255,107,107,0.16)", ink: "#ffaaaa" },
     info: { fill: "rgba(108,182,245,0.16)", ink: "#acd6fa" },
-    neutral: { fill: "rgba(241,244,242,0.08)", ink: "#d6deda" },
+    neutral: { fill: "rgba(255,255,255,0.08)", ink: "#d6d6d6" },
   },
 } as const;
 
@@ -195,8 +197,8 @@ export const radius = {
 /** Soft, wide, low-opacity shadow — cards float instead of being outlined. */
 export const elevation = {
   card: {
-    shadowColor: "#1d2a24",
-    shadowOpacity: 0.06,
+    shadowColor: "#000000",
+    shadowOpacity: 0.04,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
     elevation: 2,

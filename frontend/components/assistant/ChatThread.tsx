@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { withReferenceChips } from "./ReferenceChip";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { AgentTree } from "./AgentTree";
@@ -512,7 +513,7 @@ function UserText({ content }: { content: string }) {
         ref={ref}
         className={`whitespace-pre-wrap ${expanded ? "" : "line-clamp-6"}`}
       >
-        {content}
+        {withReferenceChips(content)}
       </div>
       {(overflowing || expanded) && (
         <button

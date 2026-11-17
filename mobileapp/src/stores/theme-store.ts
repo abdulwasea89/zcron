@@ -5,9 +5,24 @@ import { createStorage } from "./storage";
 
 export type ThemeMode = "system" | "light" | "dark";
 
+/** A theme change waiting for the reveal animation (see components/theme-reveal.tsx). */
+export interface ThemeReveal {
+  mode: ThemeMode;
+  /** Where the user tapped — the new theme spreads out from here. */
+  x: number;
+  y: number;
+  /** Explicit light/dark target; null for "system" (unknown until applied). */
+  toDark: boolean | null;
+}
+
 interface ThemeState {
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
+  /** Pending animated change; the overlay applies `setMode` when it covers the screen. */
+  reveal: ThemeReveal | null;
+  /** Change theme with the light-wave reveal from a tap point. */
+  changeWithReveal: (mode: ThemeMode, x: number, y: number) => void;
+  clearReveal: () => void;
 }
 
 /**
@@ -34,10 +49,15 @@ export const useThemeStore = create<ThemeState>()(
         applyTheme(mode);
         set({ mode });
       },
+      reveal: null,
+      changeWithReveal: (mode, x, y) =>
+        set({ reveal: { mode, x, y, toDark: mode === "system" ? null : mode === "dark" } }),
+      clearReveal: () => set({ reveal: null }),
     }),
     {
       name: "theme-storage",
       storage: createJSONStorage(() => createStorage("theme")),
+      partialize: (state) => ({ mode: state.mode }),
       onRehydrateStorage: () => (state) => {
         if (state?.mode && state.mode !== "system") applyTheme(state.mode);
       },

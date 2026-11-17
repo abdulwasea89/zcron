@@ -107,7 +107,7 @@ export default function Screen_space() {
       subtitle="Book a desk or room"
     >
       {loading ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : slots.error ? (
         <DashboardError message={slots.error} onRetry={refresh} />
       ) : future.length === 0 ? (

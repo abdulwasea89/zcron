@@ -84,7 +84,7 @@ export default function Screen_payments() {
       subtitle="Your payment history"
     >
       {payments.loading && !payments.data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="detail" />
       ) : payments.error ? (
         <DashboardError message={payments.error} onRetry={() => { payments.refetch(); org.refetch(); }} />
       ) : (data?.length ?? 0) === 0 ? (

@@ -27,13 +27,13 @@ async def _register_org(client, *, name: str, email: str, industry: str | None =
     assert r.status_code == 201, r.text
 
     code = latest_code_for(email)
-    r = await client.post("/api/v1/auth/verify-email", json={"email": email, "code": code})
+    r = _verified = await client.post("/api/v1/auth/verify-email", json={"email": email, "code": code})
     assert r.status_code == 200, r.text
 
     details = {"name": name, "country": "US", "default_currency": "USD"}
     if industry is not None:
         details["industry"] = industry
-    r = await client.post("/api/v1/organizations/register", json={
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": email,
         "details": details,
         "tier": "starter",
@@ -133,9 +133,9 @@ async def test_unknown_industry_rejected_at_registration(client):
     })
     assert r.status_code == 201, r.text
     code = latest_code_for("salon@x.com")
-    await client.post("/api/v1/auth/verify-email", json={"email": "salon@x.com", "code": code})
+    _verified = _verified = await client.post("/api/v1/auth/verify-email", json={"email": "salon@x.com", "code": code})
 
-    r = await client.post("/api/v1/organizations/register", json={
+    r = await client.post("/api/v1/organizations/register", headers={"Authorization": f"Bearer {_verified.json()['access_token']}"}, json={
         "owner_email": "salon@x.com",
         "details": {"name": "Hair Palace", "industry": "salon"},
         "tier": "starter",

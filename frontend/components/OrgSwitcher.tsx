@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { titleCase } from "@/lib/format";
 import { useSettingsDialog } from "@/components/settings/SettingsProvider";
+import { CreateGymDialog } from "@/components/CreateGymDialog";
 import type { OrganizationBrief } from "@/lib/types";
 
 /* Icon paths (line icons, 24px viewBox). */
@@ -31,6 +32,7 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
   const router = useRouter();
   const settings = useSettingsDialog();
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [orgs, setOrgs] = useState<OrganizationBrief[]>([]);
   const [members, setMembers] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -114,6 +116,7 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
 
   return (
     <div ref={ref} className="relative">
+      {creating && <CreateGymDialog onClose={() => setCreating(false)} />}
       <button
         onClick={toggle}
         title={currentOrgName}
@@ -210,7 +213,7 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
 
           <Divider />
 
-          <MenuRow icon={ICON.plus} label="Create new workspace" onClick={() => go("/app/create-gym")} />
+          <MenuRow icon={ICON.plus} label="Create new workspace" onClick={() => { setOpen(false); setCreating(true); }} />
           <MenuRow icon={ICON.logout} label="Log out" onClick={logout} />
         </div>
       )}

@@ -174,6 +174,8 @@ async def test_advance_request_review_and_staff_view(client, monkeypatch):
     assert queue[0]["staff_name"] == "Dana Desk" and queue[0]["reason"] == "Car repair"
     assert queue[0]["remaining"] == 300.0 and queue[0]["staff_member_id"] == desk_id
     assert (await client.get("/api/v1/payroll/advances", headers=desk)).status_code == 403
+    owner_alerts = (await client.get("/api/v1/notifications", headers=headers)).json()
+    assert any(n["title"] == "Pay advance requested" and "Dana Desk" in n["body"] for n in owner_alerts)
 
     advance_id = queue[0]["id"]
     over = await client.post(f"/api/v1/payroll/advances/{advance_id}/decide", headers=headers,
@@ -187,3 +189,5 @@ async def test_advance_request_review_and_staff_view(client, monkeypatch):
 
     mine = (await client.get("/api/v1/payroll/advances/me", headers=desk)).json()
     assert [(a["status"], a["repayment_per_period"]) for a in mine] == [("approved", 150.0)]
+    desk_alerts = (await client.get("/api/v1/notifications", headers=desk)).json()
+    assert any(n["title"] == "Pay advance approved" for n in desk_alerts)

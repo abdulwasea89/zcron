@@ -17,6 +17,11 @@ class ReferralProgram(UUIDModel, TimestampModel, table=True):
     reward_description: str = "A referral reward"
     reward_amount_minor: int = 0
     reward_currency: str = "USD"
+    # Optional cap on how many referral rewards one member can earn per
+    # period ("month" or "year"). None = unlimited. The friend who joins is
+    # still rewarded once the referrer has hit the cap.
+    reward_limit: int | None = None
+    reward_limit_period: str | None = None
     updated_by: str | None = Field(default=None, foreign_key="users.id")
 
 

@@ -6,6 +6,7 @@ import { initStripe, useStripe } from "@stripe/stripe-react-native";
 
 import { AppScreen } from "@/components/app-screen";
 import { SectionCard } from "@/components/section-card";
+import { PreviewStripeSheet, stripeDemoEnabled } from "@/components/preview-stripe-sheet";
 import { Alert, Button } from "@/components/ui";
 import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
@@ -30,6 +31,7 @@ export default function Screen_renew() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const plans = options.data?.plans ?? [];
   const planId = chosen ?? plans[0]?.plan_id ?? null;
@@ -38,6 +40,7 @@ export default function Screen_renew() {
 
   const pay = async () => {
     if (!plan) return;
+    if (stripeDemoEnabled) { setPreviewOpen(true); return; }
     setBusy(true); setError(null);
     try {
       const config = await api.get<{ publishable_key: string; connected_account_id: string }>("/memberships/me/payment-config");
@@ -121,10 +124,10 @@ export default function Screen_renew() {
             ) : null}
 
             <Button loading={busy} disabled={!plan} onPress={() => void pay()}>
-              {plan ? `Pay ${money(plan.total, plan.currency)}` : "Choose a plan"}
+              {plan ? `${stripeDemoEnabled ? "Simulate payment" : "Pay"} ${money(plan.total, plan.currency)}` : "Choose a plan"}
             </Button>
             <Text type="body-xs" color="muted" className="px-1 text-center">
-              {"Your card is entered on Stripe's secure payment sheet and paid directly to your gym."}
+              {stripeDemoEnabled ? "Preview only. No charge will be made." : "Your card is entered on Stripe's secure payment sheet and paid directly to your gym."}
             </Text>
             <Button variant="ghost" onPress={() => router.push("/(member)/upload-receipt")}>
               I paid at the gym — upload a receipt
@@ -132,6 +135,8 @@ export default function Screen_renew() {
           </>
         )}
       </View>
+      <PreviewStripeSheet open={previewOpen} onClose={() => setPreviewOpen(false)} kind="payment"
+        onComplete={() => setDone("Simulation complete. No payment was made and your membership has not changed.")} />
     </AppScreen>
   );
 }

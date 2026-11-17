@@ -48,8 +48,9 @@ assert.equal(disabled.props.accessibilityState.disabled, true);
 
 const Dialog = Object.assign(() => {}, { Portal: "Portal", Overlay: "Overlay", Content: "Content", Close: "Close", Title: "Title", Description: "Description" });
 const { ConfirmDialog } = load("src/components/confirm-dialog.tsx", {
-  react: {}, "react-native": { View: "View" }, "heroui-native": { Dialog },
+  react: {}, "react-native": { View: "View", Pressable: "Pressable" }, "heroui-native": { Dialog },
   "@/components/ui/button": { Button: "Button" }, "@/components/icon": { Icon: "Icon" },
+  "@expo/vector-icons": { Ionicons: "Ionicons" }, "@/hooks/use-palette": { usePalette: () => ({ muted: "#777" }) },
 });
 let dismissals = 0;
 const dialogProps = { open: true, title: "Rotate code?", onConfirm() {}, onOpenChange: () => { dismissals++; } };
@@ -59,8 +60,10 @@ const busy = ConfirmDialog({ ...dialogProps, loading: true });
 busy.props.onOpenChange(false);
 assert.equal(dismissals, 1, "A pending confirmation must stay open");
 const content = busy.props.children.props.children[1];
-assert.equal(content.props.children[0], null, "Busy confirmations hide the close button");
-const actions = content.props.children[2].props.children;
+// children: [DialogHeader (title row with its close button), actions row]
+assert.equal(content.props.children[0].props.onClose, undefined, "Busy confirmations hide the close button");
+assert.equal(typeof ConfirmDialog(dialogProps).props.children.props.children[1].props.children[0].props.onClose, "function", "Idle confirmations show a close button");
+const actions = content.props.children[1].props.children;
 assert.equal(actions[0].props.disabled, true);
 assert.equal(actions[1].props.loading, true);
 console.log("Input focus, blur, validation, disabled states, callbacks, and busy confirmation behavior pass.");
@@ -71,7 +74,7 @@ const { AppScreen } = load("src/components/app-screen.tsx", {
   react: { useState: (v) => [v, () => {}] },
   "react-native": { Pressable: "Pressable", View: "View", ScrollView: "ScrollView", RefreshControl: "RefreshControl", useColorScheme: () => "light" },
   "@expo/vector-icons": { Ionicons: "Ionicons" },
-  "@/stores/theme-store": { useThemeStore: (selector) => selector({ mode: "system", setMode: (m) => { themeSet = m; } }) },
+  "@/stores/theme-store": { useThemeStore: (selector) => selector({ mode: "system", changeWithReveal: (m) => { themeSet = m; } }) },
   "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   "expo-router": { router: { back() {} } },
   "@/components/ui/text": { Text: "Text" }, "@/components/tab-bar": { useTabBarInset: () => 72, useDockLeadsWithAssistant: () => false },
@@ -101,7 +104,7 @@ console.log("Pull-to-refresh and its accessible equivalent pass.");
 const dash = AppScreen({ title: "Sarah", subtitle: "Good afternoon · Gym", headerVariant: "dashboard", children: null });
 const themeToggle = descendants(dash).find((node) => node.props?.accessibilityLabel === "Switch to dark mode");
 assert.ok(themeToggle, "Dashboards must offer a labelled theme toggle");
-themeToggle.props.onPress();
+themeToggle.props.onPress({ nativeEvent: { pageX: 10, pageY: 10 } });
 assert.equal(themeSet, "dark", "The theme toggle must switch to the opposite scheme");
 console.log("Dashboard theme toggle passes.");
 

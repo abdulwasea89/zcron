@@ -108,7 +108,7 @@ export default function AccountScreen() {
   return (
     <AppScreen title="My profile" showBackButton showNotifications={false}>
       {profile.loading && !data ? (
-        <DashboardSkeleton />
+        <DashboardSkeleton variant="list" />
       ) : profile.error || !data ? (
         <DashboardError message={profile.error ?? "Couldn't load your profile."} onRetry={profile.refetch} />
       ) : (

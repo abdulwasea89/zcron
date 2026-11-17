@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
@@ -31,9 +31,13 @@ function loadStripe(): Promise<void> {
   });
 }
 
-export default function JoinWorkspacePage() {
+function JoinWorkspace() {
   const { orgCode } = useParams<{ orgCode: string }>();
   const router = useRouter();
+  const search = useSearchParams();
+  // `?step=plan`: an already signed-in member (e.g. after accepting an invite)
+  // skips account creation and goes straight to choosing a plan and paying.
+  const resumeAtPlan = search.get("step") === "plan";
   const [stage, setStage] = useState<"email" | "verify" | "password" | "plan" | "payment" | "done">("email");
   const [workspace, setWorkspace] = useState<{ organization_name: string; accepting_signups: boolean } | null>(null);
   const [email, setEmail] = useState(""); const [code, setCode] = useState(""); const [password, setPassword] = useState("");
@@ -50,6 +54,15 @@ export default function JoinWorkspacePage() {
       .catch((cause) => { if (active) setError(cause instanceof ApiError ? cause.message : "Could not open this gym’s signup page."); });
     return () => { active = false; };
   }, [orgCode]);
+
+  useEffect(() => {
+    if (!resumeAtPlan) return;
+    let active = true;
+    void api.get<Plan[]>(`/memberships/signup/plans?org_code=${encodeURIComponent(orgCode)}`)
+      .then((list) => { if (!active) return; setPlans(list); setStage("plan"); setMessage("Choose a plan. Stripe will show payment methods supported for your location and this gym."); })
+      .catch((cause) => { if (active) setError(cause instanceof ApiError ? cause.message : "Could not load this gym’s plans."); });
+    return () => { active = false; };
+  }, [orgCode, resumeAtPlan]);
 
   useEffect(() => {
     if (!payment || !paymentHost.current) return;
@@ -153,9 +166,13 @@ export default function JoinWorkspacePage() {
       {stage === "email" && <form onSubmit={requestCode} className="space-y-4"><Input label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /><Button type="submit" loading={busy} disabled={!workspace?.accepting_signups} className="w-full">Send verification code</Button></form>}
       {stage === "verify" && <form onSubmit={verifyEmail} className="space-y-4"><Input label="Email verification code" inputMode="numeric" autoComplete="one-time-code" required maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code from your email" /><Button type="submit" loading={busy} className="w-full">Verify email</Button><button type="button" className="w-full text-sm text-muted-foreground" onClick={() => setStage("email")}>Change email</button></form>}
       {stage === "password" && <form onSubmit={createAccount} className="space-y-4"><Input label="Verified email" type="email" value={email} readOnly /><Input label="Password" type="password" autoComplete="new-password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} hint="12+ characters with uppercase, lowercase, number, and symbol." /><Button type="submit" loading={busy} className="w-full">Create member account</Button></form>}
-      {stage === "plan" && <div className="space-y-3">{plans.some((plan) => plan.billing_type === "recurring" && plan.auto_renew && plan.price > 0) && <label className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-background/40 p-3 text-sm"><input type="checkbox" checked={autoRenew} onChange={(event) => setAutoRenew(event.target.checked)} className="mt-1 accent-[var(--primary)]" /><span><span className="font-medium">Enable automatic renewal (optional)</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">For a recurring plan you select, you authorize the gym to charge its renewal amount shown below each billing period until canceled. Stripe securely saves the method and collects any required direct-debit mandate.</span></span></label>}{plans.length === 0 && <p className="text-sm text-muted-foreground">No public plans are available. Contact the gym for help.</p>}{plans.map((plan) => <button type="button" key={plan.id} disabled={busy} onClick={() => void preparePayment(plan)} className="w-full rounded-xl border border-[var(--border)] bg-background/50 p-4 text-left transition hover:border-[var(--primary)] hover:bg-[var(--primary-light)] disabled:opacity-60"><span className="flex items-center justify-between gap-3"><span className="font-semibold">{plan.name}</span><span className="font-semibold tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(plan.price)}{plan.billing_type === "recurring" ? ` / ${plan.cycle_length ?? 1} ${plan.cycle_unit ?? "month"}` : ""}</span></span>{plan.billing_type === "recurring" && <span className="mt-1 block text-xs text-muted-foreground">Renews at {new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(plan.renewal_total)} per period. First-term discounts and joining fees do not repeat.</span>}{plan.public_description && <span className="mt-1 block text-sm text-muted-foreground">{plan.public_description}</span>}{plan.joining_fee > 0 && <span className="mt-2 block text-xs text-muted-foreground">One-time joining fee: {new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(plan.joining_fee)}</span>}{plan.featured && <span className="mt-2 inline-block text-xs font-medium text-[var(--primary)]">Popular</span>}</button>)}<Button variant="secondary" onClick={() => setStage("password")}>Back</Button></div>}
+      {stage === "plan" && <div className="space-y-3">{plans.some((plan) => plan.billing_type === "recurring" && plan.auto_renew && plan.price > 0) && <label className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-background/40 p-3 text-sm"><input type="checkbox" checked={autoRenew} onChange={(event) => setAutoRenew(event.target.checked)} className="mt-1 accent-[var(--primary)]" /><span><span className="font-medium">Enable automatic renewal (optional)</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">For a recurring plan you select, you authorize the gym to charge its renewal amount shown below each billing period until canceled. Stripe securely saves the method and collects any required direct-debit mandate.</span></span></label>}{plans.length === 0 && <p className="text-sm text-muted-foreground">No public plans are available. Contact the gym for help.</p>}{plans.map((plan) => <button type="button" key={plan.id} disabled={busy} onClick={() => void preparePayment(plan)} className="w-full rounded-xl border border-[var(--border)] bg-background/50 p-4 text-left transition hover:border-[var(--primary)] hover:bg-[var(--primary-light)] disabled:opacity-60"><span className="flex items-center justify-between gap-3"><span className="font-semibold">{plan.name}</span><span className="font-semibold tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(plan.price)}{plan.billing_type === "recurring" ? ` / ${plan.cycle_length ?? 1} ${plan.cycle_unit ?? "month"}` : ""}</span></span>{plan.billing_type === "recurring" && <span className="mt-1 block text-xs text-muted-foreground">Renews at {new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(plan.renewal_total)} per period. First-term discounts and joining fees do not repeat.</span>}{plan.public_description && <span className="mt-1 block text-sm text-muted-foreground">{plan.public_description}</span>}{plan.joining_fee > 0 && <span className="mt-2 block text-xs text-muted-foreground">One-time joining fee: {new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(plan.joining_fee)}</span>}{plan.featured && <span className="mt-2 inline-block text-xs font-medium text-[var(--primary)]">Popular</span>}</button>)}<Button variant="secondary" onClick={() => (resumeAtPlan ? router.push("/app") : setStage("password"))}>Back</Button></div>}
       {stage === "payment" && payment && <form onSubmit={pay} className="space-y-4"><div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3"><div><p className="font-medium">{selectedPlan?.name}</p><p className="mt-1 text-xs text-muted-foreground">Payment details go directly to Stripe.</p></div><strong className="tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: payment.currency }).format(payment.amount)}</strong></div><div ref={paymentHost} className="min-h-12 rounded-lg border border-[var(--border)] bg-background p-3" /><p className="text-xs leading-5 text-muted-foreground">Available methods depend on your location, plan currency, and the gym’s Stripe settings. Membership activates only after payment confirmation.</p><Button type="submit" loading={busy} disabled={!paymentReady} className="w-full">Pay securely</Button></form>}
       {stage === "done" && <div className="space-y-4"><p className="text-sm">{message}</p><Button onClick={() => router.push("/app")} className="w-full">Continue to Acron</Button></div>}
     </div>
   </AuthShell>;
+}
+
+export default function JoinWorkspacePage() {
+  return <Suspense fallback={null}><JoinWorkspace /></Suspense>;
 }

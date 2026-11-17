@@ -13,6 +13,7 @@ import {
   NAV_MODULE_BY_HREF,
   getIndustry,
 } from "@/lib/industries";
+import { BETA_HREFS } from "@/lib/beta";
 
 function cx(...parts: (string | false | undefined | null)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -45,6 +46,7 @@ const NAV: NavItem[] = [
   { href: "/app/cash", label: "Cash", icon: "M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" },
   { href: "/app/expenses", label: "Expenses", icon: "M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12" },
   { href: "/app/receipts", label: "Receipts", icon: "M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" },
+  { href: "/app/forms", label: "Waivers & forms", icon: "M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" },
   { href: "/app/tasks", label: "Tasks", icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 12l2 2 4-4" },
   { href: "/app/classes", label: "Classes", icon: "M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z" },
   { href: "/app/attendance", label: "Check-in", icon: "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" },
@@ -57,12 +59,30 @@ const NAV: NavItem[] = [
 /** Registry-driven nav for an org's industry. gym (the reference) is returned
  *  byte-for-byte unchanged; office/academy drop routes whose module is off and
  *  relabel venue-specific pages. */
+/** Pages each staff role can actually open (the backend enforces the same
+ *  rules; this just stops the sidebar offering pages that would refuse them).
+ *  Owners and managers see everything their industry enables. */
+const ROLE_PAGES: Record<string, Set<string>> = {
+  trainer: new Set(["/app/classes", "/app/tasks", "/app/my-pay"]),
+  front_desk: new Set(["/app/attendance", "/app/members", "/app/front-desk", "/app/cash", "/app/receipts", "/app/inbox", "/app/classes", "/app/tasks", "/app/my-pay"]),
+};
+const MY_PAY: NavItem = { href: "/app/my-pay", label: "My pay", icon: "M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75" };
+
+function navForRole(industry: string | undefined, role: string | undefined): NavItem[] {
+  if (!role || !ROLE_PAGES[role]) return navFor(industry);
+  const allowed = ROLE_PAGES[role];
+  // Staff tools that owners reach through Settings are top-level for staff.
+  const meta = getIndustry(industry);
+  const overrides = NAV_LABEL_OVERRIDES[meta.key] ?? {};
+  const items = NAV.filter((item) => allowed.has(item.href) && meta.modules.includes(NAV_MODULE_BY_HREF[item.href]))
+    .map((item) => ({ ...item, label: overrides[item.href] ?? item.label }));
+  return [...items, MY_PAY];
+}
+
 function navFor(industry?: string): NavItem[] {
   const meta = getIndustry(industry);
   const overrides = NAV_LABEL_OVERRIDES[meta.key] ?? {};
-  // Secondary administration pages live in Settings > Workspace tools.
-  const settingsTools = new Set(["/app/staff", "/app/payroll", "/app/receipts"]);
-  return NAV.filter((item) => meta.modules.includes(NAV_MODULE_BY_HREF[item.href]) && !settingsTools.has(item.href)).map(
+  return NAV.filter((item) => meta.modules.includes(NAV_MODULE_BY_HREF[item.href])).map(
     (item) => ({ ...item, label: overrides[item.href] ?? item.label }),
   );
 }
@@ -70,9 +90,9 @@ function navFor(industry?: string): NavItem[] {
 // Sidebar sections (Notion-style grouping). Kept as a lookup so the NAV list
 // above stays the single ordered source of routes. "Overview" renders in the
 // top quick-icon row; the rest render as labelled sections below it.
-type NavGroup = "Overview" | "Operations" | "Money" | "Organization";
+type NavGroup = "Overview" | "Operations" | "Money" | "Workspace" | "Organization";
 const QUICK_GROUP: NavGroup = "Overview";
-const NAV_GROUP_ORDER: NavGroup[] = ["Operations", "Money", "Organization"];
+const NAV_GROUP_ORDER: NavGroup[] = ["Operations", "Money", "Workspace", "Organization"];
 const NAV_GROUP_BY_HREF: Record<string, NavGroup> = {
   "/app": "Overview",
   "/app/assistant": "Overview",
@@ -95,10 +115,11 @@ const NAV_GROUP_BY_HREF: Record<string, NavGroup> = {
   "/app/gym-invoices": "Money",
   "/app/cash": "Money",
   "/app/expenses": "Money",
-  "/app/receipts": "Money",
-  "/app/payroll": "Money",
+  "/app/receipts": "Workspace",
+  "/app/payroll": "Workspace",
+  "/app/forms": "Workspace",
   "/app/invoices": "Money",
-  "/app/staff": "Organization",
+  "/app/staff": "Workspace",
   "/app/companies": "Organization",
   "/app/settings": "Organization",
 };
@@ -111,6 +132,8 @@ interface SidebarProps {
   industry?: string;
   /** SaaS tier key (starter | pro | enterprise), shown in the workspace menu. */
   tier?: string;
+  /** The signed-in person's role in this org; trims the nav for staff. */
+  role?: string;
 }
 
 /** Shared sign-out handler for the desktop sidebar strip and the mobile header. */
@@ -123,9 +146,11 @@ function useLogout() {
   }, [router]);
 }
 
-export function Sidebar({ orgName, orgCode, orgId, industry, tier }: SidebarProps) {
+export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: SidebarProps) {
   const pathname = usePathname();
-  const items = useMemo(() => navFor(industry), [industry]);
+  const allItems = useMemo(() => navForRole(industry, role), [industry, role]);
+  // Unpublished features are hidden here; they are listed in Settings › Beta tools.
+  const items = useMemo(() => allItems.filter((item) => !BETA_HREFS.has(item.href)), [allItems]);
   const logout = useLogout();
   const settings = useSettingsDialog();
   const chats = useAssistantChats();
@@ -267,7 +292,7 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier }: SidebarProp
             ref={pillRef}
             aria-hidden="true"
             style={{ viewTransitionName: "sidebar-tab" }}
-            className="pointer-events-none absolute left-0 top-0 rounded-md bg-foreground/[0.06] opacity-0"
+            className="pointer-events-none absolute left-0 top-0 rounded-md bg-violet-soft opacity-0"
           />
           {quickItems.map((item) => {
             const active = isActive(item);
@@ -291,7 +316,7 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier }: SidebarProp
                     : "w-8 justify-center text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                 )}
               >
-                <Icon d={item.icon} className={cx("h-[18px] w-[18px] shrink-0", active && "text-foreground/80")} />
+                <Icon d={item.icon} className={cx("h-[18px] w-[18px] shrink-0", active && "text-violet")} />
                 {active && !collapsed && <span className="animate-fade-in">{item.label}</span>}
               </Link>
             );
@@ -299,7 +324,7 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier }: SidebarProp
         </div>
 
         {/* Labelled sections */}
-        <nav className={cx("mt-3 flex-1 overflow-y-auto pb-2", collapsed ? "px-2" : "px-2")}>
+        <nav className="mt-3 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2">
           {NAV_GROUP_ORDER.map((group) => {
             const groupItems = items.filter((item) => NAV_GROUP_BY_HREF[item.href] === group);
             if (groupItems.length === 0) return null;
@@ -317,14 +342,14 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier }: SidebarProp
                       "flex h-8 items-center rounded-md text-sm transition-colors",
                       collapsed ? "justify-center px-0" : "gap-2.5 px-2.5",
                       active
-                        ? "bg-foreground/[0.06] font-medium text-foreground"
+                        ? "bg-violet-soft font-medium text-foreground"
                         : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                     );
                     const inner = (
                       <>
                         <Icon
                           d={item.icon}
-                          className={cx("h-4 w-4 shrink-0", active ? "text-foreground/80" : "text-foreground/50")}
+                          className={cx("h-4 w-4 shrink-0", active ? "text-violet" : "text-foreground/50")}
                         />
                         {!collapsed && item.label}
                       </>

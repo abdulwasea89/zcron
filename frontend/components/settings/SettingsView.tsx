@@ -2,18 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTheme } from "next-themes";
-import Link from "next/link";
 import { AccountFields, emptyAccountFields, type AccountFieldsValue } from "@/components/settings/AccountFields";
 import { AuditWorkspace } from "@/components/settings/AuditWorkspace";
 import { BillingWorkspace } from "@/components/settings/BillingWorkspace";
 import { MfaCard } from "@/app/app/account/MfaCard";
 import { DataRequestsSection } from "@/components/settings/DataRequestsSection";
-import { LeadCaptureIntegrationsSection } from "@/components/LeadCaptureIntegrationsSection";
-import { LeadFollowupTemplatesSection } from "@/components/LeadFollowupTemplatesSection";
 import { LiveIndicator } from "@/components/Realtime";
 import { Alert, Badge, Button, Input, Select, Spinner } from "@/components/ui";
 import { Row, ReadValue, Section } from "@/components/settings/primitives";
-import { getIndustry, NAV_MODULE_BY_HREF } from "@/lib/industries";
+import { getIndustry } from "@/lib/industries";
+import { BETA_FEATURES, BETA_SETTINGS } from "@/lib/beta";
 import { api, ApiError } from "@/lib/api";
 import { fmtDate, gymStatusLabel, statusTone, titleCase } from "@/lib/format";
 import { THEME_OPTIONS } from "@/lib/themes";
@@ -41,13 +39,9 @@ const SECTION_KEYWORDS: Record<string, string[]> = {
     "subscription", "member", "mfa", "created",
   ],
   preferences: ["theme", "connection", "enrollment", "daily brief", "email"],
-  tools: ["staff", "payroll", "receipts", "workspace", "manage"],
+  beta: ["beta", "inbox", "onboarding", "retention", "campaigns", "channels", "webhook", "lead", "follow", "sms", "whatsapp", "email", "communications"],
   invoice: ["legal", "tax", "vat", "address", "payment terms"],
   payments: ["stripe", "connect", "payments"],
-  channels: ["inbox", "email", "sms", "whatsapp", "telegram", "line", "twilio", "smtp", "webhook", "instagram", "messenger", "wechat", "meta", "chat"],
-  channel_webhooks: ["webhook", "callback", "provider", "url"],
-  lead_integrations: ["lead", "ads", "forms", "integrations"],
-  followups: ["lead", "follow", "templates", "sms", "email"],
   billing: ["subscription", "plan", "tier", "saas", "invoice"],
   audit: ["audit", "log", "activity", "trail", "history"],
   sessions: ["sessions", "devices", "login"],
@@ -65,6 +59,7 @@ const NAV_ICON: Record<string, string> = {
   lock: "M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z",
   person: "M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z",
   message: "M7.5 8.25h9m-9 3h6m-9.75 8.25l2.879-2.879A9 9 0 1112 21a8.963 8.963 0 01-4.371-1.129L3.75 19.5z",
+  flask: "M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5",
 };
 
 /** Remembers the last settings tab the user opened, so reopening the dialog
@@ -165,9 +160,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
   useEffect(() => {
     if (!org) return;
     const valid = [
-      "account", "organization", "preferences", "tools", "billing", "sessions", "security", "audit", "channels",
-      "channel_webhooks", "lead_integrations",
-      ...(role === "owner" ? ["followups"] : []),
+      "account", "organization", "preferences", "beta", "billing", "sessions", "security", "audit",
       ...(role === "owner" || role === "manager" ? ["privacy"] : []),
       ...(invoice ? ["invoice"] : []),
       ...(org.industry !== "office" ? ["payments"] : []),
@@ -295,12 +288,6 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
   if (org === null && !error) return <Spinner label="Loading settings..." />;
 
   const industry = getIndustry(org?.industry);
-  const toolLinks = [
-    { label: "Staff", href: "/app/staff", description: "Team members, roles and shifts" },
-    { label: "Payroll", href: "/app/payroll", description: "Pay runs and staff entries" },
-    { label: "Receipts", href: "/app/receipts", description: "Review submitted receipts" },
-    { label: "Waivers & forms", href: "/app/forms", description: "Manage forms and signed evidence" },
-  ].filter((item) => industry.modules.includes(NAV_MODULE_BY_HREF[item.href]));
 
   // Grouped rail (Notion settings modal): Account / Preferences / Billing / Security.
   const navGroups = org
@@ -313,13 +300,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
           ],
         },
         { label: "Preferences", items: [{ id: "preferences", label: "Preferences", icon: NAV_ICON.sliders }] },
-        { label: "Communications", items: [
-          { id: "channels", label: "Inbox channels", icon: NAV_ICON.message },
-          { id: "channel_webhooks", label: "Webhooks", icon: NAV_ICON.message },
-          { id: "lead_integrations", label: "Lead integrations", icon: NAV_ICON.message },
-          ...(role === "owner" ? [{ id: "followups", label: "Follow-ups", icon: NAV_ICON.message }] : []),
-        ] },
-        ...(toolLinks.length ? [{ label: "Workspace", items: [{ id: "tools", label: "Workspace tools", icon: NAV_ICON.building }] }] : []),
+        { label: "Beta", items: [{ id: "beta", label: "Beta tools", icon: NAV_ICON.flask }] },
         {
           label: "Billing",
           items: [
@@ -388,16 +369,17 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
                         type="button"
                         onClick={() => selectTab(item.id)}
                         aria-current={isActive ? "page" : undefined}
-                        className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors ${g.label === "Communications" && item.id !== "channels" ? "pl-6" : ""} ${
+                        className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors ${
                           isActive
-                            ? "bg-foreground/[0.06] font-medium text-foreground"
+                            ? "bg-violet-soft font-medium text-foreground"
                             : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                         }`}
                       >
-                        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className={`h-4 w-4 shrink-0 ${isActive ? "text-violet" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d={item.icon} />
                         </svg>
-                        {item.label}
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {item.id === "beta" && <span className="rounded-full border border-violet-border px-1.5 text-[9px] font-medium leading-4 text-violet">Beta</span>}
                       </button>
                     );
                   })}
@@ -500,30 +482,14 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
               </Row>
             </Section>
 
-            <Section id="channels" title="Inbox channels" description="Connect the providers your team uses to message members" hidden={active !== "channels"}>
-              <InboxChannelsSection />
-            </Section>
-
-            {active === "channel_webhooks" && <Section id="channel_webhooks" title="Webhooks" description="Incoming message URLs for your connected channels">
-              <InboxWebhooks onOpenChannels={() => selectTab("channels")} />
-            </Section>}
-
-            {active === "lead_integrations" && <section id="settings-lead_integrations">
-              <h2 className="text-[18px] font-semibold tracking-tight text-foreground">Lead integrations</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Connect lead forms and ad providers</p>
-              <LeadCaptureIntegrationsSection />
-            </section>}
-
-            {role === "owner" && active === "followups" && <Section id="followups" title="Follow-ups" description="Manage lead follow-up templates">
-              <LeadFollowupTemplatesSection />
-            </Section>}
-
-            <Section id="tools" title="Workspace tools" description="Manage the less frequent administrative work" hidden={active !== "tools"}>
-              {toolLinks.map((item) => (
-                <Row key={item.href} label={item.label} description={item.description}>
-                  <Link href={item.href} onClick={onNavigate} className="block text-sm font-medium text-brand hover:underline sm:text-right">
-                    Open {item.label.toLowerCase()} →
-                  </Link>
+            <Section id="beta" title="Beta tools" description="Built, but not published yet. These switch on for workspaces when they ship." hidden={active !== "beta"}>
+              {[...BETA_FEATURES.map((f) => ({ key: f.href, label: f.label, description: f.description })),
+                ...BETA_SETTINGS.map((f) => ({ key: f.id, label: f.label, description: f.description }))].map((item) => (
+                <Row key={item.key} label={item.label} description={item.description}>
+                  <div className="flex items-center gap-2 sm:justify-end">
+                    <span className="rounded-full border border-violet-border bg-violet-soft px-2 py-0.5 text-[11px] font-medium text-violet">Not published yet</span>
+                    <Button variant="secondary" disabled aria-label={`${item.label} is not available yet`}>Unavailable</Button>
+                  </div>
                 </Row>
               ))}
             </Section>
@@ -737,200 +703,4 @@ function SessionsSection() {
       ))}
     </div>
   );
-}
-
-interface InboxConnection {
-  channel: string;
-  connected: boolean;
-  connected_at: string | null;
-  webhook_url: string | null;
-  voice_webhook_url: string | null;
-  account_name?: string | null;
-}
-
-const INBOX_PROVIDERS = [
-  { id: "email", title: "Email", detail: "Send and receive email with SMTP or Resend.", fields: [
-    ["host", "SMTP host (optional with Resend)", "text"], ["port", "Port", "number"], ["username", "SMTP username", "text"], ["password", "SMTP password", "password"], ["from_email", "Sender email", "email"], ["resend_api_key", "Resend API key (optional)", "password"], ["inbound_webhook_secret", "Resend inbound webhook secret (optional)", "password"],
-  ] },
-  { id: "sms", title: "SMS · Twilio", detail: "Send and receive text messages with Twilio.", fields: [
-    ["account_sid", "Account SID", "text"], ["auth_token", "Auth Token", "password"], ["from_number", "Twilio phone number", "text"], ["forward_to_number", "Gym call-forward number (optional, international format)", "tel"],
-  ] },
-  { id: "whatsapp", title: "WhatsApp · Twilio", detail: "Message members using your Twilio sender.", fields: [
-    ["account_sid", "Account SID", "text"], ["auth_token", "Auth Token", "password"], ["from_number", "WhatsApp sender", "text"],
-  ] },
-  { id: "telegram", title: "Telegram", detail: "Create a bot with @BotFather, then paste its token. Acron checks the token and registers its own signed webhook, so there is no URL to copy.", fields: [
-    ["bot_token", "Bot token from @BotFather", "password"],
-  ] },
-  { id: "line", title: "LINE", detail: "Connect your LINE Official Account.", fields: [
-    ["access_token", "Channel access token", "password"], ["channel_secret", "Channel secret", "password"],
-  ] },
-  { id: "instagram", title: "Instagram Messaging", detail: "Uses the Instagram API with Instagram Login. Paste a long-lived Instagram access token with instagram_business_manage_messages; Acron detects the account and subscribes it to message webhooks. Pick any verify token and enter the same value in Meta.", fields: [
-    ["access_token", "Instagram access token (long-lived)", "password"], ["app_secret", "Instagram app secret", "password"], ["verify_token", "Webhook verify token (you choose)", "password"],
-    ["sender_id", "Instagram account ID (optional, detected)", "text"],
-  ] },
-  { id: "messenger", title: "Facebook Messenger and lead ads", detail: "Paste your Facebook Page ID and a Page access token with pages_messaging and pages_manage_metadata. Acron verifies the Page and subscribes it to messages (and lead forms, if listed). Pick any verify token and enter the same value in Meta.", fields: [
-    ["sender_id", "Facebook Page ID", "text"], ["page_access_token", "Page access token", "password"], ["app_secret", "Meta app secret", "password"], ["verify_token", "Webhook verify token (you choose)", "password"],
-    ["lead_form_ids", "Lead form IDs (optional, comma-separated)", "text"],
-  ] },
-  { id: "wechat", title: "WeChat Official Account", detail: "Connect your WeChat Official Account.", fields: [
-    ["app_id", "App ID", "text"], ["app_secret", "App secret", "password"], ["verify_token", "Webhook token", "password"],
-  ] },
-  { id: "web_chat", title: "Member web chat", detail: "Share a chat link with members and prospects.", fields: [],
-  },
-] as const;
-
-function InboxWebhooks({ onOpenChannels }: { onOpenChannels: () => void }) {
-  const [connections, setConnections] = useState<InboxConnection[] | null>(null);
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    api.get<InboxConnection[]>("/inbox/channels")
-      .then((items) => { if (active) setConnections(items); })
-      .catch((e) => { if (active) setError((e as ApiError).message || "Could not load webhooks."); });
-    return () => { active = false; };
-  }, []);
-
-  const urls = (connections ?? []).flatMap((connection) => {
-    if (!connection.connected) return [];
-    const title = INBOX_PROVIDERS.find((provider) => provider.id === connection.channel)?.title ?? connection.channel;
-    return [
-      ...(connection.webhook_url && connection.channel !== "telegram" && connection.channel !== "web_chat" ? [{ title, url: connection.webhook_url }] : []),
-      ...(connection.channel === "sms" && connection.voice_webhook_url ? [{ title: "Twilio Voice", url: connection.voice_webhook_url }] : []),
-    ];
-  });
-
-  async function copy(url: string) {
-    try { await navigator.clipboard.writeText(url); setCopied(url); setError(""); }
-    catch { setError("Could not copy the URL. Select and copy it manually."); }
-  }
-
-  return <div className="space-y-4 py-4">
-    {error && <Alert>{error}</Alert>}
-    {!connections && !error && <p role="status" className="text-sm text-muted-foreground">Loading webhooks…</p>}
-    {connections && urls.length === 0 && <p className="text-sm text-muted-foreground">No webhook URLs yet. Connect a channel to get started.</p>}
-    {urls.map(({ title, url }) => <div key={title} className="space-y-2 border-b border-border pb-4">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="break-all font-mono text-xs text-muted-foreground">{url}</p>
-      <Button variant="secondary" onClick={() => void copy(url)}>{copied === url ? "Copied" : "Copy URL"}</Button>
-    </div>)}
-    <p className="text-xs leading-5 text-muted-foreground">Add each URL in your provider settings. Telegram registers its webhook automatically. A public HTTPS API URL is required.</p>
-    <Button variant="secondary" onClick={onOpenChannels}>Manage channels</Button>
-  </div>;
-}
-
-function InboxChannelsSection() {
-  const [connections, setConnections] = useState<InboxConnection[]>([]);
-  const [showMore, setShowMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
-  const refresh = useCallback(async () => {
-    setError("");
-    try {
-      setConnections(await api.get<InboxConnection[]>("/inbox/channels"));
-    } catch (e) {
-      setError((e as ApiError).message || "Could not load inbox connections.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { queueMicrotask(() => void refresh()); }, [refresh]);
-
-  const startEdit = (id: string) => {
-    setError(""); setNotice(""); setValues({}); setEditing(id);
-  };
-
-  const submit = async (id: string) => {
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const result = await api.put<InboxConnection>(`/inbox/channels/${id}`, { credentials: id === "web_chat" ? { enabled: true } : values });
-      setConnections((items) => items.map((item) => item.channel === id ? result : item));
-      setEditing(null); setValues({});
-      setNotice(`${INBOX_PROVIDERS.find((provider) => provider.id === id)?.title ?? id} ${id === "web_chat" ? "enabled" : "connected and verified"}.`);
-      await refresh();
-    } catch (e) {
-      setError((e as ApiError).message || "Could not connect this provider.");
-    } finally { setBusy(false); }
-  };
-
-  const disconnect = async (id: string) => {
-    const providerName = INBOX_PROVIDERS.find((provider) => provider.id === id)?.title ?? id;
-    const webhookNote = ["sms", "whatsapp", "line", "instagram", "messenger", "wechat", "email"].includes(id)
-      ? " Remove its webhook URL from the provider console first to stop inbound retries."
-      : "";
-    if (!window.confirm(`Disconnect ${providerName}? Outbound messages will stop.${webhookNote}`)) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await api.del(`/inbox/channels/${id}`);
-      setConnections((items) => items.map((item) => item.channel === id ? { ...item, connected: false, connected_at: null, webhook_url: null } : item));
-      setNotice(`${INBOX_PROVIDERS.find((provider) => provider.id === id)?.title ?? id} disconnected.`);
-    } catch (e) { setError((e as ApiError).message || "Could not disconnect this provider."); }
-    finally { setBusy(false); }
-  };
-
-  const copyWebhook = async (url: string) => {
-    try { await navigator.clipboard.writeText(url); setNotice("Webhook URL copied."); }
-    catch { setError("Could not copy the webhook URL. Select and copy it manually."); }
-  };
-
-  const connectionFor = (id: string) => connections.find((item) => item.channel === id);
-  if (loading) return <p className="py-4 text-sm text-muted-foreground">Loading connected providers…</p>;
-
-  return <div className="py-4">
-    {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-    {notice && <div className="mb-4" role="status"><Alert tone="success">{notice}</Alert></div>}
-    <div className="overflow-hidden rounded-lg border border-[var(--border)] divide-y divide-[var(--border)]">
-    {INBOX_PROVIDERS.filter((provider, index) => showMore || index < 4 || connectionFor(provider.id)?.connected).map((provider) => {
-      const connection = connectionFor(provider.id);
-      const isEditing = editing === provider.id;
-      return <div key={provider.id} className="px-4 py-4 sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-medium text-foreground">{provider.title}</h3>
-              <Badge tone={connection?.connected ? "success" : "neutral"}>{connection?.connected ? "Connected" : "Not connected"}</Badge>
-            </div>
-            {connection?.connected && connection.account_name && <p className="mt-1 text-xs text-muted-foreground">Connected as {connection.account_name}</p>}
-            {isEditing && <p className="mt-1 text-xs leading-5 text-muted-foreground">{provider.detail}</p>}
-          </div>
-          {!isEditing && <div className="flex shrink-0 gap-2">
-            <Button variant="secondary" disabled={busy} onClick={() => startEdit(provider.id)}>{connection?.connected ? "Update" : "Connect"}</Button>
-            {connection?.connected && <Button variant="danger" disabled={busy} onClick={() => void disconnect(provider.id)}>Disconnect</Button>}
-          </div>}
-        </div>
-        {connection?.connected && connection.webhook_url && provider.id !== "telegram" && <div className="mt-4 rounded-md bg-foreground/[0.035] p-3">
-          <p className="text-xs font-medium text-foreground">{provider.id === "web_chat" ? "Member chat link" : "Provider webhook URL"}</p>
-          <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{connection.webhook_url}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={() => void copyWebhook(connection.webhook_url!)}>Copy {provider.id === "web_chat" ? "link" : "URL"}</Button>{provider.id !== "web_chat" && <span className="text-[11px] text-muted-foreground">Add this URL in your provider settings. Keep it private.</span>}</div>
-        </div>}
-        {connection?.connected && provider.id === "sms" && connection.voice_webhook_url && <div className="mt-3 rounded-md bg-foreground/[0.035] p-3">
-          <p className="text-xs font-medium text-foreground">Twilio Voice webhook URL</p><p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{connection.voice_webhook_url}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={() => void copyWebhook(connection.voice_webhook_url!)}>Copy URL</Button><span className="text-[11px] text-muted-foreground">Set this as your Twilio number’s incoming voice URL.</span></div>
-        </div>}
-        {isEditing && <div className="mt-4 border-t border-[var(--border)] pt-4">
-          {connection?.connected && <p className="mb-3 text-xs text-muted-foreground">Enter your credentials again to update this connection. Saved secrets are not shown.</p>}
-          {provider.id === "messenger" && <p className="mb-3 text-xs text-muted-foreground">For lead ads, list the form IDs below and grant lead-retrieval access. Lead intake does not grant marketing consent.</p>}
-          {(provider.id === "instagram" || provider.id === "messenger") && <p className="mb-3 text-xs text-muted-foreground">Meta only lets you reply within 24 hours of a person&apos;s last message.</p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {provider.fields.map(([key, label, type]) => <label key={key} className="block text-xs text-muted-foreground">{label}
-              <input type={type} inputMode={type === "number" ? "numeric" : undefined} autoComplete="off" value={values[key] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} className="mt-1.5 h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-foreground outline-none focus:border-brand" />
-            </label>)}
-            {provider.id === "email" && <label className="flex items-center gap-2 self-end pb-2 text-xs text-muted-foreground"><input type="checkbox" checked={values.use_tls !== "false"} onChange={(event) => setValues((current) => ({ ...current, use_tls: String(event.target.checked) }))} />Use STARTTLS</label>}
-          </div>
-          <div className="mt-4 flex justify-end gap-2"><Button variant="secondary" disabled={busy} onClick={() => { setEditing(null); setValues({}); }}>Cancel</Button><Button disabled={busy} loading={busy} onClick={() => void submit(provider.id)}>{connection?.connected ? "Save connection" : provider.id === "web_chat" ? "Enable chat" : "Verify and connect"}</Button></div>
-        </div>}
-      </div>;
-    })}
-    </div>
-    <button type="button" onClick={() => setShowMore((value) => !value)} aria-expanded={showMore} className="mt-3 rounded-md px-1 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-      {showMore ? "Show fewer channels" : "Show more channels"}
-    </button>
-  </div>;
 }

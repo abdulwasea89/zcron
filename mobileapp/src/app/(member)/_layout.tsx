@@ -1,9 +1,11 @@
-import { Tabs } from "expo-router";
-import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import { useEffect } from "react";
+import { router, Tabs } from "expo-router";
+import type { TabsScreenOptions as BottomTabNavigationOptions } from "expo-router/tabs";
 import type { TabSymbol } from "@/components/tab-icon";
 import { DockTabBar, tabScreenLayout, useTabIcon, useTabScreenOptions } from "@/components/tab-bar";
 import { RequireAuth } from "@/components/auth-guard";
 import { getIndustry } from "@/lib/industries";
+import { recoverPendingReceipt } from "@/lib/pending-receipt";
 import { useOrgStore } from "@/stores/org-store";
 
 const SYMBOLS = {
@@ -30,6 +32,16 @@ export default function MemberLayout() {
   const icon = useTabIcon();
   const activeOrg = useOrgStore((s) => s.activeOrg);
   const isOffice = getIndustry(activeOrg?.industry).key === "office";
+
+  // Android can kill the app while the camera or gallery is open; it restarts
+  // on Home. Bring a photo picked for a receipt back to the upload screen.
+  useEffect(() => {
+    let alive = true;
+    recoverPendingReceipt().then((found) => {
+      if (found && alive) router.navigate("/(member)/upload-receipt");
+    });
+    return () => { alive = false; };
+  }, []);
 
   return (
     <RequireAuth roles={["member"]}>

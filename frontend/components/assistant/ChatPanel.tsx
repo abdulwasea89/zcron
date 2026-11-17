@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatComposer } from "./ChatComposer";
 import { ChatThread } from "./ChatThread";
 import { ReferencePicker, type Reference } from "./ReferencePicker";
+import { referenceToken } from "./ReferenceChip";
 import { Alert, Spinner } from "@/components/ui";
 import { api, ApiError, streamPost } from "@/lib/api";
 import type {
@@ -77,6 +78,9 @@ export function ChatPanel({
   const [approval, setApproval] = useState<Approval | null>(null);
   /** The record-reference picker above the composer. */
   const [refsOpen, setRefsOpen] = useState(false);
+  // Picked records ride above the field as chips and are prepended to the
+  // prompt as `@kind:"label"` tokens only when it is sent.
+  const [refs, setRefs] = useState<Reference[]>([]);
 
   // Lets a switch (or unmount) cancel a reply still arriving.
   const streamRef = useRef<AbortController | null>(null);
@@ -353,9 +357,10 @@ export function ChatPanel({
   useEffect(() => () => streamRef.current?.abort(), []);
 
   const send = useCallback(async () => {
-    const text = value.trim();
+    const text = [refs.map(referenceToken).join(" "), value.trim()].filter(Boolean).join(" ");
     if (!text || sending) return;
     setValue("");
+    setRefs([]);
     setError("");
     // The user is now driving; any record handoff that opened this thread is
     // spent, so the host can drop its panel.
@@ -404,13 +409,15 @@ export function ChatPanel({
     };
     setDetail((d) => (d && d.id === conversationId ? { ...d, messages: [...d.messages, optimistic] } : d));
     await runStream(conversationId, text);
-  }, [value, sending, conversationId, onCreated, runStream, onUserMessage]);
+  }, [value, refs, sending, conversationId, onCreated, runStream, onUserMessage]);
 
-  /** Insert a picked record as an `@kind:"label"` token at the end of the draft. */
+  /** Attach a picked record as a chip; the same record is never added twice. */
   const insertReference = useCallback((ref: Reference) => {
-    const token = `@${ref.kind}:"${ref.label}"`;
-    setValue((v) => (v.trim() ? `${v.replace(/\s+$/, "")} ${token}` : token));
+    setRefs((current) =>
+      current.some((r) => r.kind === ref.kind && r.label === ref.label) ? current : [...current, ref],
+    );
     setRefsOpen(false);
+    setFocusSignal((n) => n + 1);
   }, []);
 
   // Read the thread only when the loaded detail is the one being shown.
@@ -444,6 +451,8 @@ export function ChatPanel({
           className={showCenteredComposer ? "assistant-composer-centered" : !conversationId ? "assistant-composer-docking" : ""}
           placeholder={conversationId ? "Reply…" : "Ask your gym assistant…"}
           onReference={() => setRefsOpen((v) => !v)}
+          references={refs}
+          onRemoveReference={(index) => setRefs((current) => current.filter((_, i) => i !== index))}
           onReview={showCenteredComposer ? () => {
             setValue("Review my gym’s recent performance and highlight what needs attention.");
             setFocusSignal((current) => current + 1);
@@ -458,14 +467,18 @@ export function ChatPanel({
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 px-4 pb-8 sm:px-6">
         {error && <div className="w-full max-w-3xl"><Alert>{error}</Alert></div>}
         <div className="assistant-welcome flex flex-col items-center text-center">
+          <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-violet-border bg-violet-soft text-violet shadow-[0_8px_30px_-8px_var(--violet)]">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 8.5 13.6 12l3.5 1.6-3.5 1.6L12 18.7l-1.6-3.5L6.9 13.6 10.4 12z" /><path d="M18 3v3M16.5 4.5h3M5 4v2M4 5h2" /></svg>
+          </span>
           <h1 className="font-heading text-[26px] font-medium tracking-tight text-foreground sm:text-[30px]">
             How can I help you today?
           </h1>
+          <p className="mt-2 text-sm text-muted-foreground">Ask about members, revenue, payroll or plans. Use <span className="font-medium text-violet">Reference</span> to point at a record.</p>
         </div>
         <div className="assistant-welcome-composer w-full max-w-2xl">
           {composer}
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-sm">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
           {quickPrompts.map(([label, prompt]) => (
             <button
               key={label}
@@ -474,7 +487,7 @@ export function ChatPanel({
                 setValue(prompt);
                 setFocusSignal((current) => current + 1);
               }}
-              className="text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand/60"
+              className="h-8 rounded-full border border-foreground/10 px-3.5 text-[13px] text-muted-foreground transition-colors hover:border-violet-border hover:bg-violet-soft hover:text-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
             >
               {label}
             </button>

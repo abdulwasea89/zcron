@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import { TextInput, View } from "react-native";
 import { router } from "expo-router";
 
@@ -53,8 +54,8 @@ export default function RegisterStep2() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const phoneRef = useRef<TextInput>(null);
-  const cnicRef = useRef<TextInput>(null);
+  const phoneRef = useRef<TextInputInstance>(null);
+  const cnicRef = useRef<TextInputInstance>(null);
 
   const update = (field: keyof typeof form, value: string) => {
     setForm((p) => ({ ...p, [field]: value }));

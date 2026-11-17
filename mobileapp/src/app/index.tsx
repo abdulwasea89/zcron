@@ -30,7 +30,7 @@ export default function WelcomeScreen() {
 
   if (!signedIn && onboardingHydrated && !onboarded) return <Redirect href="/intro" />;
 
-  const choose = (path: "/(auth)/register/step-1" | "/(auth)/register/org-code") => {
+  const choose = (path: "/(auth)/register/step-1" | "/(auth)/code") => {
     setSignupOpen(false);
     router.push(path);
   };
@@ -73,7 +73,7 @@ export default function WelcomeScreen() {
         <View className="gap-2.5 pb-2">
           {([
             { title: "I run a gym", detail: "Set up your gym and invite your team.", icon: "building.2", android: "storefront", tone: "accent", path: "/(auth)/register/step-1" },
-            { title: "I’m a member", detail: "Join your gym with its code.", icon: "person.2", android: "group", tone: "neutral", path: "/(auth)/register/org-code" },
+            { title: "I have a code", detail: "Members and staff: your gym code or invite code.", icon: "person.2", android: "group", tone: "neutral", path: "/(auth)/code" },
           ] as const).map((o) => (
             <Pressable
               key={o.title}
