@@ -7,6 +7,7 @@ import { AppScreen } from "@/components/app-screen";
 import { DashboardSkeleton } from "@/components/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard-states";
 import { SectionCard } from "@/components/section-card";
+import { PreviewStripeSheet, stripeDemoEnabled } from "@/components/preview-stripe-sheet";
 import { StatusChip } from "@/components/status-chip";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,11 +28,13 @@ export default function StripeSetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const status = org.data?.stripe_connect_status ?? "none";
   const connected = status === "active";
 
   const connect = async () => {
+    if (stripeDemoEnabled) { setError(null); setNotice(null); setPreviewOpen(true); return; }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -96,11 +99,13 @@ export default function StripeSetup() {
 
           <View className="mb-6">
             <Button loading={busy} onPress={connect} className="w-full">
-              {connected ? "Manage Stripe account" : "Set up Stripe"}
+              {stripeDemoEnabled ? "Simulate Stripe setup" : connected ? "Manage Stripe account" : "Set up Stripe"}
             </Button>
           </View>
         </>
       )}
+      <PreviewStripeSheet open={previewOpen} onClose={() => setPreviewOpen(false)} kind="onboarding"
+        onComplete={() => setNotice("Simulation complete. No Stripe account was created or connected.")} />
     </AppScreen>
   );
 }

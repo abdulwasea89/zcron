@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Text } from "@/components/ui/text";
 import { AppScreen } from "@/components/app-screen";
 import { FloatingSheet } from "@/components/floating-sheet";
+import { PreviewStripeSheet, stripeDemoEnabled } from "@/components/preview-stripe-sheet";
 import { Alert, Badge, Button } from "@/components/ui";
 import { usePalette } from "@/hooks/use-palette";
 import { fonts } from "@/lib/theme";
@@ -36,6 +37,7 @@ export default function MembershipChangeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const pending = requests.data?.some((item) => item.status === "pending" || item.status === "offered");
 
@@ -65,6 +67,7 @@ export default function MembershipChangeScreen() {
   };
 
   const payUpgrade = async (request: ChangeRequest) => {
+    if (stripeDemoEnabled) { setError(null); setNotice(null); setPreviewOpen(true); return; }
     setBusy(true); setError(null); setNotice(null);
     try {
       const checkout = await api.post<{ payment_required: boolean; payment_id: string | null;
@@ -142,7 +145,7 @@ export default function MembershipChangeScreen() {
           {request.save_offer ? <Text type="body-sm" className="mt-2 text-foreground">{request.save_offer}</Text> : null}
           {request.decision_note ? <Text type="body-xs" className="mt-1 text-muted">Gym note: {request.decision_note}</Text> : null}
           {request.status === "payment_pending" ? (
-            <Button className="mt-3" loading={busy} disabled={busy} onPress={() => void payUpgrade(request)}>Pay difference · {money(request.amount_due, currency)}</Button>
+            <Button className="mt-3" loading={busy} disabled={busy} onPress={() => void payUpgrade(request)}>{stripeDemoEnabled ? "Simulate payment" : "Pay difference"} · {money(request.amount_due, currency)}</Button>
           ) : null}
           {request.status === "offered" ? (
             <View className="mt-3 flex-row gap-2">
@@ -202,6 +205,9 @@ export default function MembershipChangeScreen() {
       <Pressable disabled={busy || !!pending || !current} onPress={() => { setCancelReason(""); setCancelOpen(true); }} accessibilityRole="button" className="mb-4 flex-row items-center justify-center gap-1.5 py-3 active:opacity-60" style={{ opacity: pending || !current ? 0.4 : 1 }}>
         <Text type="body-sm" weight="semibold" className="text-danger">Cancel membership</Text>
       </Pressable>
+
+      <PreviewStripeSheet open={previewOpen} onClose={() => setPreviewOpen(false)} kind="payment"
+        onComplete={() => setNotice("Simulation complete. No payment was made and your plan has not changed.")} />
 
       {/* Confirm a plan change */}
       <FloatingSheet open={selectedPlan !== null} onClose={() => setSelectedPlan(null)} label="Change plan">

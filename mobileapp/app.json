@@ -29,6 +29,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/with-stripe-android-lint-fix",
       [
         "expo-splash-screen",
         {

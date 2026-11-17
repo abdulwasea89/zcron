@@ -14,3 +14,8 @@ dist/
 node_modules/
 .DS_Store
 /.aws
+/.agents/
+/.claude/
+/AGENTS.md
+/CLAUDE.md
+/DESIGN.md

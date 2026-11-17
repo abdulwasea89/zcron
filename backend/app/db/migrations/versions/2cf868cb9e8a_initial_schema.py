@@ -105,89 +105,6 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_organizations_id'), ['id'], unique=False)
         batch_op.create_index(batch_op.f('ix_organizations_org_code'), ['org_code'], unique=True)
 
-    op.create_table('payments',
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
-    sa.Column('id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('organization_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('member_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('subscription_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('plan_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('kind', sa.Enum('SAAS_SUBSCRIPTION', 'MEMBER_FEE', 'TRAINER_PAYOUT', name='paymentkind'), nullable=False),
-    sa.Column('method', sa.Enum('CARD', 'CASH', 'BANK_TRANSFER', 'MOBILE_WALLET', name='paymentmethod'), nullable=False),
-    sa.Column('status', sa.Enum('PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED', name='paymentstatus'), nullable=False),
-    sa.Column('amount', sa.Float(), nullable=False),
-    sa.Column('tax_amount', sa.Float(), nullable=False),
-    sa.Column('currency', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('stripe_payment_intent_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('stripe_charge_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('logged_by', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('note', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('refunded_amount', sa.Float(), nullable=False),
-    sa.Column('refunded_at', sa.DateTime(), nullable=True),
-    sa.Column('idempotency_key', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('receipt_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('paid_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['logged_by'], ['users.id'], ),
-    sa.ForeignKeyConstraint(['member_id'], ['organization_members.id'], ),
-    sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ),
-    sa.ForeignKeyConstraint(['plan_id'], ['membership_plans.id'], ),
-    sa.ForeignKeyConstraint(['receipt_id'], ['receipt_uploads.id'], ),
-    sa.ForeignKeyConstraint(['subscription_id'], ['subscriptions.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('payments', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_payments_id'), ['id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_payments_idempotency_key'), ['idempotency_key'], unique=False)
-        batch_op.create_index(batch_op.f('ix_payments_kind'), ['kind'], unique=False)
-        batch_op.create_index(batch_op.f('ix_payments_organization_id'), ['organization_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_payments_status'), ['status'], unique=False)
-        batch_op.create_index(batch_op.f('ix_payments_stripe_payment_intent_id'), ['stripe_payment_intent_id'], unique=False)
-
-    op.create_table('receipt_uploads',
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
-    sa.Column('id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('organization_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('member_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('plan_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('original_image_url', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('processed_image_url', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('ocr_raw', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('extracted_amount', sa.Float(), nullable=True),
-    sa.Column('extracted_date', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('extracted_payer', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('extracted_payee', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('extracted_txn_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('extracted_method', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('authenticity_score', sa.Float(), nullable=True),
-    sa.Column('perceptual_hash', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('is_duplicate', sa.Boolean(), nullable=False),
-    sa.Column('cross_validation_json', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('flags_json', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('confidence_score', sa.Float(), nullable=True),
-    sa.Column('status', sa.Enum('UPLOADED', 'PROCESSING', 'AUTO_APPROVED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'REVERSED', name='receiptstatus'), nullable=False),
-    sa.Column('auto_approved', sa.Boolean(), nullable=False),
-    sa.Column('spot_audit_selected', sa.Boolean(), nullable=False),
-    sa.Column('reviewed_by', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('review_action', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('review_reason', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.Column('reviewed_at', sa.DateTime(), nullable=True),
-    sa.Column('payment_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
-    sa.ForeignKeyConstraint(['member_id'], ['organization_members.id'], ),
-    sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ),
-    sa.ForeignKeyConstraint(['payment_id'], ['payments.id'], ),
-    sa.ForeignKeyConstraint(['plan_id'], ['membership_plans.id'], ),
-    sa.ForeignKeyConstraint(['reviewed_by'], ['users.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    with op.batch_alter_table('receipt_uploads', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_receipt_uploads_id'), ['id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_receipt_uploads_member_id'), ['member_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_receipt_uploads_organization_id'), ['organization_id'], unique=False)
-        batch_op.create_index(batch_op.f('ix_receipt_uploads_perceptual_hash'), ['perceptual_hash'], unique=False)
-        batch_op.create_index(batch_op.f('ix_receipt_uploads_status'), ['status'], unique=False)
-
     op.create_table('signup_attempts',
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.Column('updated_at', sa.DateTime(), nullable=False),
@@ -533,6 +450,92 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_subscriptions_member_id'), ['member_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_subscriptions_organization_id'), ['organization_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_subscriptions_status'), ['status'], unique=False)
+
+    op.create_table('receipt_uploads',
+    sa.Column('created_at', sa.DateTime(), nullable=False),
+    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+    sa.Column('organization_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+    sa.Column('member_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+    sa.Column('plan_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('original_image_url', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('processed_image_url', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('ocr_raw', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('extracted_amount', sa.Float(), nullable=True),
+    sa.Column('extracted_date', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('extracted_payer', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('extracted_payee', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('extracted_txn_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('extracted_method', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('authenticity_score', sa.Float(), nullable=True),
+    sa.Column('perceptual_hash', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('is_duplicate', sa.Boolean(), nullable=False),
+    sa.Column('cross_validation_json', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('flags_json', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('confidence_score', sa.Float(), nullable=True),
+    sa.Column('status', sa.Enum('UPLOADED', 'PROCESSING', 'AUTO_APPROVED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'REVERSED', name='receiptstatus'), nullable=False),
+    sa.Column('auto_approved', sa.Boolean(), nullable=False),
+    sa.Column('spot_audit_selected', sa.Boolean(), nullable=False),
+    sa.Column('reviewed_by', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('review_action', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('review_reason', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('reviewed_at', sa.DateTime(), nullable=True),
+    sa.Column('payment_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.ForeignKeyConstraint(['member_id'], ['organization_members.id'], ),
+    sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ),
+    *([sa.ForeignKeyConstraint(['payment_id'], ['payments.id'])] if op.get_bind().dialect.name == 'sqlite' else []),
+    sa.ForeignKeyConstraint(['plan_id'], ['membership_plans.id'], ),
+    sa.ForeignKeyConstraint(['reviewed_by'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    with op.batch_alter_table('receipt_uploads', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_receipt_uploads_id'), ['id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_receipt_uploads_member_id'), ['member_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_receipt_uploads_organization_id'), ['organization_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_receipt_uploads_perceptual_hash'), ['perceptual_hash'], unique=False)
+        batch_op.create_index(batch_op.f('ix_receipt_uploads_status'), ['status'], unique=False)
+
+    op.create_table('payments',
+    sa.Column('created_at', sa.DateTime(), nullable=False),
+    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+    sa.Column('organization_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+    sa.Column('member_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('subscription_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('plan_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('kind', sa.Enum('SAAS_SUBSCRIPTION', 'MEMBER_FEE', 'TRAINER_PAYOUT', name='paymentkind'), nullable=False),
+    sa.Column('method', sa.Enum('CARD', 'CASH', 'BANK_TRANSFER', 'MOBILE_WALLET', name='paymentmethod'), nullable=False),
+    sa.Column('status', sa.Enum('PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED', name='paymentstatus'), nullable=False),
+    sa.Column('amount', sa.Float(), nullable=False),
+    sa.Column('tax_amount', sa.Float(), nullable=False),
+    sa.Column('currency', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+    sa.Column('stripe_payment_intent_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('stripe_charge_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('logged_by', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('note', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('refunded_amount', sa.Float(), nullable=False),
+    sa.Column('refunded_at', sa.DateTime(), nullable=True),
+    sa.Column('idempotency_key', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('receipt_id', sqlmodel.sql.sqltypes.AutoString(), nullable=True),
+    sa.Column('paid_at', sa.DateTime(), nullable=True),
+    sa.ForeignKeyConstraint(['logged_by'], ['users.id'], ),
+    sa.ForeignKeyConstraint(['member_id'], ['organization_members.id'], ),
+    sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ),
+    sa.ForeignKeyConstraint(['plan_id'], ['membership_plans.id'], ),
+    sa.ForeignKeyConstraint(['receipt_id'], ['receipt_uploads.id'], ),
+    sa.ForeignKeyConstraint(['subscription_id'], ['subscriptions.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    with op.batch_alter_table('payments', schema=None) as batch_op:
+        batch_op.create_index(batch_op.f('ix_payments_id'), ['id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_payments_idempotency_key'), ['idempotency_key'], unique=False)
+        batch_op.create_index(batch_op.f('ix_payments_kind'), ['kind'], unique=False)
+        batch_op.create_index(batch_op.f('ix_payments_organization_id'), ['organization_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_payments_status'), ['status'], unique=False)
+        batch_op.create_index(batch_op.f('ix_payments_stripe_payment_intent_id'), ['stripe_payment_intent_id'], unique=False)
+
+    if op.get_bind().dialect.name == 'postgresql':
+        op.create_foreign_key('fk_receipt_uploads_payment_id', 'receipt_uploads', 'payments', ['payment_id'], ['id'])
 
     op.create_table('tasks',
     sa.Column('created_at', sa.DateTime(), nullable=False),
