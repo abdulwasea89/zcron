@@ -49,7 +49,12 @@ class RateLimiter:
         self._redis = None
         if aioredis is not None:
             try:
-                self._redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+                self._redis = aioredis.from_url(
+                    settings.redis_url,
+                    decode_responses=True,
+                    socket_connect_timeout=2,
+                    socket_timeout=2,
+                )
             except Exception:
                 # No Redis reachable at startup; fall through to the in-process
                 # window so rate limiting still applies rather than 500-ing.

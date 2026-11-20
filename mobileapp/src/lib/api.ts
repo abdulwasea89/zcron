@@ -25,18 +25,54 @@ interface RequestOptions {
 
 const RETRY_DELAYS_MS = [600, 1600];
 
+/** A cold serverless function plus a sleeping database can take ~20s once. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+class RequestTimeoutError extends Error {
+  constructor() {
+    super("The server is taking too long to respond. Please try again.");
+  }
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted) throw new RequestTimeoutError();
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
   let attempt = 0;
   for (;;) {
     try {
-      return await fetch(url, init);
+      return await fetchWithTimeout(url, init);
     } catch (err) {
-      if (attempt >= RETRY_DELAYS_MS.length) throw err;
+      // A timeout means the server is busy, not that the network dropped:
+      // retrying would only queue another slow request behind the first.
+      if (err instanceof RequestTimeoutError || attempt >= RETRY_DELAYS_MS.length) throw err;
       const delay = RETRY_DELAYS_MS[attempt];
       attempt += 1;
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
+}
+
+/**
+ * Wake the backend ahead of the first real request. The hosted API and its
+ * database sleep when idle, and waking them takes many seconds. Calling this at
+ * launch lets that happen while the user is still typing their credentials.
+ * Failures are ignored: it is only an optimisation.
+ */
+export function warmBackend(): void {
+  fetchWithTimeout(`${BASE_URL}/health/ready`, { method: "GET", headers: { "ngrok-skip-browser-warning": "true" } }).catch(
+    () => undefined,
+  );
 }
 
 export async function refreshTokens(): Promise<boolean> {

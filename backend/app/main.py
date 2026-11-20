@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1.router import api_router
+from app.api.v1.router import register_v1
 from app.agent.checkpointer import close_checkpointer
 from app.core.config import settings
 from app.core.console_logging import configure_console_logging
@@ -63,7 +63,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(api_router, prefix=settings.api_v1_prefix)
+register_v1(app, settings.api_v1_prefix)
 
 
 @app.get("/", include_in_schema=False)
@@ -84,3 +84,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "app": settings.app_name, "env": settings.app_env}
+
+
+@app.get("/health/ready", tags=["health"])
+async def health_ready() -> dict[str, str]:
+    """Warm-up probe: boots the function and wakes the database.
+
+    Serverless cold starts and a sleeping Neon compute cost many seconds on
+    the first real request. Clients call this at launch, while the user is
+    still typing, so sign-in finds both already warm. No tenant data is read.
+    """
+
+    from sqlalchemy import text
+
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1"))
+    return {"status": "ok"}

@@ -22,7 +22,7 @@ import { StripeProvider } from "@stripe/stripe-react-native";
 import { useAuthStore } from "@/stores/auth-store";
 import { toOrgSummary, useOrgStore } from "@/stores/org-store";
 import { useNotificationStore } from "@/stores/notification-store";
-import { api } from "@/lib/api";
+import { api, warmBackend } from "@/lib/api";
 import { restartRealtime, stopRealtime } from "@/lib/realtime";
 import { cleanupStaleKeys } from "@/lib/idempotency";
 import { BlurTargetProvider } from "@/components/blur-target";
@@ -83,6 +83,11 @@ export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(palette.background);
   }, [palette.background]);
+
+  // Wake the hosted API and database while the splash / login screen is up.
+  useEffect(() => {
+    warmBackend();
+  }, []);
 
   useEffect(() => {
     if (isHydrated && !isLoading && (fontsLoaded || fontError)) {

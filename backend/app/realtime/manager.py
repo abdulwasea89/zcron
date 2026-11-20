@@ -44,7 +44,7 @@ class ConnectionManager:
 
     async def start(self) -> None:
         if self._redis is None:
-            self._redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+            self._redis = aioredis.from_url(settings.redis_url, decode_responses=True, socket_connect_timeout=2)
         if self._listener is None:
             self._listener = asyncio.create_task(self._listen())
 
@@ -85,7 +85,7 @@ class ConnectionManager:
     async def _publish(self, org_id: str, event: dict, user_id: str | None = None) -> None:
         try:
             if self._redis is None:
-                self._redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+                self._redis = aioredis.from_url(settings.redis_url, decode_responses=True, socket_connect_timeout=2)
             await asyncio.wait_for(self._redis.publish(self._channel, json.dumps({
                 "source": self._source, "organization_id": org_id,
                 "user_id": user_id, "event": event,

@@ -22,7 +22,9 @@ from app.db.rls import set_rls_context
 if settings.is_sqlite:
     _connect_args: dict = {"check_same_thread": False}
 else:
-    _connect_args = {"ssl": settings.database_ssl_mode}
+    # asyncpg's default connect timeout is 60s; a sleeping or unreachable
+    # database must fail fast instead of freezing every request behind it.
+    _connect_args = {"ssl": settings.database_ssl_mode, "timeout": 15}
 
 engine = create_async_engine(
     settings.database_url,

@@ -6,7 +6,7 @@ read. Every domain module is mounted here.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, FastAPI
 
 from app.api.v1.routes import (
     analytics,
@@ -56,7 +56,25 @@ from app.api.v1.routes import (
     ws,
 )
 
-api_router = APIRouter()
+# Sub-routers are collected, then mounted straight onto the app. Nesting them in
+# an intermediate ``APIRouter`` made FastAPI rebuild every route (dependency
+# graph + Pydantic response models) twice, which was ~1.7s of every cold start.
+_mounts: list[tuple[APIRouter, dict]] = []
+
+
+class _Collector:
+    def include_router(self, router: APIRouter, **kwargs) -> None:
+        _mounts.append((router, kwargs))
+
+
+api_router = _Collector()
+
+
+def register_v1(app: FastAPI, prefix: str) -> None:
+    """Mount every domain router under ``prefix`` with a single route copy."""
+
+    for router, kwargs in _mounts:
+        app.include_router(router, **{**kwargs, "prefix": prefix + kwargs.get("prefix", "")})
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(industries.router, tags=["industries"])
 api_router.include_router(organizations.router, prefix="/organizations", tags=["organizations"])
