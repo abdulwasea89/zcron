@@ -37,6 +37,13 @@
 | `200` | Successful Response | [`ReferralProgramOut`](#referralprogramout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## PUT `/api/v1/referrals/program`
 
 **Update Program**
@@ -71,6 +78,16 @@
 | `200` | Successful Response | [`ReferralProgramOut`](#referralprogramout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer.; Referral codes require open or approved member enrollment. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## GET `/api/v1/referrals`
 
 **Admin Overview**
@@ -94,6 +111,13 @@
 | `200` | Successful Response | [`ReferralAdminOverview`](#referraladminoverview) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/referrals/me`
 
 **Member Overview**
@@ -115,6 +139,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberReferralOverview`](#memberreferraloverview) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Insufficient role; No access to organization |
+| `404` | Member profile not found. |
 
 ## POST `/api/v1/referrals/rewards/{reward_id}/fulfill`
 
@@ -148,6 +180,17 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`ReferralRewardOut`](#referralrewardout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Referral reward not found. |
+| `409` | Referral reward has already been fulfilled.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
 
 ---
 

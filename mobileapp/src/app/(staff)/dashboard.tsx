@@ -26,6 +26,7 @@ import type {
   ShiftOut,
   TaskOut,
 } from "@/types/api";
+import { userMessage } from "@/lib/errors";
 
 export default function Screen_dashboard() {
   // Front desk can review receipts and check members in; trainers can't
@@ -222,7 +223,7 @@ function ShiftCard({ shift, onChanged }: { shift: ShiftOut | null; onChanged: ()
       }
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(userMessage(err, "Something went wrong."));
     } finally {
       setBusy(false);
     }

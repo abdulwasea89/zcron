@@ -26,6 +26,7 @@ import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/com
 import { api, ApiError } from "@/lib/api";
 import { fmtDate, money, statusTone, titleCase } from "@/lib/format";
 import type { PaymentOut } from "@/lib/types";
+import { userMessage } from "@/lib/errors";
 
 type StripeDispute = {
   id: string;
@@ -480,7 +481,7 @@ function DisputeEvidenceForm({ dispute, onDone }: { dispute: StripeDispute; onDo
       setFileName(uploaded.filename);
       toast.success("Evidence file attached to this draft.");
     } catch (cause) {
-      const message = cause instanceof ApiError ? cause.message : "Could not upload the evidence file.";
+      const message = userMessage(cause, "Could not upload the evidence file.");
       setError(message);
       toast.error(message);
     } finally {
@@ -497,7 +498,7 @@ function DisputeEvidenceForm({ dispute, onDone }: { dispute: StripeDispute; onDo
       toast.success(submitNow ? "Evidence submitted to Stripe." : "Evidence saved to Stripe. Review and submit it before the deadline.");
       onDone();
     } catch (cause) {
-      const message = cause instanceof ApiError ? cause.message : "Could not save dispute evidence.";
+      const message = userMessage(cause, "Could not save dispute evidence.");
       setError(message);
       toast.error(message);
     } finally {

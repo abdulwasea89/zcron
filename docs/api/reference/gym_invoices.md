@@ -37,6 +37,13 @@
 | `200` | Successful Response | [`GymInvoiceOut`](#gyminvoiceout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/gym-invoices`
 
 **Create Invoice**
@@ -61,6 +68,15 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`GymInvoiceOut`](#gyminvoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Gym member not found. |
+| `422` | Currency must be a three-letter code.; Due date must be today or later. |
 
 ## POST `/api/v1/gym-invoices/{invoice_id}/send`
 
@@ -90,6 +106,15 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`GymInvoiceOut`](#gyminvoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Invoice not found.; Invoice recipient not found. |
+| `409` | Only draft invoices can be sent. |
 
 ## POST `/api/v1/gym-invoices/{invoice_id}/payments`
 
@@ -123,6 +148,17 @@
 | `200` | Successful Response | [`GymInvoiceOut`](#gyminvoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Invoice not found. |
+| `409` | Invoice is not open for payment.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body.; Payment must not exceed the balance due.; Unsupported payment method. |
+
 ## POST `/api/v1/gym-invoices/{invoice_id}/void`
 
 **Void Invoice**
@@ -153,6 +189,15 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`GymInvoiceOut`](#gyminvoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Invoice not found. |
+| `409` | Only unpaid draft or sent invoices can be voided. |
 
 ---
 

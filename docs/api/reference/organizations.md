@@ -51,6 +51,17 @@
 | `200` | Successful Response | [`CheckoutSessionOut`](#checkoutsessionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only the workspace owner can complete setup.; Verify your email before continuing. |
+| `409` | Workspace setup is already complete. |
+| `422` | Contact sales to set up Enterprise billing.; This plan requires a custom contract. |
+| `502` | Stripe did not return a checkout URL. |
+| `503` | Stripe SDK is unavailable on the server. Install the backend Stripe dependency and restart the API.; Stripe test mode is not configured. Set the platform STRIPE_SECRET_KEY before continuing. |
+
 ## POST `/api/v1/organizations/onboarding/confirm`
 
 **Onboarding Confirm**
@@ -63,7 +74,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/integrations/stripe_client.py:171` — `StripePlatform.retrieve_checkout_session`
 
 **Request body** (`application/json`): [`CheckoutConfirmIn`](#checkoutconfirmin)
@@ -74,6 +85,15 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`OrganizationOut`](#organizationout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Checkout session does not match this workspace. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Stripe has not confirmed the subscription payment. |
+| `403` | No access to organization |
 
 ## POST `/api/v1/organizations/register`
 
@@ -104,6 +124,17 @@ never an email from the request body.
 | `200` | Successful Response | [`RegisterGymResponse`](#registergymresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | SaaS payment failed. Please retry. |
+| `403` | Sign in as this owner to register the gym.; Verify your email before registering a gym. |
+| `422` | Contact sales to set up an Enterprise workspace. |
+| `500` | Could not generate unique org code. |
+| `503` | Workspace billing is not available right now. Please try again later. |
+
 ## POST `/api/v1/organizations/create`
 
 **Create Organization**
@@ -130,6 +161,15 @@ Existing authenticated user creates another gym.
 | `200` | Successful Response | [`RegisterGymResponse`](#registergymresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Verify your email before registering a gym. |
+| `422` | Contact sales to set up an Enterprise workspace. |
+| `500` | Could not generate unique org code. |
+
 ## GET `/api/v1/organizations/me`
 
 **Get My Org**
@@ -146,6 +186,13 @@ Existing authenticated user creates another gym.
 | --- | --- | --- |
 | `200` | Successful Response | [`OrganizationOut`](#organizationout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
 
 ## GET `/api/v1/organizations/me/industry`
 
@@ -173,6 +220,13 @@ another industry's data — public metadata only, keyed by the org's industry.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## GET `/api/v1/organizations/me/checklist`
 
 **Get Checklist**
@@ -193,6 +247,13 @@ another industry's data — public metadata only, keyed by the org's industry.
 | --- | --- | --- |
 | `200` | Successful Response | [`SetupChecklist`](#setupchecklist) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
 
 ## POST `/api/v1/organizations/me/connect`
 
@@ -216,6 +277,13 @@ another industry's data — public metadata only, keyed by the org's industry.
 | --- | --- | --- |
 | `200` | Successful Response | [`ConnectOnboardingOut`](#connectonboardingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/organizations/me/connect/complete`
 
@@ -242,6 +310,13 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## PATCH `/api/v1/organizations/me/enrollment`
 
 **Set Enrollment**
@@ -266,6 +341,13 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## PATCH `/api/v1/organizations/me/name`
 
@@ -294,6 +376,13 @@ Rename the gym (owner/manager, Section 4.4).
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## PATCH `/api/v1/organizations/me/gym-status`
 
 **Set Gym Status**
@@ -318,6 +407,13 @@ Rename the gym (owner/manager, Section 4.4).
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/organizations/me/rotate-code`
 
@@ -344,6 +440,14 @@ Rotate the org code (web-only, owner). Revokes member sessions (Section 7.5).
 | `200` | Successful Response | [`OrgCodeRotateOut`](#orgcoderotateout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `500` | Could not generate unique org code. |
+
 ## GET `/api/v1/organizations/me/invoice-settings`
 
 **Get Invoice Settings**
@@ -367,6 +471,13 @@ The org's B2B invoice template (office vertical; blank for gym/academy).
 | --- | --- | --- |
 | `200` | Successful Response | [`InvoiceSettings`](#invoicesettings) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
 
 ## PUT `/api/v1/organizations/me/invoice-settings`
 
@@ -394,6 +505,14 @@ Persist the invoice template. Owner-only; flips the 'invoices' checklist step.
 | --- | --- | --- |
 | `200` | Successful Response | [`InvoiceSettings`](#invoicesettings) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | Nothing to update. |
 
 ---
 

@@ -4,7 +4,11 @@ The reference is derived from the code, never hand-written, so it cannot drift:
 
 * method, path, summary, parameters and schemas come from the OpenAPI document;
 * required auth, role and capability come from each route's dependency graph;
-* ``file:line`` references come from the handler and the services it calls.
+* ``file:line`` references come from the handler and the services it calls;
+* error responses come from the ``HTTPException``s the handler and the code it
+  calls can raise (two calls deep), plus the auth and permission dependencies;
+* when a handler has no docstring, the description is taken from the docstring
+  of the service function it delegates to, and labelled as such.
 
 Run from ``backend/``::
 
@@ -30,7 +34,7 @@ OUT = REPO / "docs" / "api" / "reference"
 sys.path.insert(0, str(BACKEND))
 os.environ.setdefault("USE_CLOUD_DB", "no")
 
-from fastapi.routing import APIRoute, APIWebSocketRoute  # noqa: E402
+from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts  # noqa: E402
 
 from app.main import app  # noqa: E402
 
@@ -203,6 +207,133 @@ def service_refs(endpoint) -> list[str]:
     return [f"`{ref}` — `{name}`" for ref, name in sorted(refs.items())]
 
 
+# -------------------------------------------------------------- error codes
+_STATUS_NAME = re.compile(r"HTTP_(\d{3})_")
+
+
+def _resolve(module, func):
+    """The app function a call expression refers to, or None."""
+
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+        holder = getattr(module, func.value.id, None)
+        return getattr(holder, func.attr, None) if holder is not None else None
+    if isinstance(func, ast.Name):
+        return getattr(module, func.id, None)
+    return None
+
+
+def _status_of(node) -> int | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, int):
+        return node.value
+    if isinstance(node, ast.Attribute):
+        match = _STATUS_NAME.match(node.attr)
+        return int(match.group(1)) if match else None
+    return None
+
+
+def _detail_of(node, module=None) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name) and module is not None:  # a module-level message constant
+        value = getattr(module, node.id, None)
+        return value if isinstance(value, str) else None
+    if isinstance(node, ast.JoinedStr):  # f-string: keep the text, mark the gaps
+        return "".join(v.value if isinstance(v, ast.Constant) else "…" for v in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):  # "a " "b" split over lines
+        left, right = _detail_of(node.left, module), _detail_of(node.right, module)
+        return (left or "") + (right or "") if left or right else None
+    return None
+
+
+_RAISES_CACHE: dict[object, dict[int, set[str]]] = {}
+
+
+def raised_errors(fn, depth: int = 2) -> dict[int, set[str]]:
+    """Status codes (and literal messages) ``fn`` and the app code it calls can raise."""
+
+    key = (fn, depth)
+    if key in _RAISES_CACHE:
+        return _RAISES_CACHE[key]
+    found: dict[int, set[str]] = defaultdict(set)
+    _RAISES_CACHE[key] = found  # guards recursion
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+        file = rel(inspect.getsourcefile(fn))
+    except (OSError, TypeError, SyntaxError):
+        return found
+    if not file.startswith("backend/app/"):
+        return found
+    module = inspect.getmodule(fn)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        if name == "HTTPException":
+            code_node = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "status_code"), None)
+            detail_node = node.args[1] if len(node.args) > 1 else next((k.value for k in node.keywords if k.arg == "detail"), None)
+            code = _status_of(code_node)
+            if code:
+                detail = _detail_of(detail_node, module) if detail_node is not None else None
+                found[code]  # record the code even when the message is dynamic
+                if detail:
+                    found[code].add(detail.strip())
+            continue
+        if depth <= 0:
+            continue
+        target = _resolve(module, node.func)
+        if target is None or not callable(target) or isinstance(target, type):
+            continue
+        try:
+            path = rel(inspect.getsourcefile(target))
+        except (OSError, TypeError):
+            continue
+        if path.startswith("backend/app/") and "/api/deps" not in path:
+            for code, details in raised_errors(target, depth - 1).items():
+                found[code] |= details
+    return found
+
+
+def auth_errors(info: dict) -> dict[int, set[str]]:
+    errors: dict[int, set[str]] = defaultdict(set)
+    if not info["auth"].startswith(("No access token", "Public route")):
+        errors[401].add("Missing, invalid or expired access token, or the session was revoked")
+    if "X-Organization-Id" in info["auth"]:
+        errors[403].add("No access to organization")
+    if info["roles"]:
+        errors[403].add("Insufficient role")
+    if info["capability"]:
+        errors[403].add("This action is not permitted for your role.")
+    if info["writable"]:
+        errors[403].add("The gym's subscription is past due; the account is read-only.")
+    return errors
+
+
+def delegated_doc(endpoint) -> tuple[str, str] | None:
+    """First paragraph of the docstring of the service the handler delegates to."""
+
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(endpoint)))
+    except (OSError, TypeError, SyntaxError):
+        return None
+    module = inspect.getmodule(endpoint)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        target = _resolve(module, node.func)
+        if target is None or not callable(target) or isinstance(target, type):
+            continue
+        try:
+            path = rel(inspect.getsourcefile(target))
+        except (OSError, TypeError):
+            continue
+        if not path.startswith("backend/app/services/"):
+            continue
+        doc = inspect.getdoc(target)
+        if doc:
+            return f"{target.__module__.rsplit('.', 1)[-1]}.{target.__name__}", doc.strip().split("\n\n")[0]
+    return None
+
+
 # --------------------------------------------------------------------- render
 def param_rows(op: dict, used: set[str]) -> list[str]:
     rows = []
@@ -250,6 +381,11 @@ def render_endpoint(route: APIRoute, method: str, used: set[str]) -> list[str]:
     doc = inspect.getdoc(route.endpoint)
     if doc:
         out += [doc.strip(), ""]
+    else:
+        delegated = delegated_doc(route.endpoint)
+        if delegated:
+            source, text = delegated
+            out += [f"{text} _(from `{source}`)_", ""]
 
     out += ["| | |", "| --- | --- |", f"| Authentication | {info['auth']} |"]
     if info["roles"]:
@@ -288,6 +424,20 @@ def render_endpoint(route: APIRoute, method: str, used: set[str]) -> list[str]:
         for code, desc, schema in responses:
             out.append(f"| `{code}` | {desc.replace('|', chr(92) + '|')} | {type_of(schema, used) if schema else ''} |")
         out.append("")
+    errors = auth_errors(info)
+    for code, details in raised_errors(route.endpoint).items():
+        errors[code] |= details
+    if errors:
+        out += [
+            "**Errors** (body: `{\"detail\": \"…\"}`)",
+            "",
+            "| Status | When |",
+            "| --- | --- |",
+        ]
+        for code in sorted(errors):
+            when = "; ".join(sorted(errors[code])) or "See message"
+            out.append(f"| `{code}` | {when.replace('|', chr(92) + '|')} |")
+        out.append("")
     return out
 
 
@@ -298,18 +448,47 @@ def group_name(route) -> str:
         return "misc"
 
 
+class _MountedRoute:
+    """A route as mounted: its original object, but with the full prefixed path."""
+
+    def __init__(self, route, path: str) -> None:
+        self._route = route
+        self.path = path
+
+    def __getattr__(self, name):
+        return getattr(self._route, name)
+
+
+def mounted_routes():
+    """Every route with its effective path.
+
+    FastAPI >= 0.165 keeps included routers as wrappers, so ``app.routes`` no
+    longer lists their routes; ``iter_route_contexts`` resolves them.
+    """
+
+    for ctx in iter_route_contexts(app.routes):
+        yield _MountedRoute(ctx.original_route, ctx.path)
+
+
 def build() -> None:
+    groups: dict[str, list[APIRoute]] = defaultdict(list)
+    sockets: list[APIWebSocketRoute] = []
+    for route in mounted_routes():
+        if isinstance(route._route, APIRoute) and route.include_in_schema:
+            groups[group_name(route)].append(route)
+        elif isinstance(route._route, APIWebSocketRoute):
+            sockets.append(route)
+
+    # Refuse to replace the reference with a partial one: every operation in the
+    # OpenAPI document must have been found as a route.
+    expected = sum(1 for ops in SPEC["paths"].values() for m in ops if m.upper() in HTTP_ORDER)
+    found = sum(len(r.methods - {"HEAD", "OPTIONS"}) for rs in groups.values() for r in rs)
+    if found != expected:
+        sys.exit(f"error: found {found} routes but the OpenAPI document has {expected}; not writing docs")
+
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.md"):
         old.unlink()
-
-    groups: dict[str, list[APIRoute]] = defaultdict(list)
-    sockets: list[APIWebSocketRoute] = []
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.include_in_schema:
-            groups[group_name(route)].append(route)
-        elif isinstance(route, APIWebSocketRoute):
-            sockets.append(route)
 
     index_rows = []
     total = 0

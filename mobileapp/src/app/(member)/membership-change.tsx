@@ -9,8 +9,9 @@ import { Alert, Badge, Button } from "@/components/ui";
 import { usePalette } from "@/hooks/use-palette";
 import { fonts } from "@/lib/theme";
 import { useGet } from "@/hooks/use-api";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useStripe } from "@stripe/stripe-react-native";
+import { userMessage } from "@/lib/errors";
 
 type PlanOption = { id: string; name: string; price: number; currency: string; billing_type: string };
 type ChangeRequest = {
@@ -51,7 +52,7 @@ export default function MembershipChangeScreen() {
       setNotice("Request sent. Your current membership remains in place while the gym reviews it.");
       requests.refetch();
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "Could not send the request.");
+      setError(userMessage(e, "Could not send the request."));
     } finally { setBusy(false); }
   };
 
@@ -62,7 +63,7 @@ export default function MembershipChangeScreen() {
       setNotice(accept ? "Pause accepted. Your membership is now paused." : "Pause declined. Your cancellation is complete.");
       requests.refetch(); options.refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not respond to the offer.");
+      setError(userMessage(e, "Could not respond to the offer."));
     } finally { setBusy(false); }
   };
 
@@ -90,7 +91,7 @@ export default function MembershipChangeScreen() {
       setNotice("Payment confirmed. Your new plan is active.");
       await Promise.all([requests.refetch(), options.refetch()]);
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "Could not complete the upgrade payment.");
+      setError(userMessage(e, "Could not complete the upgrade payment."));
     } finally { setBusy(false); }
   };
 

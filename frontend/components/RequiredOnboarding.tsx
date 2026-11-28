@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { Alert, Button, Input, Select } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { collectErrors, CNIC_RE, NAME_RE, PHONE_RE } from "@/lib/validation/shared";
+import { userMessage } from "@/lib/errors";
 
 type Checkout = { checkout_url: string; session_id: string };
 type OnboardingDefaults = {
@@ -109,7 +110,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
       })
       .catch((err) => {
         if (!stopped) {
-          setError(err instanceof ApiError ? err.message : "Stripe has not confirmed the payment yet.");
+          setError(userMessage(err, "Stripe has not confirmed the payment yet."));
           setNotice("If you just paid, wait a moment and verify again. Your workspace stays locked until Stripe confirms it.");
         }
       })
@@ -153,7 +154,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
       });
       window.location.assign(result.checkout_url);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not open secure checkout.");
+      setError(userMessage(err, "Could not open secure checkout."));
       setBusy(false);
     }
   }
@@ -165,7 +166,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
       await api.post("/organizations/onboarding/confirm", { session_id: checkoutSession });
       window.location.replace("/app");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Stripe has not confirmed the payment yet.");
+      setError(userMessage(err, "Stripe has not confirmed the payment yet."));
     } finally { setBusy(false); }
   }
 

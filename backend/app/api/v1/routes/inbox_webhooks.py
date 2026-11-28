@@ -9,6 +9,7 @@ import json
 import re
 import time
 import xml.etree.ElementTree as ET
+from urllib.parse import quote
 from datetime import timedelta
 from email.utils import parseaddr
 from urllib.parse import parse_qsl
@@ -543,7 +544,8 @@ async def resend_inbound(org_id: str, request: Request, session: AsyncSession = 
     if not body and email_id and credentials.get("resend_api_key"):
         try:
             async with httpx.AsyncClient(timeout=12) as client:
-                response = await client.get(f"https://api.resend.com/emails/receiving/{email_id}", headers={"Authorization": f"Bearer {credentials['resend_api_key']}"})
+                # email_id comes from the webhook body: encode it so "../" can't reach another endpoint.
+                response = await client.get(f"https://api.resend.com/emails/receiving/{quote(email_id, safe='')}", headers={"Authorization": f"Bearer {credentials['resend_api_key']}"})
             response.raise_for_status()
             received = response.json()
             body = str(received.get("text") or "").strip()

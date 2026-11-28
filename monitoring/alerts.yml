@@ -1,0 +1,81 @@
+# Prometheus alert rules for Acron.
+#
+# These rely only on signals that exist today:
+#   - blackbox_exporter HTTP probes (job="acron-probe") against
+#       https://<APP_DOMAIN>/login
+#       https://<API_DOMAIN>/health/ready   (also wakes and checks the database)
+#   - node_exporter, with the textfile collector reading BACKUP_DIR, which picks
+#     up acron_backup.prom written by backups/backup_db.sh
+#
+# The backend does not export application metrics (latency histograms, queue
+# depth) yet; the "planned" alerts in README.md need those first.
+
+groups:
+  - name: acron-availability
+    rules:
+      - alert: AcronEndpointDown
+        expr: probe_success{job="acron-probe"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} is down"
+          description: "The health probe has failed for 2 minutes. Check `deploy/deploy.sh status` and the backend logs."
+
+      - alert: AcronEndpointErrors
+        expr: probe_http_status_code{job="acron-probe"} >= 500
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} returns HTTP {{ $value }}"
+          description: "Server errors for 5 minutes. Likely the database, Redis or a bad deploy."
+
+      - alert: AcronSlowResponses
+        expr: probe_duration_seconds{job="acron-probe"} > 3
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} is slow ({{ $value | humanizeDuration }})"
+          description: "Health checks have taken over 3 seconds for 10 minutes."
+
+  - name: acron-tls
+    rules:
+      - alert: AcronCertificateExpiresSoon
+        expr: (probe_ssl_earliest_cert_expiry{job="acron-probe"} - time()) / 86400 < 14
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in {{ $value | humanize }} days"
+          description: "Automatic renewal should have run by now. Check the certbot container logs."
+
+      - alert: AcronCertificateExpiresVerySoon
+        expr: (probe_ssl_earliest_cert_expiry{job="acron-probe"} - time()) / 86400 < 3
+        labels: { severity: critical }
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in {{ $value | humanize }} days"
+
+  - name: acron-backups
+    rules:
+      - alert: AcronBackupStale
+        expr: time() - acron_backup_last_success_timestamp_seconds > 26 * 3600
+        labels: { severity: critical }
+        annotations:
+          summary: "No successful database backup for {{ $value | humanizeDuration }}"
+          description: "backups/backup_db.sh has not succeeded in over a day. Check its cron log."
+
+      - alert: AcronBackupMetricMissing
+        expr: absent(acron_backup_last_success_timestamp_seconds)
+        for: 30h
+        labels: { severity: warning }
+        annotations:
+          summary: "Backup status is not being reported"
+          description: "Either backups never ran on this host or node_exporter is not reading BACKUP_DIR."
+
+  - name: acron-host
+    rules:
+      - alert: AcronDiskAlmostFull
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.10
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} has under 10% free"
+          description: "The database and backups stop working when the disk fills."

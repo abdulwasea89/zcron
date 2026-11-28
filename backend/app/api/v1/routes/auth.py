@@ -70,6 +70,8 @@ async def get_profile(
     ctx: TenantContext = Depends(get_tenant),
     session: AsyncSession = Depends(get_session),
 ):
+    """The signed-in user's profile in the current gym: name, contact details and, for owners and managers, daily-brief email preferences."""
+
     user = await session.get(User, ctx.user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -113,6 +115,12 @@ async def update_profile(
     ctx: TenantContext = Depends(get_tenant),
     session: AsyncSession = Depends(get_session),
 ):
+    """Update the signed-in user's own profile. Only fields present in the body change.
+
+    Daily-brief settings (email, time, days, interval) are limited to owners and
+    managers; changes to them are recorded in the audit log.
+    """
+
     user = await session.get(User, ctx.user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -207,6 +215,8 @@ async def verify_email(data: EmailVerifyRequest, session: AsyncSession = Depends
 
 @router.post("/resend-code", response_model=Message)
 async def resend_code(data: ResendCodeRequest, session: AsyncSession = Depends(get_session)):
+    """Send a new email verification code. Always answers the same way, so it can't reveal whether an account exists."""
+
     await auth_service.resend_email_code(session, data.email)
     return Message(message="If the account exists, a code was sent.")
 
@@ -272,6 +282,14 @@ async def magic_link_verify(
 
 @router.post("/refresh", response_model=LoginResponse)
 async def refresh(data: RefreshRequest, session: AsyncSession = Depends(get_session)):
+    """Issue a new access token and a new refresh token (rotation).
+
+    Store the returned refresh token; the one you sent stops working. If several
+    requests refresh with the same token at once, they all get the same new one
+    (30-second grace). Sending an older, already-replaced token revokes the
+    whole session, because it means the token was copied.
+    """
+
     return await auth_service.refresh_tokens(session, refresh_token=data.refresh_token)
 
 
@@ -279,6 +297,8 @@ async def refresh(data: RefreshRequest, session: AsyncSession = Depends(get_sess
 async def password_reset_request(
     data: PasswordResetRequest, session: AsyncSession = Depends(get_session)
 ):
+    """Email a password-reset link. Always answers the same way, so it can't reveal whether an account exists."""
+
     await auth_service.request_password_reset(session, data.email)
     return Message(message="If the account exists, a reset link was sent.")
 
@@ -287,6 +307,8 @@ async def password_reset_request(
 async def password_reset_confirm(
     data: PasswordResetConfirm, session: AsyncSession = Depends(get_session)
 ):
+    """Set a new password using the token from the reset email. The new password must meet the password policy."""
+
     await auth_service.confirm_password_reset(
         session, email=data.email, token=data.token, new_password=data.new_password
     )
@@ -299,6 +321,8 @@ async def list_sessions(
     session: AsyncSession = Depends(get_session),
     request: Request = None,
 ):
+    """The signed-in user's sign-in sessions (device, OS, IP, last activity), with the current one marked."""
+
     sessions = await auth_service.list_sessions(session, user_id=user.id)
     current_session_id = _session_id_from_request(request)
     return [
@@ -321,6 +345,8 @@ async def revoke_session(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
+    """Sign out one of the user's own sessions, for example a lost phone. Its tokens stop working immediately."""
+
     await auth_service.revoke_session(session, user_id=user.id, session_id=session_id)
     return Message(message="Session revoked.")
 
@@ -363,6 +389,8 @@ async def websocket_ticket(
     request: Request,
     tenant: TenantContext = Depends(get_tenant),
 ):
+    """A short-lived, single-purpose ticket for opening the realtime WebSocket (`/api/v1/ws`); send it as the first message."""
+
     session_id = _session_id_from_request(request)
     if not session_id:
         raise HTTPException(status_code=401, detail="Refresh your session before connecting.")
@@ -379,6 +407,8 @@ async def websocket_ticket(
 # --------------------------------------------------------------------- MFA
 @router.get("/mfa", response_model=MfaStatus)
 async def mfa_status(user: User = Depends(get_current_user)):
+    """Whether two-factor authentication (TOTP) is enabled for the signed-in user."""
+
     return MfaStatus(mfa_enabled=user.mfa_enabled)
 
 

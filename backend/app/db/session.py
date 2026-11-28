@@ -107,6 +107,10 @@ def _upgrade_sqlite_late_migration_columns(connection) -> None:
             "case_outcome": "VARCHAR",
         },
         "trainer_session_logs": {"package_id": "VARCHAR"},
+        "auth_sessions": {
+            "refresh_generation": "INTEGER NOT NULL DEFAULT 0",
+            "refresh_rotated_at": "DATETIME",
+        },
         "class_bookings": {
             "reminder_created_at": "DATETIME",
             "reminder_email_accepted": "BOOLEAN NOT NULL DEFAULT 0",
@@ -407,31 +411,17 @@ async def get_session(request: Request = None) -> AsyncGenerator[AsyncSession, N
                     # their own validation before reading tenant data.
                     await set_rls_context(session, bypass=True)
             yield session
-            # Defer audit logging so it doesn't block the response.
+            # Record private-data reads in the same transaction, under the same
+            # tenant RLS context, so the audit entry commits with the request.
+            # (A detached task here never committed and ran without RLS.)
             if request is not None and request.method == "GET":
-                import asyncio
                 from app.services.data_access_service import record_read_access
 
-                asyncio.create_task(_deferred_audit_log(request))
+                await record_read_access(session, request)
             await session.commit()
         except Exception:
             await session.rollback()
             raise
-
-
-async def _deferred_audit_log(request: Request) -> None:
-    """Fire-and-forget audit logging for GET requests."""
-    try:
-        from app.services.data_access_service import record_read_access
-        from app.db.session import async_session_maker
-
-        async with async_session_maker() as session:
-            await record_read_access(session, request)
-    except Exception:
-        # Log error but don't propagate; audit failures must not break requests.
-        import logging
-
-        logging.getLogger("acron").exception("Deferred audit log failed")
 
 
 def _upgrade_sqlite_credit_schema(connection) -> None:

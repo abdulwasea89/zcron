@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, CardHeader, Input, Textarea } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { MemberProfile } from "@/lib/types";
+import { userMessage } from "@/lib/errors";
 
 type EditableField = Exclude<keyof MemberProfile, "summary">;
 type ProfileForm = Record<EditableField, string>;
@@ -43,7 +44,7 @@ export function MemberProfileCard({ memberId, profile, canManage, onSaved }: {
       setEditing(false);
       await onSaved();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not save the member profile.");
+      setError(userMessage(cause, "Could not save the member profile."));
     } finally {
       setSaving(false);
     }

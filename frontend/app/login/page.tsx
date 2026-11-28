@@ -8,6 +8,7 @@ import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { loginSchema } from "@/lib/validation/auth";
 import { collectErrors } from "@/lib/validation/shared";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 const accountOptions = [
   { href: "/join", title: "Join a gym", detail: "I have my gym’s code", Icon: Users },
@@ -60,7 +61,7 @@ function LoginForm() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Invalid credentials");
+      if (!res.ok) throw new Error(safeDetail(data, "Invalid credentials"));
       if (data.requires_mfa) {
         setNeedsMfa(true);
         setError("");
@@ -69,7 +70,7 @@ function LoginForm() {
       router.push(next);
       router.refresh();
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }

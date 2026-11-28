@@ -410,6 +410,10 @@ async def seed(session, target: Organization | None = None) -> dict[str, str]:
 
 async def main() -> None:
     reset_first = "--reset" in sys.argv
+    # The demo password is public (it lives in this file), so these logins must
+    # never exist in production.
+    if settings.app_env.strip().lower() in {"prod", "production"}:
+        raise SystemExit("Refusing to seed demo accounts: APP_ENV is production.")
     await init_db()
     async with async_session_maker() as session:
         exists = (await session.execute(select(Organization.id).where(Organization.org_code == ORG_CODE))).first()

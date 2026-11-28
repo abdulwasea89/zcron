@@ -40,6 +40,13 @@ Upcoming, not-cancelled space slots (member booking surface).
 | `200` | Successful Response | [`SpaceSlotOut`](#spaceslotout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## GET `/api/v1/space`
 
 **List Slots**
@@ -70,6 +77,13 @@ Admin schedule view of desks/rooms (staff list).
 | `200` | Successful Response | [`SpaceSlotOut`](#spaceslotout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/space`
 
 **Create Slot**
@@ -94,6 +108,14 @@ Admin schedule view of desks/rooms (staff list).
 | --- | --- | --- |
 | `201` | Successful Response | [`SpaceSlotOut`](#spaceslotout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `422` | Slot capacity must be at least 1.; Slot needs a title (e.g. 'Desk 14').; ends_at must be after starts_at. |
 
 ## POST `/api/v1/space/{slot_id}/cancel`
 
@@ -124,9 +146,20 @@ Admin schedule view of desks/rooms (staff list).
 | `200` | Successful Response | [`SpaceSlotOut`](#spaceslotout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Space slot not found. |
+| `409` | Not a space slot. |
+
 ## POST `/api/v1/space/book`
 
 **Book Slot**
+
+Idempotently book a space slot on behalf of an active seat-holder. _(from `space_service.book_slot`)_
 
 | | |
 | --- | --- |
@@ -155,6 +188,15 @@ Admin schedule view of desks/rooms (staff list).
 | `200` | Successful Response | [`SpaceBookingOut`](#spacebookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Active membership required to book space.; Active membership required to book.; No access to organization; Only seat-holders can book desks and rooms.; Payment due — cannot book new classes.; This action is not permitted for your role. |
+| `404` | Membership not found.; Space slot not found. |
+| `409` | Booking already in progress.; Class is cancelled.; Class is full.; Not a space slot. |
+
 ## GET `/api/v1/space/my-bookings`
 
 **My Bookings**
@@ -180,6 +222,14 @@ A seat-holder's own desk/room bookings (self-service).
 | --- | --- | --- |
 | `200` | Successful Response | [`SpaceBookingOut`](#spacebookingout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Active membership required to book space.; No access to organization; Only seat-holders can book desks and rooms.; This action is not permitted for your role. |
+| `404` | Membership not found. |
 
 ## GET `/api/v1/space/{slot_id}/bookings`
 
@@ -208,6 +258,15 @@ A seat-holder's own desk/room bookings (self-service).
 | `200` | Successful Response | [`BookingWithMember`](#bookingwithmember)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Space slot not found. |
+| `409` | Not a space slot. |
+
 ## DELETE `/api/v1/space/bookings/{booking_id}`
 
 **Cancel Booking**
@@ -235,6 +294,13 @@ A seat-holder's own desk/room bookings (self-service).
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ---
 

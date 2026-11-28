@@ -8,7 +8,8 @@ import { Button, Input, Alert, Badge } from "@/components/ui";
 import { Sheet, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/empty-state";
 import { useGet } from "@/hooks/use-api";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type FreezeRequest = {
   id: string;
@@ -51,7 +52,7 @@ export default function Screen_membership_pause() {
       setNotice("Your request was sent. Your membership stays active until the gym reviews it.");
       requests.refetch();
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "Could not send your request.");
+      setError(userMessage(e, "Could not send your request."));
     } finally { setBusy(false); }
   };
 
@@ -62,7 +63,7 @@ export default function Screen_membership_pause() {
       setNotice("Your pending request was withdrawn.");
       requests.refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not withdraw your request.");
+      setError(userMessage(e, "Could not withdraw your request."));
     } finally { setBusy(false); }
   };
 

@@ -16,6 +16,8 @@
 
 **Upcoming**
 
+Birthdays and anniversaries in the next ``days`` days, soonest first. _(from `celebrations_service.upcoming`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
@@ -41,9 +43,18 @@
 | `200` | Successful Response | [`UpcomingCelebrationOut`](#upcomingcelebrationout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/celebrations/recent`
 
 **Recent**
+
+Recently acknowledged celebrations, newest first. _(from `celebrations_service.recent`)_
 
 | | |
 | --- | --- |
@@ -70,6 +81,13 @@
 | `200` | Successful Response | [`CelebrationOut`](#celebrationout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/celebrations/run`
 
 **Run Now**
@@ -93,6 +111,13 @@ Run today's celebrations on demand (idempotent).
 | --- | --- | --- |
 | `200` | Successful Response | object |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ---
 

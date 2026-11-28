@@ -44,6 +44,14 @@
 | `200` | Successful Response | [`ExpenseListOut`](#expenselistout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | End date must be on or after start date. |
+
 ## GET `/api/v1/expenses/export.csv`
 
 **Export Expenses**
@@ -72,6 +80,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | End date must be on or after start date. |
 
 ## POST `/api/v1/expenses`
 
@@ -106,6 +122,17 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`ExpenseOut`](#expenseout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Workspace not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
 
 ## POST `/api/v1/expenses/{expense_id}/receipt`
 
@@ -143,6 +170,18 @@
 | `201` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Expense not found.; Receipt evidence not found. |
+| `409` | Receipt evidence cannot be added to a voided expense.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This expense already has receipt evidence. Original evidence cannot be overwritten. |
+| `413` | Expense receipts must be 5MB or smaller. |
+| `422` | Choose a receipt image.; Idempotency key reused with a different request body. |
+
 ## GET `/api/v1/expenses/{expense_id}/receipt`
 
 **Download Receipt**
@@ -171,6 +210,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Expense not found.; Receipt evidence not found. |
+
 ## POST `/api/v1/expenses/{expense_id}/void`
 
 **Void Expense**
@@ -185,7 +232,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/schemas/common.py:8` — `Message`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 - `backend/app/services/idempotency_service.py:116` — `complete`
@@ -206,6 +253,17 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Expense not found. |
+| `409` | Expense is already voided.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
 
 ---
 

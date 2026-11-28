@@ -1,0 +1,13 @@
+# Reviewers requested automatically for pull requests touching these paths.
+# Security-sensitive areas are listed explicitly so they always get a review.
+*                                   @abdulwasea89
+
+/backend/app/core/                  @abdulwasea89
+/backend/app/db/migrations/         @abdulwasea89
+/backend/app/api/deps.py            @abdulwasea89
+/frontend/proxy.ts                  @abdulwasea89
+/frontend/lib/session.ts            @abdulwasea89
+/docker/                            @abdulwasea89
+/deploy/                            @abdulwasea89
+/nginx/                             @abdulwasea89
+/.github/                           @abdulwasea89

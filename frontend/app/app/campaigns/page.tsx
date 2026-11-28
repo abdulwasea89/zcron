@@ -9,7 +9,8 @@ import { Alert, Badge, Button, Input, Spinner } from "@/components/ui";
 import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type Campaign = { estimated_unit_cost: string | null; cost_currency: string; whatsapp_template_sid: string | null; whatsapp_variables: Record<string, string>; member_tag: string | null; id: string; title: string; subject: string; body: string; channel: string; status: string; member_status: string | null; plan_id: string | null; min_days_since_last_visit: number | null; scheduled_at: string | null; sent_at: string | null; send_limit: number; sent_count: number; deliveries: number };
 type CampaignOut = Omit<Campaign, "deliveries">;
@@ -18,7 +19,7 @@ type Detail = Campaign & { deliveries: { member_id: string; member_name: string;
 type Run = { targeted: number; sent: number; suppressed: number; failed: number };
 const labels: Record<string, string> = { draft: "Draft", scheduled: "Scheduled", sending: "Sending", sent: "Sent", cancelled: "Cancelled" };
 const channelLabel: Record<string, string> = { in_app: "In-app", email: "Email", both: "Email + in-app", sms: "SMS", whatsapp: "WhatsApp" };
-const errorText = (error: unknown) => error instanceof ApiError ? error.message : "Could not load campaigns.";
+const errorText = (error: unknown) => userMessage(error, "Could not load campaigns.");
 
 export default function CampaignsPage() {
   const [rows, setRows] = useState<Campaign[]>([]);
@@ -108,7 +109,7 @@ export default function CampaignsPage() {
       });
       setComposer(false); setTitle(""); setSubject(""); setBody(""); setStatus(""); setInactiveDays(""); setScheduleAt(""); setUnitCost(""); setMemberTag(""); setTemplateSid(""); setTemplateVariables("{}");
       await loadRows(); setSelectedId(created.id); toast.success(created.scheduled_at ? "Campaign scheduled." : "Campaign draft saved.");
-    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Could not create campaign."); }
+    } catch (cause) { toast.error(userMessage(cause, "Could not create campaign.")); }
     finally { setBusy(false); }
   }
   async function refreshPreview() {

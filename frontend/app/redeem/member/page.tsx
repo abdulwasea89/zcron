@@ -11,6 +11,7 @@ import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { redeemMemberInviteSchema } from "@/lib/validation/auth";
 import { collectErrors } from "@/lib/validation/shared";
+import { safeDetail } from "@/lib/errors";
 
 function RedeemMemberInviteForm() {
   const router = useRouter();
@@ -61,7 +62,7 @@ function RedeemMemberInviteForm() {
         setError(
           body?.detail === "Invalid or expired code."
             ? "That invite code is not valid for this gym and email. It may have already been used — ask for a fresh invite."
-            : body?.detail || "Could not redeem this invite.",
+            : safeDetail(body, "Could not redeem this invite."),
         );
         return;
       }

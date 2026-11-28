@@ -15,6 +15,7 @@ import { money, titleCase } from "@/lib/format";
 import type { OrganizationOut } from "@/lib/types";
 import { toast } from "sonner";
 import { DateTimePicker } from "@/components/DateTimePicker";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 type Expense = {
   id: string; category: string; description: string; vendor: string | null;
@@ -93,7 +94,7 @@ export default function ExpensesPage() {
       const response = await fetch(`/api/download/expenses/${expense.id}/receipt`, { cache: "no-store" });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new ApiError(response.status, body?.detail || "Could not download this receipt.");
+        throw new ApiError(response.status, safeDetail(body, "Could not download this receipt."));
       }
       const file = await response.blob();
       const url = URL.createObjectURL(file);
@@ -103,7 +104,7 @@ export default function ExpensesPage() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
-      const message = (cause as Error).message || "Could not download this receipt.";
+      const message = userMessage(cause, "Could not download this receipt.");
       setError(message); toast.error(message);
     } finally { setSaving(false); }
   }

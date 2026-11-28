@@ -1,0 +1,57 @@
+# Weekly dependency update PRs. Security fixes are opened as soon as an
+# advisory is published, regardless of this schedule.
+#
+# Minor and patch updates are grouped into one PR per app to keep review
+# manageable; major versions arrive as separate PRs because they can break things.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    labels: [dependencies, backend]
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    labels: [dependencies, web]
+    groups:
+      web-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /mobileapp
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    labels: [dependencies, mobile]
+    groups:
+      mobile-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Expo SDK upgrades need the native app rebuilt and tested on devices;
+      # do them deliberately with `npx expo install --fix`, not as a bot PR.
+      - dependency-name: expo
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker
+    directories: [/docker]
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, infra]
+
+  - package-ecosystem: docker-compose
+    directories: [/, /docker]
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, infra]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, ci]
+    groups:
+      actions:
+        patterns: ["*"]

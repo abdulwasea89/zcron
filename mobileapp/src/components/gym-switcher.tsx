@@ -8,12 +8,13 @@ import { Text } from "@/components/ui/text";
 import { FloatingSheet } from "@/components/floating-sheet";
 import { usePalette } from "@/hooks/use-palette";
 import { useDisplayName } from "@/hooks/use-display-name";
-import { api, ApiError, BASE_URL, PREFIX } from "@/lib/api";
+import { api } from "@/lib/api";
 import { routeForRole } from "@/components/auth-guard";
 import { useAuthStore, type UserRole } from "@/stores/auth-store";
 import { toOrgSummary, useOrgStore } from "@/stores/org-store";
 import { useRegisterStore } from "@/stores/register-store";
 import type { LoginResponse, MeResponse, OrgSummaryResponse } from "@/types/api";
+import { userMessage } from "@/lib/errors";
 
 const ROLE: Record<string, string> = { owner: "Owner", manager: "Manager", trainer: "Trainer", front_desk: "Front desk", member: "Member" };
 
@@ -31,11 +32,11 @@ export function useSwitchGym() {
   return async (orgId: string) => {
     // The switch endpoint returns only tokens; ask the target gym who we are.
     const tokens = await api.post<Pick<LoginResponse, "access_token" | "refresh_token">>("/auth/switch-org", { organization_id: orgId });
-    const res = await fetch(`${BASE_URL}${PREFIX}/auth/me`, {
-      headers: { Authorization: `Bearer ${tokens.access_token}`, "X-Organization-Id": orgId, "ngrok-skip-browser-warning": "true" },
-    });
-    if (!res.ok) throw new Error("Couldn't open that gym. Try again.");
-    const who = (await res.json()) as MeResponse;
+    const who = await api
+      .get<MeResponse>("/auth/me", { Authorization: `Bearer ${tokens.access_token}`, "X-Organization-Id": orgId })
+      .catch(() => {
+        throw new Error("Couldn't open that gym. Try again.");
+      });
     const role = who.role as UserRole;
     setSession(
       { accessToken: tokens.access_token, refreshToken: tokens.refresh_token },
@@ -75,7 +76,7 @@ export function GymSwitcher({ open, onClose }: { open: boolean; onClose: () => v
       await switchGym(orgId);
       onClose();
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "Couldn't switch gyms. Try again.");
+      setError(userMessage(e, "Couldn't switch gyms. Try again."));
     } finally {
       setBusy(null);
     }

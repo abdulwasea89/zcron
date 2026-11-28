@@ -41,6 +41,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer.; Invalid webhook: … |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## POST `/api/v1/webhooks/stripe-connect`
 
 **Stripe Connect Webhook**
@@ -68,6 +76,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid webhook: … |
+| `409` | Payment event does not match the recorded amount and currency. |
+| `503` | Member payment record is not committed yet; retry webhook.; Member payment setup is not committed yet; retry webhook.; Member record is not committed yet; retry webhook. |
 
 ---
 

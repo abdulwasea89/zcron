@@ -1,6 +1,8 @@
 *
 !app/
 !app/**
+!alembic.ini
 !pyproject.toml
 !uv.lock
 !Dockerfile
+**/__pycache__

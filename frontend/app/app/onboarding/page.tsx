@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge, Button, Input, Spinner } from "@/components/ui";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type Milestone = {
   day: number; code: string; title: string; member_action: string | null;
@@ -29,7 +30,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 const EMPTY_SUMMARY: Summary = { total: 0, active: 0, completed: 0, paused: 0, at_risk: 0 };
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
-const errorMessage = (error: unknown) => error instanceof ApiError ? error.message : "Could not load onboarding journeys.";
+const errorMessage = (error: unknown) => userMessage(error, "Could not load onboarding journeys.");
 
 function Metric({ label, value, warning = false }: { label: string; value: number; warning?: boolean }) {
   return <div className="border border-[var(--border)] bg-card px-4 py-4 sm:px-5"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${warning ? "text-warning" : "text-foreground"}`}>{value}</p></div>;

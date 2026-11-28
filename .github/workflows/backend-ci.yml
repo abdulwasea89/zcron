@@ -41,16 +41,22 @@ jobs:
         run: uv sync --locked --python ${{ matrix.python-version }} --group dev
       - name: Lint backend
         run: uv run --frozen ruff check app tests
-      - name: Run backend unit and integration tests
+      - name: Audit backend dependencies for known vulnerabilities
+        if: matrix.python-version == '3.12'
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project > "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit --no-deps --disable-pip --strict -r "$RUNNER_TEMP/requirements.txt"
+      - name: Run backend unit and integration tests (with coverage floor)
         env:
           APP_ENV: test
           DEBUG: "false"
-          SECRET_KEY: ci-only-not-a-production-secret
+          SECRET_KEY: ci-only-not-a-production-secret-key-0001
           LOCAL_DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           USE_CLOUD_DB: "no"
           STRIPE_SECRET_KEY: ""
           STRIPE_WEBHOOK_SECRET: ""
-        run: uv run --frozen pytest -q
+        # Coverage was 73.0% when this floor was set; raise it as coverage grows.
+        run: uv run --frozen pytest -q --cov --cov-report=term --cov-fail-under=72
 
   frontend:
     name: Frontend production build and smoke checks
@@ -68,12 +74,14 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Audit production dependencies (fail on high or critical)
+        run: npm audit --omit=dev --audit-level=high
       - name: Lint frontend
         run: npm run lint
-      - name: Verify offline payment queue
-        run: node --experimental-strip-types lib/offline-mutations.test.mjs
+      - name: Run frontend unit tests (error messages, offline queue, formatting)
+        run: npm test
       - name: Type-check frontend
-        run: npx tsc --noEmit --incremental false
+        run: npm run typecheck
       - name: Build production frontend
         env:
           NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
@@ -90,3 +98,28 @@ jobs:
             sleep 2
           done
           node scripts/production-smoke.mjs
+
+  mobile:
+    name: Mobile app lint and type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobileapp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobileapp/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit production dependencies (fail on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Lint mobile app
+        run: npm run lint
+      - name: Type-check mobile app
+        run: npx tsc --noEmit
+      - name: Verify error messages never leak internals
+        run: node --experimental-strip-types --no-warnings --test scripts/errors.test.mjs

@@ -49,9 +49,18 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `404` | This workspace has not enabled web chat. |
+| `500` | Saved inbox credentials are invalid.; Saved inbox credentials cannot be decrypted. |
+
 ## POST `/api/v1/inbox/public/{org_code}/conversations`
 
 **Public Chat Start**
+
+Store an inbound message, creating/ropening its conversation. _(from `inbox_service.record_inbound`)_
 
 | | |
 | --- | --- |
@@ -81,6 +90,16 @@
 | `201` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `404` | Chat conversation not found.; Conversation not found.; This workspace has not enabled web chat. |
+| `422` | Enter your name, a valid email address, and a message. |
+| `429` | Please wait a moment before sending another message. |
+| `500` | Saved inbox credentials are invalid.; Saved inbox credentials cannot be decrypted. |
+| `503` | Rate limiting is temporarily unavailable. |
+
 ## GET `/api/v1/inbox/public/conversations/{conversation_id}`
 
 **Public Chat Read**
@@ -108,9 +127,19 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | This chat session has expired. Start a new conversation. |
+| `403` | Chat session does not match this conversation. |
+| `404` | Chat conversation not found. |
+
 ## POST `/api/v1/inbox/public/conversations/{conversation_id}/messages`
 
 **Public Chat Message**
+
+Store an inbound message, creating/ropening its conversation. _(from `inbox_service.record_inbound`)_
 
 | | |
 | --- | --- |
@@ -138,6 +167,17 @@
 | --- | --- | --- |
 | `201` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | This chat session has expired. Start a new conversation. |
+| `403` | Chat session does not match this conversation. |
+| `404` | Chat conversation not found. |
+| `422` | Write a message before sending. |
+| `429` | Please wait a moment before sending another message. |
+| `503` | Rate limiting is temporarily unavailable. |
 
 ## GET `/api/v1/inbox/conversations`
 
@@ -171,6 +211,13 @@
 | `200` | Successful Response | [`ConversationSummary`](#conversationsummary)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/inbox/stats`
 
 **Stats**
@@ -192,6 +239,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`InboxStats`](#inboxstats) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/inbox/conversations/ingest`
 
@@ -218,6 +272,13 @@ Store an inbound channel message (channel webhooks call this).
 | --- | --- | --- |
 | `201` | Successful Response | [`ConversationDetail`](#conversationdetail) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/inbox/conversations/{conversation_id}`
 
@@ -247,9 +308,19 @@ Store an inbound channel message (channel webhooks call this).
 | `200` | Successful Response | [`ConversationDetail`](#conversationdetail) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Conversation not found. |
+
 ## POST `/api/v1/inbox/conversations/{conversation_id}/reply`
 
 **Reply**
+
+Send a staff reply (idempotent) and take ownership if unassigned. _(from `inbox_service.reply`)_
 
 | | |
 | --- | --- |
@@ -278,9 +349,19 @@ Store an inbound channel message (channel webhooks call this).
 | `200` | Successful Response | [`ConversationDetail`](#conversationdetail) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Conversation not found. |
+
 ## POST `/api/v1/inbox/conversations/{conversation_id}/messages/{message_id}/retry`
 
 **Retry Reply Delivery**
+
+Retry only a failed outbound message in the tenant's conversation. _(from `inbox_service.retry_delivery`)_
 
 | | |
 | --- | --- |
@@ -306,6 +387,15 @@ Store an inbound channel message (channel webhooks call this).
 | --- | --- | --- |
 | `200` | Successful Response | [`ConversationDetail`](#conversationdetail) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Conversation not found.; Outbound message not found. |
+| `409` | Only failed messages can be retried. |
 
 ## POST `/api/v1/inbox/conversations/{conversation_id}/assign`
 
@@ -337,6 +427,14 @@ Store an inbound channel message (channel webhooks call this).
 | `200` | Successful Response | [`ConversationDetail`](#conversationdetail) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Conversation not found.; Staff member not found in this org. |
+
 ## POST `/api/v1/inbox/conversations/{conversation_id}/status`
 
 **Set Status**
@@ -366,6 +464,14 @@ Store an inbound channel message (channel webhooks call this).
 | --- | --- | --- |
 | `200` | Successful Response | [`ConversationDetail`](#conversationdetail) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Conversation not found. |
 
 ## POST `/api/v1/inbox/conversations/{conversation_id}/draft`
 
@@ -397,6 +503,14 @@ AI-draft a reply to the thread's last inbound message.
 | --- | --- | --- |
 | `200` | Successful Response | [`DraftOut`](#draftout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Conversation not found. |
 
 ---
 

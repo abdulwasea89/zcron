@@ -63,6 +63,12 @@ Public metadata for one industry (labels, modules, checklist, nouns).
 | `200` | Successful Response | object |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `404` | Unknown industry. |
+
 ## GET `/api/v1/industries/{key}/offer-schema`
 
 **Industry Offer Schema**
@@ -94,6 +100,12 @@ the org's industry. Served unauthenticated — it contains no tenant data.
 | --- | --- | --- |
 | `200` | Successful Response | object |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `404` | Unknown industry. |
 
 ---
 

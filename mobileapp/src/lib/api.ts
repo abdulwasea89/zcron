@@ -1,6 +1,7 @@
 import { useAuthStore } from "@/stores/auth-store";
 import { useOrgStore } from "@/stores/org-store";
 import { generateIdempotencyKey, markIdempotencyDone } from "@/lib/idempotency";
+import { friendlyError, genericMessage } from "@/lib/errors";
 
 export const BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 export const PREFIX = "/api/v1";
@@ -44,6 +45,16 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
     throw err;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** fetchWithRetry, but a dropped network or timeout becomes a clean ApiError. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchWithRetry(url, init);
+  } catch (err) {
+    if (err instanceof RequestTimeoutError) throw new ApiError(408, err.message);
+    throw new ApiError(0, genericMessage(0));
   }
 }
 
@@ -148,7 +159,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     body: isFormData ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
   };
 
-  let res = await fetchWithRetry(`${BASE_URL}${PREFIX}${path}`, fetchOptions);
+  let res = await send(`${BASE_URL}${PREFIX}${path}`, fetchOptions);
 
   // A 401 for a caller-supplied token says nothing about the signed-in
   // session, so don't refresh or sign out over it.
@@ -164,7 +175,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         headers["Authorization"] = `Bearer ${newToken}`;
       }
       fetchOptions.headers = headers;
-      res = await fetchWithRetry(`${BASE_URL}${PREFIX}${path}`, fetchOptions);
+      res = await send(`${BASE_URL}${PREFIX}${path}`, fetchOptions);
     } else {
       clearSession();
       throw new ApiError(401, "Session expired. Please log in again.");
@@ -175,10 +186,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data = text ? safeJson(text) : null;
 
   if (!res.ok) {
-    const detail = data && typeof data === "object" && "detail" in data
-      ? String((data as { detail: unknown }).detail)
-      : `Request failed (${res.status})`;
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, friendlyError(res.status, data));
   }
 
   if (idempotencyKey) {
@@ -192,7 +200,8 @@ function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    return { detail: text };
+    // A non-JSON body (HTML error page, tunnel/proxy page) is never shown.
+    return null;
   }
 }
 

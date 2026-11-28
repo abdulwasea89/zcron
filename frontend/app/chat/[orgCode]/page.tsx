@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui";
 
 import { CSSProperties, FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 type ChatMessage = { id: string; direction: string; body: string; created_at: string };
 type Thread = { id: string; status: string; messages: ChatMessage[] };
@@ -50,7 +51,7 @@ export default function PublicMemberChatPage() {
           }
         }
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not load chat.");
+        if (!cancelled) setError(userMessage(cause, "Could not load chat."));
       }
     })();
     return () => { cancelled = true; };
@@ -68,11 +69,11 @@ export default function PublicMemberChatPage() {
     try {
       const response = await fetch(`/api/public-chat/${encodeURIComponent(orgCode)}/conversations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, message }) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Could not start the chat.");
+      if (!response.ok) throw new Error(safeDetail(data, "Could not start the chat."));
       setToken(data.token); setThread(data.thread); setMessage("");
       window.localStorage.setItem(`acron-chat:${orgCode}`, data.token);
       window.localStorage.setItem(`acron-chat-thread:${orgCode}`, data.thread.id);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not start the chat."); }
+    } catch (cause) { setError(userMessage(cause, "Could not start the chat.")); }
     finally { setBusy(false); }
   };
 
@@ -83,9 +84,9 @@ export default function PublicMemberChatPage() {
     try {
       const response = await fetch(`/api/public-chat/conversations/${encodeURIComponent(thread.id)}/messages`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ message }) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Could not send your message.");
+      if (!response.ok) throw new Error(safeDetail(data, "Could not send your message."));
       setThread(data); setMessage("");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not send your message."); }
+    } catch (cause) { setError(userMessage(cause, "Could not send your message.")); }
     finally { setBusy(false); }
   };
 

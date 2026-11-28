@@ -5,7 +5,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 type Plan = { id: string; name: string; public_description: string | null; price: number; renewal_total: number; joining_fee: number; currency: string; billing_type: string; auto_renew: boolean; featured: boolean; cycle_length: number | null; cycle_unit: string | null };
 type PaymentMount = { mount: (node: HTMLElement) => void; destroy: () => void };
@@ -51,7 +52,7 @@ function JoinWorkspace() {
     let active = true;
     void api.post<{ organization_name: string; accepting_signups: boolean }>("/memberships/signup/start", { org_code: orgCode })
       .then((data) => { if (active) setWorkspace(data); })
-      .catch((cause) => { if (active) setError(cause instanceof ApiError ? cause.message : "Could not open this gym’s signup page."); });
+      .catch((cause) => { if (active) setError(userMessage(cause, "Could not open this gym’s signup page.")); });
     return () => { active = false; };
   }, [orgCode]);
 
@@ -60,7 +61,7 @@ function JoinWorkspace() {
     let active = true;
     void api.get<Plan[]>(`/memberships/signup/plans?org_code=${encodeURIComponent(orgCode)}`)
       .then((list) => { if (!active) return; setPlans(list); setStage("plan"); setMessage("Choose a plan. Stripe will show payment methods supported for your location and this gym."); })
-      .catch((cause) => { if (active) setError(cause instanceof ApiError ? cause.message : "Could not load this gym’s plans."); });
+      .catch((cause) => { if (active) setError(userMessage(cause, "Could not load this gym’s plans.")); });
     return () => { active = false; };
   }, [orgCode, resumeAtPlan]);
 
@@ -76,7 +77,7 @@ function JoinWorkspace() {
         const elements = stripe.elements({ clientSecret: payment.clientSecret, appearance: { theme: "night", variables: { colorPrimary: "#d18a36", colorBackground: "#211d19", colorText: "#f2ede3", colorDanger: "#df6b63", borderRadius: "8px" } } });
         const element = elements.create("payment"); element.mount(paymentHost.current);
         stripeRef.current = stripe; elementsRef.current = elements; paymentElementRef.current = element; setPaymentReady(true);
-      } catch (cause) { if (active) setError(cause instanceof ApiError ? cause.message : (cause as Error).message); }
+      } catch (cause) { if (active) setError(userMessage(cause)); }
     })();
     return () => { active = false; paymentElementRef.current?.destroy(); paymentElementRef.current = null; elementsRef.current = null; stripeRef.current = null; setPaymentReady(false); };
   }, [payment]);
@@ -87,7 +88,7 @@ function JoinWorkspace() {
     let active = true;
     void api.post<{ status: string }>("/memberships/me/signup/confirm-payment", { payment_intent_id: intentId })
       .then((result) => { if (!active) return; if (result.status === "active") { setMessage("Payment confirmed. Your membership is active."); setStage("done"); } else { setMessage("Payment is processing. Your membership activates when Stripe confirms it."); void monitorPayment(intentId); } })
-      .catch((cause) => { if (active) setError(cause instanceof ApiError ? cause.message : "Could not confirm the signup payment."); })
+      .catch((cause) => { if (active) setError(userMessage(cause, "Could not confirm the signup payment.")); })
       .finally(() => { params.delete("signup_payment"); params.delete("payment_intent"); params.delete("payment_intent_client_secret"); params.delete("redirect_status"); window.history.replaceState({}, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`); });
     return () => { active = false; };
   }, []);
@@ -108,12 +109,12 @@ function JoinWorkspace() {
   async function requestCode(event: FormEvent) {
     event.preventDefault(); setError(""); setBusy(true);
     try { const parsed = z.email().safeParse(email.trim()); if (!parsed.success) throw new Error("Enter a valid email address."); await api.post("/memberships/signup/request-email", { org_code: orgCode, email: parsed.data }); setEmail(parsed.data); setMessage(`We sent a verification code to ${parsed.data}.`); setStage("verify"); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not send a verification code."); } finally { setBusy(false); }
+    catch (cause) { setError(userMessage(cause, "Could not send a verification code.")); } finally { setBusy(false); }
   }
   async function verifyEmail(event: FormEvent) {
     event.preventDefault(); setError(""); setBusy(true);
     try { await api.post("/memberships/signup/verify-email", { org_code: orgCode, email, code: code.replace(/\s/g, "") }); setMessage("Email verified. Create your password to continue."); setStage("password"); }
-    catch (cause) { setError(cause instanceof ApiError ? cause.message : "Could not verify this code."); } finally { setBusy(false); }
+    catch (cause) { setError(userMessage(cause, "Could not verify this code.")); } finally { setBusy(false); }
   }
   async function createAccount(event: FormEvent) {
     event.preventDefault(); setError(""); setBusy(true);
@@ -122,10 +123,10 @@ function JoinWorkspace() {
       if (!parsed.success) throw new Error("Use at least 12 characters with uppercase, lowercase, a number, and a symbol.");
       const created = await api.post<{ member_status: string }>("/memberships/signup/set-password", { org_code: orgCode, email, password });
       const login = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, org_code: orgCode }) });
-      const loginData = await login.json(); if (!login.ok) throw new Error(loginData.detail || "Account created. Sign in to continue.");
+      const loginData = await login.json(); if (!login.ok) throw new Error(safeDetail(loginData, "Account created. Sign in to continue."));
       if (created.member_status === "pending_approval") { setMessage("Your application is waiting for gym approval. Plan selection opens after approval."); setStage("done"); return; }
       setPlans(await api.get<Plan[]>(`/memberships/signup/plans?org_code=${encodeURIComponent(orgCode)}`)); setStage("plan"); setMessage("Choose a plan. Stripe will show payment methods supported for your location and this gym.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create your account."); } finally { setBusy(false); }
+    } catch (cause) { setError(userMessage(cause, "Could not create your account.")); } finally { setBusy(false); }
   }
   async function preparePayment(plan: Plan) {
     setBusy(true); setError("");
@@ -135,7 +136,7 @@ function JoinWorkspace() {
       setSelectedPlan(plan);
       if (!result.payment_required || !result.client_secret) { setMessage("Your membership is active."); setStage("done"); router.push("/app"); return; }
       setPayment({ clientSecret: result.client_secret, amount: result.amount, currency: result.currency }); setStage("payment"); setMessage("Select a secure method offered by Stripe for this gym and currency.");
-    } catch (cause) { setError(cause instanceof ApiError ? cause.message : "Could not prepare the secure payment."); } finally { setBusy(false); }
+    } catch (cause) { setError(userMessage(cause, "Could not prepare the secure payment.")); } finally { setBusy(false); }
   }
   async function pay(event: FormEvent) {
     event.preventDefault(); if (!payment || !stripeRef.current || !elementsRef.current) return;
@@ -153,7 +154,7 @@ function JoinWorkspace() {
         setMessage("Payment is processing. Your membership activates when Stripe confirms it.");
         void monitorPayment(result.paymentIntent.id);
       } else throw new Error("Stripe has not completed the payment. Review the selected method and try again.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Payment failed. Please try again."); } finally { setBusy(false); }
+    } catch (cause) { setError(userMessage(cause, "Payment failed. Please try again.")); } finally { setBusy(false); }
   }
 
   const title = stage === "done" ? "You’re all set" : stage === "plan" || stage === "payment" ? "Choose your membership" : "Join your gym";

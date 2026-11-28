@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeDetail, userMessage } from "@/lib/errors";
 
 type Gym = { organization_id?: string; id?: string; name: string; org_code: string; role: string };
 
@@ -30,9 +31,9 @@ export function MemberHome({ gymName, gymCode, status, planName, gyms, currentOr
     setBusy(orgId); setError("");
     try {
       const res = await fetch("/api/auth/switch-org", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organization_id: orgId }) });
-      if (!res.ok) throw new Error((await res.json()).detail || "Couldn't switch gyms.");
+      if (!res.ok) throw new Error(safeDetail(await res.json().catch(() => null), "Couldn't switch gyms."));
       router.push("/app"); router.refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+    } catch (e) { setError(userMessage(e)); } finally { setBusy(null); }
   }
 
   async function signOut() {

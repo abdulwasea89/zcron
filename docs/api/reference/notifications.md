@@ -17,6 +17,8 @@
 
 **List Notifications**
 
+The user's alerts, newest first. Unread first keeps fresh items visible. _(from `notifications_service.list_notifications`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
@@ -33,6 +35,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`NotificationOut`](#notificationout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
 
 ## GET `/api/v1/notifications/unread-count`
 
@@ -56,9 +65,18 @@
 | `200` | Successful Response | [`UnreadCountOut`](#unreadcountout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## POST `/api/v1/notifications/read-all`
 
 **Read All**
+
+Mark every unread alert read. Returns the number marked. _(from `notifications_service.mark_all_read`)_
 
 | | |
 | --- | --- |
@@ -78,9 +96,18 @@
 | `200` | Successful Response | [`UnreadCountOut`](#unreadcountout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## POST `/api/v1/notifications/{notification_id}/read`
 
 **Read One**
+
+Mark one alert read. Returns None if it isn't the user's alert. _(from `notifications_service.mark_read`)_
 
 | | |
 | --- | --- |
@@ -104,6 +131,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`NotificationOut`](#notificationout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Notification not found. |
 
 ---
 

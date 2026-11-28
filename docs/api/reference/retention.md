@@ -45,6 +45,13 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## PUT `/api/v1/retention/cases/{member_id}`
 
 **Save Retention Case**
@@ -79,6 +86,17 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `409` | Open a case before recording its outcome.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This member's open case changed. Reload it before saving. |
+| `422` | Choose an active staff member in this gym.; Idempotency key reused with a different request body. |
+
 ## GET `/api/v1/retention/cases/{member_id}`
 
 **Open Retention Case**
@@ -107,9 +125,18 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/retention/summary`
 
 **Summary**
+
+Headline retention numbers for the owner command centre. _(from `retention_service.retention_summary`)_
 
 | | |
 | --- | --- |
@@ -129,6 +156,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`RetentionSummaryOut`](#retentionsummaryout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/retention/wins`
 
@@ -158,9 +192,18 @@
 | `200` | Successful Response | [`RetentionWinOut`](#retentionwinout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/retention/at-risk`
 
 **At Risk**
+
+Every at-risk member, highest score first. _(from `retention_service.risk_roster`)_
 
 | | |
 | --- | --- |
@@ -187,6 +230,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberRiskOut`](#memberriskout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/retention/drops`
 
@@ -219,6 +269,13 @@ Members trending below their own attendance baseline (#33).
 | `200` | Successful Response | [`MemberRiskOut`](#memberriskout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/retention/members/{member_id}`
 
 **Member Risk**
@@ -247,6 +304,14 @@ Members trending below their own attendance baseline (#33).
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberRiskOut`](#memberriskout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
 
 ---
 

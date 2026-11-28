@@ -10,7 +10,8 @@ import { RetentionWinBackPanel } from "@/components/RetentionWinBackPanel";
 import { NpsFeedbackPanel } from "@/components/NpsFeedbackPanel";
 import { ChallengesAdminPanel } from "@/components/ChallengesAdminPanel";
 import { Alert, Badge, Button, Input, Spinner } from "@/components/ui";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type Severity = "silent" | "severe" | "moderate" | null;
 type MemberRisk = {
@@ -68,7 +69,7 @@ const FILTERS: { key: SeverityFilter; label: string }[] = [
 ];
 
 function safeError(error: unknown) {
-  return error instanceof ApiError ? error.message : "Could not load member retention.";
+  return userMessage(error, "Could not load member retention.");
 }
 
 function riskTone(band: string): "danger" | "warning" | "success" {
@@ -199,7 +200,7 @@ export default function AttendanceRetentionPage() {
       setTaskCreatedFor((current) => new Set(current).add(row.member_id));
       toast.success("Follow-up task added to the team queue.");
     } catch (cause) {
-      toast.error(cause instanceof ApiError ? cause.message : "Could not create follow-up task.");
+      toast.error(userMessage(cause, "Could not create follow-up task."));
     } finally {
       setCreatingTaskFor(null);
     }

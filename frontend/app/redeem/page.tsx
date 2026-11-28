@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
+import { safeDetail } from "@/lib/errors";
 
 export default function RedeemPage() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function RedeemPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.detail || "Failed to redeem invite.");
+        setError(safeDetail(data, "Failed to redeem invite."));
         return;
       }
       setDone(true);

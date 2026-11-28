@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 export default function RecoverCodesPage() {
   const [email, setEmail] = useState("");
@@ -29,10 +30,10 @@ export default function RecoverCodesPage() {
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
+      if (!res.ok) throw new Error(safeDetail(data, "Request failed"));
       setDone(true);
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }

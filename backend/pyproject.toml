@@ -11,7 +11,6 @@ dependencies = [
     "asyncpg>=0.30",
     "pydantic[email]>=2.10",
     "pydantic-settings>=2.7",
-    "python-jose[cryptography]>=3.3",
     "cryptography>=43.0",
     "passlib[argon2]>=1.7",
     "stripe>=11.0",
@@ -35,6 +34,8 @@ dependencies = [
     "openpyxl>=3.1",
     "traceroot==0.5.1",
     "python-dotenv>=1.2.2",
+    "pyjwt>=2.10",
+    "sentry-sdk[celery,fastapi]==2.75.0",
 ]
 
 [dependency-groups]
@@ -44,6 +45,7 @@ dev = [
     "ruff>=0.9",
     "mypy>=1.14",
     "aiosqlite>=0.22.1",
+    "pytest-cov==7.1.0",
 ]
 
 [tool.ruff]
@@ -53,3 +55,13 @@ target-version = "py312"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+omit = ["app/db/migrations/*"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = false
+precision = 1

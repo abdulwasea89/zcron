@@ -47,6 +47,13 @@
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/invoices/my-company`
 
 **My Company Invoices**
@@ -69,6 +76,13 @@ A seat-holder's company dues (self-service; read-only, money stays on web).
 | --- | --- | --- |
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
 
 ## GET `/api/v1/invoices/{invoice_id}`
 
@@ -97,6 +111,14 @@ A seat-holder's company dues (self-service; read-only, money stays on web).
 | --- | --- | --- |
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Invoice not found. |
 
 ## GET `/api/v1/invoices/{invoice_id}/payments`
 
@@ -127,6 +149,14 @@ A seat-holder's company dues (self-service; read-only, money stays on web).
 | `200` | Successful Response | [`InvoicePaymentOut`](#invoicepaymentout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Invoice not found. |
+
 ## POST `/api/v1/invoices/issue`
 
 **Issue Next**
@@ -153,6 +183,15 @@ Draw the next term's invoice for a contract (renewal).
 | --- | --- | --- |
 | `201` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Contract not found.; Space plan not found. |
+| `409` | An invoice for this contract is still open.; Contract is not active. |
 
 ## POST `/api/v1/invoices/{invoice_id}/send`
 
@@ -182,6 +221,16 @@ Draw the next term's invoice for a contract (renewal).
 | --- | --- | --- |
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Company not found.; Invoice not found. |
+| `409` | Only draft invoices can be sent. |
+| `422` | Company has no billing email on file. Set one before sending. |
 
 ## POST `/api/v1/invoices/{invoice_id}/record-payment`
 
@@ -217,6 +266,17 @@ Settle an invoice offline (bank transfer / cash) — idempotent.
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Invoice not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## POST `/api/v1/invoices/{invoice_id}/void`
 
 **Void Invoice**
@@ -246,6 +306,15 @@ Settle an invoice offline (bank transfer / cash) — idempotent.
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Invoice not found. |
+| `409` | Invoice has payments. Record a refund instead.; Only open invoices can be voided. |
+
 ## POST `/api/v1/invoices/{invoice_id}/reopen`
 
 **Reopen Invoice**
@@ -274,6 +343,15 @@ Settle an invoice offline (bank transfer / cash) — idempotent.
 | --- | --- | --- |
 | `200` | Successful Response | [`app__schemas__invoices__InvoiceOut`](#app-schemas-invoices-invoiceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Invoice not found. |
+| `409` | Only voided invoices can be reopened. |
 
 ---
 

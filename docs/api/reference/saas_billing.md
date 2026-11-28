@@ -46,6 +46,15 @@ Open Stripe's hosted billing page for the current workspace customer.
 | `200` | Successful Response | [`BillingPortalOut`](#billingportalout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `409` | No Stripe customer is linked to this workspace. |
+| `503` | Stripe billing management is unavailable. Check the Stripe Customer Portal settings and try again. |
+
 ## GET `/api/v1/saas-billing/status`
 
 **Saas Status**
@@ -68,6 +77,13 @@ Open Stripe's hosted billing page for the current workspace customer.
 | --- | --- | --- |
 | `200` | Successful Response | [`SaasStatusOut`](#saasstatusout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/saas-billing/upgrade`
 
@@ -99,6 +115,18 @@ Open Stripe's hosted billing page for the current workspace customer.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `409` | Choose a higher priced plan.; Choose a lower priced plan.; No workspace subscription is linked. Resume a plan from Billing.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; Resolve the current subscription or its scheduled change in Stripe first.; Resume or settle your current subscription before changing plans.; Resume the scheduled cancellation before changing tiers.; Stripe did not return a valid billing period for this change.; Stripe has not activated the changed plan.; Subscription does not match this workspace.; This plan supports … members; your workspace has ….; This subscription requires a custom billing change. |
+| `422` | Contact support for Enterprise billing.; Idempotency key reused with a different request body. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
+
 ## POST `/api/v1/saas-billing/downgrade`
 
 **Downgrade**
@@ -128,6 +156,18 @@ Open Stripe's hosted billing page for the current workspace customer.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `409` | Choose a higher priced plan.; Choose a lower priced plan.; No workspace subscription is linked. Resume a plan from Billing.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; Resolve the current subscription or its scheduled change in Stripe first.; Resume or settle your current subscription before changing plans.; Resume the scheduled cancellation before changing tiers.; Stripe did not return a valid billing period for this change.; Stripe has not activated the changed plan.; Subscription does not match this workspace.; This plan supports … members; your workspace has ….; This subscription requires a custom billing change. |
+| `422` | Contact support for Enterprise billing.; Idempotency key reused with a different request body. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
 
 ## POST `/api/v1/saas-billing/cancel`
 
@@ -159,6 +199,18 @@ Open Stripe's hosted billing page for the current workspace customer.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `409` | No workspace subscription is linked. Resume a plan from Billing.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; Subscription does not match this workspace. |
+| `422` | Idempotency key reused with a different request body. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
+
 ## POST `/api/v1/saas-billing/resume`
 
 **Resume**
@@ -186,6 +238,18 @@ Open Stripe's hosted billing page for the current workspace customer.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `409` | No workspace subscription is linked. Resume a plan from Billing.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; Settle your existing subscription through the billing portal first.; Subscription does not match this workspace. |
+| `422` | Idempotency key reused with a different request body. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
 
 ## POST `/api/v1/saas-billing/schedule/cancel`
 
@@ -215,6 +279,18 @@ Open Stripe's hosted billing page for the current workspace customer.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `409` | No workspace subscription is linked. Resume a plan from Billing.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; Subscription does not match this workspace.; There is no scheduled tier downgrade to cancel. |
+| `422` | Idempotency key reused with a different request body. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
+
 ## GET `/api/v1/saas-billing/vault`
 
 **Vault**
@@ -236,6 +312,15 @@ Open Stripe's hosted billing page for the current workspace customer.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
 
 ## GET `/api/v1/saas-billing/subscription`
 
@@ -261,6 +346,16 @@ Open Stripe's hosted billing page for the current workspace customer.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | Insufficient role; No access to organization |
+| `409` | No workspace subscription is linked. Resume a plan from Billing.; Subscription does not match this workspace. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
+
 ## POST `/api/v1/saas-billing/confirm`
 
 **Confirm Checkout**
@@ -275,7 +370,7 @@ Open Stripe's hosted billing page for the current workspace customer.
 **Calls into**
 
 - `backend/app/core/constants.py:36` — `SaasTier`
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/integrations/stripe_client.py:171` — `StripePlatform.retrieve_checkout_session`
 - `backend/app/services/saas_billing_service.py:59` — `status`
 - `backend/app/services/workspace_subscription_service.py:27` — `stripe_call`
@@ -289,6 +384,16 @@ Open Stripe's hosted billing page for the current workspace customer.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Checkout session does not match this workspace. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Checkout plan could not be verified.; Payment needs attention. Update your payment method in the billing portal, then retry.; Stripe has not activated this subscription.; Stripe has not completed this subscription checkout.; Stripe has not confirmed the subscription payment. |
+| `403` | Insufficient role; No access to organization |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
 
 ## GET `/api/v1/saas-billing/invoices`
 
@@ -321,6 +426,15 @@ Open Stripe's hosted billing page for the current workspace customer.
 | `200` | Successful Response | [`InvoicePageOut`](#invoicepageout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Payment needs attention. Update your payment method in the billing portal, then retry. |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `503` | Stripe billing is not configured.; Stripe could not complete this billing action. Your request can be retried safely. |
+
 ## GET `/api/v1/saas-billing/invoices/{invoice_id}/pdf`
 
 **Invoice Pdf**
@@ -348,6 +462,14 @@ Open Stripe's hosted billing page for the current workspace customer.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Invoice not found |
 
 ---
 

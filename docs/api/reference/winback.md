@@ -18,6 +18,8 @@
 
 **Lapsed**
 
+Expired / cancelled members with their last-visit and last-outreach info. _(from `winback_service.lapsed_members`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
@@ -37,9 +39,18 @@
 | `200` | Successful Response | [`LapsedMemberOut`](#lapsedmemberout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/win-back/summary`
 
 **Summary**
+
+Win-back performance: contacted, recovered, revenue won back. _(from `winback_service.summary`)_
 
 | | |
 | --- | --- |
@@ -60,9 +71,18 @@
 | `200` | Successful Response | [`WinBackSummaryOut`](#winbacksummaryout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/win-back/campaign`
 
 **Campaign**
+
+Send the win-back offer to lapsed members not contacted recently. _(from `winback_service.run_campaign`)_
 
 | | |
 | --- | --- |
@@ -85,9 +105,18 @@
 | `200` | Successful Response | [`CampaignResult`](#campaignresult) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/win-back/members/{member_id}/recovered`
 
 **Mark Recovered**
+
+Resolve a member's latest open win-back when they reactivate. _(from `winback_service.mark_recovered`)_
 
 | | |
 | --- | --- |
@@ -113,9 +142,18 @@
 | `200` | Successful Response | object |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/win-back/members/{member_id}/lost`
 
 **Mark Lost**
+
+Mark a member's open outreach lost (manual). _(from `winback_service.close_attempt`)_
 
 | | |
 | --- | --- |
@@ -140,6 +178,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | object |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ---
 

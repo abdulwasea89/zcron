@@ -2,11 +2,16 @@
 // they are never exposed to client-side JavaScript (XSS-safe). Only Next.js
 // server code (route handlers, server components) can read them.
 import { cookies } from "next/headers";
-import { ACCESS_COOKIE, ORG_COOKIE, REFRESH_COOKIE } from "./cookies";
+import {
+  ACCESS_COOKIE,
+  ACCESS_MAX_AGE,
+  ORG_COOKIE,
+  REFRESH_COOKIE,
+  REFRESH_MAX_AGE,
+  SESSION_COOKIE_BASE,
+} from "./cookies";
 
 export { ACCESS_COOKIE, ORG_COOKIE, REFRESH_COOKIE };
-
-const secure = process.env.COOKIE_SECURE === "1";
 
 export interface SessionTokens {
   access_token: string;
@@ -17,18 +22,12 @@ export interface SessionTokens {
 /** Persist tokens after a successful login/refresh. */
 export async function setSession(tokens: SessionTokens): Promise<void> {
   const jar = await cookies();
-  const base = {
-    httpOnly: true,
-    secure,
-    sameSite: "lax" as const,
-    path: "/",
-  };
-  // Access token: short-lived (matches backend 15-min access token).
-  jar.set(ACCESS_COOKIE, tokens.access_token, { ...base, maxAge: 60 * 15 });
-  // Refresh token: 7 days (backend default).
-  jar.set(REFRESH_COOKIE, tokens.refresh_token, { ...base, maxAge: 60 * 60 * 24 * 7 });
+  const base = SESSION_COOKIE_BASE;
+  jar.set(ACCESS_COOKIE, tokens.access_token, { ...base, maxAge: ACCESS_MAX_AGE });
+  // The backend rotates the refresh token on every refresh: always store the new one.
+  jar.set(REFRESH_COOKIE, tokens.refresh_token, { ...base, maxAge: REFRESH_MAX_AGE });
   if (tokens.organization_id) {
-    jar.set(ORG_COOKIE, tokens.organization_id, { ...base, maxAge: 60 * 60 * 24 * 7 });
+    jar.set(ORG_COOKIE, tokens.organization_id, { ...base, maxAge: REFRESH_MAX_AGE });
   }
 }
 

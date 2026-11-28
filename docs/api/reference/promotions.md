@@ -31,6 +31,13 @@
 | `200` | Successful Response | [`PromotionOut`](#promotionout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/promotions`
 
 **Create Promotion**
@@ -55,6 +62,15 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`PromotionOut`](#promotionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+| `409` | Promo code already exists. |
 
 ## PATCH `/api/v1/promotions/{promotion_id}`
 
@@ -83,6 +99,14 @@
 | `200` | Successful Response | [`PromotionOut`](#promotionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Promo code not found. |
+
 ## DELETE `/api/v1/promotions/{promotion_id}`
 
 **Delete Promotion**
@@ -107,6 +131,14 @@
 | --- | --- | --- |
 | `204` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Promo code not found. |
 
 ---
 

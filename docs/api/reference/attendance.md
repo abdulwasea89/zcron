@@ -52,6 +52,15 @@ Resolve an organization-scoped card UID and record a card check-in.
 | `201` | Successful Response | [`CheckInOut`](#checkinout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization.; This card is not linked to a member in this workspace. |
+| `422` | Enter a valid card identifier. |
+
 ## PUT `/api/v1/attendance/members/{member_id}/card`
 
 **Assign Attendance Card**
@@ -84,6 +93,16 @@ Assign or replace an RFID card for an organization member.
 | `204` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
+| `409` | This card is already linked to another member. |
+| `422` | Enter a valid card identifier. |
+
 ## DELETE `/api/v1/attendance/members/{member_id}/card`
 
 **Remove Attendance Card**
@@ -113,6 +132,14 @@ Unlink a lost or retired card from a member.
 | --- | --- | --- |
 | `204` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
 
 ## GET `/api/v1/attendance/members`
 
@@ -148,6 +175,13 @@ directory, which front desk cannot read. Each hit carries its status card.
 | `200` | Successful Response | [`AttendanceMember`](#attendancemember)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/attendance/roster`
 
 **Roster**
@@ -172,6 +206,13 @@ Everyone in the org (id/name/email/status) for offline check-in search.
 | --- | --- | --- |
 | `200` | Successful Response | [`AttendanceMember`](#attendancemember)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/attendance/sync`
 
@@ -200,6 +241,14 @@ Flush offline-queued check-ins (idempotent per item).
 | --- | --- | --- |
 | `200` | Successful Response | [`SyncOut`](#syncout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
 
 ## POST `/api/v1/attendance/check-in`
 
@@ -234,9 +283,19 @@ Log a member visit (manual or QR) and return status-on-check-in.
 | `201` | Successful Response | [`CheckInOut`](#checkinout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
+
 ## GET `/api/v1/attendance/today`
 
 **Today**
+
+Today's check-ins with member names and their status card, newest first. _(from `attendance_service.list_today`)_
 
 | | |
 | --- | --- |
@@ -256,9 +315,18 @@ Log a member visit (manual or QR) and return status-on-check-in.
 | `200` | Successful Response | [`AttendanceOut`](#attendanceout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
+
 ## GET `/api/v1/attendance/members/{member_id}/visits`
 
 **Member Visits**
+
+A member's visit history, newest first. _(from `attendance_service.list_for_member`)_
 
 | | |
 | --- | --- |
@@ -284,9 +352,19 @@ Log a member visit (manual or QR) and return status-on-check-in.
 | `200` | Successful Response | [`AttendanceOut`](#attendanceout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
+| `404` | Member not found in this organization. |
+
 ## GET `/api/v1/attendance/summary`
 
 **Summary**
+
+Front-desk headline numbers for today (org-local day). _(from `attendance_service.summary`)_
 
 | | |
 | --- | --- |
@@ -305,6 +383,13 @@ Log a member visit (manual or QR) and return status-on-check-in.
 | --- | --- | --- |
 | `200` | Successful Response | [`AttendanceSummary`](#attendancesummary) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
 
 ---
 

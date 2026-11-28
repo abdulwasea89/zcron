@@ -1,7 +1,7 @@
 """AuthSession: centrally-tracked auth sessions, revocable by owner (Section 5.9).
 
-Stores only a hash of the refresh token. Revoking a session invalidates its
-refresh token immediately. Org-code rotation revokes sessions authenticated via
+Stores only a hash of the current refresh token. Revoking a session invalidates
+its refresh token immediately; refresh tokens rotate on every use. Org-code rotation revokes sessions authenticated via
 the old code (Section 7.5).
 """
 
@@ -20,6 +20,11 @@ class AuthSession(UUIDModel, TimestampModel, table=True):
     user_id: str = Field(index=True, foreign_key="users.id")
     organization_id: str | None = Field(default=None, index=True)
     refresh_token_hash: str = Field(index=True)
+    # Refresh token rotation: each refresh moves to the next generation and the
+    # previous token stops working (after a short grace period for concurrent
+    # requests). Presenting an older token means it was copied: the session is revoked.
+    refresh_generation: int = Field(default=0)
+    refresh_rotated_at: datetime | None = None
 
     device_type: str | None = None
     os: str | None = None

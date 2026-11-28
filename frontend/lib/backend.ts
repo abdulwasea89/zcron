@@ -6,6 +6,8 @@ import {
   getRefreshToken,
   setSession,
 } from "./session";
+import { headers as requestHeaders } from "next/headers";
+import { friendlyError, genericMessage } from "./errors";
 
 const BASE = process.env.BACKEND_URL ?? "http://localhost:8000";
 const PREFIX = "/api/v1";
@@ -18,21 +20,6 @@ export class BackendError extends Error {
     this.status = status;
     this.detail = detail;
   }
-}
-
-function extractDetail(body: unknown, fallback: string): string {
-  if (body && typeof body === "object" && "detail" in body) {
-    const d = (body as { detail: unknown }).detail;
-    if (typeof d === "string") return d;
-    if (Array.isArray(d) && d.length) {
-      const first = d[0];
-      if (typeof first === "string") return first;
-      if (typeof first === "object" && first && "msg" in first) {
-        return (first as { msg: string }).msg;
-      }
-    }
-  }
-  return fallback;
 }
 
 interface CallOpts {
@@ -52,9 +39,9 @@ async function tryRefresh(): Promise<RefreshResult | null> {
   const refresh = await getRefreshToken();
   if (!refresh) return null;
   const org = await getOrgId();
-  const res = await fetch(`${BASE}${PREFIX}/auth/refresh`, {
+  const res = await safeFetch(`${BASE}${PREFIX}/auth/refresh`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...(await clientHeaders()), "Content-Type": "application/json" },
     body: JSON.stringify({ refresh_token: refresh, organization_id: org ?? null }),
     cache: "no-store",
   });
@@ -80,10 +67,39 @@ function safeJson(text: string): unknown {
   }
 }
 
+// Pass the browser's IP chain and user agent on, so the backend's per-IP login
+// limits and audit logs see the real user, not this server. nginx appends the
+// client address to X-Forwarded-For; the backend trusts only that last hop.
+// Outside a request (build time, background work) there is nothing to forward.
+async function clientHeaders(): Promise<Record<string, string>> {
+  try {
+    const incoming = await requestHeaders();
+    const out: Record<string, string> = {};
+    const forwardedFor = incoming.get("x-forwarded-for");
+    if (forwardedFor) out["X-Forwarded-For"] = forwardedFor;
+    const userAgent = incoming.get("user-agent");
+    if (userAgent) out["User-Agent"] = userAgent;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+// Network failure (backend down, DNS, refused connection): never let the raw
+// TypeError — which can name the backend host — reach a route response.
+async function safeFetch(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new BackendError(503, genericMessage(0));
+  }
+}
+
 async function fetchBackend(path: string, opts: CallOpts): Promise<Response> {
   const { method = "GET", body, auth = true, headers = {}, retryOn401 = true } = opts;
 
-  const h: Record<string, string> = { ...headers };
+  const forwarded = await clientHeaders();
+  const h: Record<string, string> = { ...forwarded, ...headers };
   const isFormData = body instanceof FormData;
   if (body !== undefined && !isFormData) h["Content-Type"] = "application/json";
 
@@ -97,7 +113,7 @@ async function fetchBackend(path: string, opts: CallOpts): Promise<Response> {
     if (orgId) h["X-Organization-Id"] = orgId;
   }
 
-  const res = await fetch(`${BASE}${PREFIX}${path}`, {
+  const res = await safeFetch(`${BASE}${PREFIX}${path}`, {
     method,
     headers: h,
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
@@ -108,12 +124,12 @@ async function fetchBackend(path: string, opts: CallOpts): Promise<Response> {
   if (res.status === 401 && auth && retryOn401) {
     const refreshResult = await tryRefresh();
     if (refreshResult) {
-      const retryH: Record<string, string> = { ...headers };
+      const retryH: Record<string, string> = { ...forwarded, ...headers };
       if (body !== undefined && !isFormData) retryH["Content-Type"] = "application/json";
       retryH["Authorization"] = `Bearer ${refreshResult.accessToken}`;
       if (refreshResult.orgId) retryH["X-Organization-Id"] = refreshResult.orgId;
 
-      const retryRes = await fetch(`${BASE}${PREFIX}${path}`, {
+      const retryRes = await safeFetch(`${BASE}${PREFIX}${path}`, {
         method,
         headers: retryH,
         body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
@@ -133,7 +149,7 @@ export async function backend<T = unknown>(path: string, opts: CallOpts = {}): P
   const data = text ? safeJson(text) : null;
 
   if (!res.ok) {
-    throw new BackendError(res.status, extractDetail(data, `Request failed (${res.status})`));
+    throw new BackendError(res.status, friendlyError(res.status, data));
   }
   return data as T;
 }
@@ -145,7 +161,7 @@ export async function backendRaw(path: string, opts: CallOpts = {}): Promise<Res
   if (!res.ok) {
     const text = await res.text();
     const data = text ? safeJson(text) : null;
-    throw new BackendError(res.status, extractDetail(data, `Request failed (${res.status})`));
+    throw new BackendError(res.status, friendlyError(res.status, data));
   }
   return res;
 }
