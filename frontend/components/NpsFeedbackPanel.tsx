@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Badge, Button, Spinner } from "@/components/ui";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type Milestone = { milestone: string; sent: number; responded: number; response_rate: number | null; nps_score: number | null };
 type Summary = { responded: number; response_rate: number | null; nps_score: number | null; promoters: number; passives: number; detractors: number; by_milestone: Milestone[] };
@@ -34,7 +35,7 @@ export function NpsFeedbackPanel() {
       setResponses(recent);
       setClusters(themes);
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not load member feedback.");
+      setError(userMessage(cause, "Could not load member feedback."));
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,7 @@ export function NpsFeedbackPanel() {
       setResponses(recent);
       setClusters(themes);
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof ApiError ? cause.message : "Could not load member feedback.");
+      if (!cancelled) setError(userMessage(cause, "Could not load member feedback."));
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [load]);

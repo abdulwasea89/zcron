@@ -41,6 +41,15 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Gym not found. |
+| `422` | Choose a date range of at most 366 days, with the end on or after the start. |
+
 ## GET `/api/v1/finance/disputes`
 
 **List Disputes**
@@ -65,6 +74,15 @@ List recent disputes from the gym's own Stripe Connect account.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Gym not found. |
+| `409` | Connect a Stripe account to review disputes. |
 
 ## POST `/api/v1/finance/disputes/{dispute_id}/evidence`
 
@@ -105,6 +123,18 @@ Stage or submit evidence to Stripe from the gym's Connect account.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `409` | Connect a Stripe account before responding to disputes.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This dispute is no longer accepting evidence. |
+| `422` | Add at least one evidence field.; Choose an evidence file uploaded to this gym’s Stripe account.; Idempotency key reused with a different request body. |
+| `502` | Could not reach Stripe to load this dispute.; Could not save dispute evidence with Stripe.; Could not verify the evidence file with Stripe. |
+| `503` | Stripe dispute access is unavailable. |
+
 ## POST `/api/v1/finance/disputes/{dispute_id}/evidence-file`
 
 **Upload Dispute Evidence File**
@@ -142,6 +172,19 @@ Upload one PDF or image to the gym's connected Stripe account.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `409` | Connect a Stripe account before uploading dispute evidence.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This dispute is no longer accepting evidence. |
+| `413` | Evidence files must be 5 MB or smaller. |
+| `422` | Choose a PDF, PNG, or JPEG evidence file.; Idempotency key reused with a different request body.; Upload a valid PDF, PNG, or JPEG evidence file. |
+| `502` | Could not upload the evidence file to Stripe. |
+| `503` | Stripe dispute access is unavailable. |
+
 ## GET `/api/v1/finance/payments.csv`
 
 **Export Payments**
@@ -170,6 +213,15 @@ Upload one PDF or image to the gym's connected Stripe account.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Gym not found. |
+| `422` | Choose a date range of at most 366 days, with the end on or after the start. |
 
 ## GET `/api/v1/finance/refunds.csv`
 
@@ -202,6 +254,15 @@ Export dated refund movements for bookkeeping reconciliation.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Gym not found. |
+| `422` | Choose a date range of at most 366 days, with the end on or after the start. |
+
 ## GET `/api/v1/finance/payments/{payment_id}/evidence.zip`
 
 **Payment Evidence**
@@ -215,7 +276,7 @@ Export dated refund movements for bookkeeping reconciliation.
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 
 **Parameters**
@@ -230,6 +291,14 @@ Export dated refund movements for bookkeeping reconciliation.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Payment not found. |
 
 ---
 

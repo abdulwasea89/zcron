@@ -35,6 +35,13 @@
 | `200` | Successful Response | [`GymFormOut`](#gymformout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/gym-forms/forms`
 
 **Create Form**
@@ -60,6 +67,13 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`GymFormOut`](#gymformout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
 
 ## POST `/api/v1/gym-forms/forms/{form_id}/versions`
 
@@ -93,6 +107,14 @@
 | `201` | Successful Response | [`GymFormOut`](#gymformout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Active form not found. |
+
 ## POST `/api/v1/gym-forms/forms/{form_id}/archive`
 
 **Archive Form**
@@ -122,6 +144,14 @@
 | `200` | Successful Response | [`GymFormOut`](#gymformout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Active form not found. |
+
 ## GET `/api/v1/gym-forms/collection-forms`
 
 **Collection Forms**
@@ -144,6 +174,13 @@
 | `200` | Successful Response | [`GymFormOption`](#gymformoption)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/gym-forms/members/{member_id}/acceptances`
 
 **Record Acceptance**
@@ -158,7 +195,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/models/gym_form.py:29` — `GymFormAcceptance`
 - `backend/app/schemas/gym_forms.py:45` — `GymFormAcceptanceOut`
 - `backend/app/services/audit_service.py:47` — `record_audit`
@@ -177,6 +214,17 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`GymFormAcceptanceOut`](#gymformacceptanceout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Active form not found.; Member not found. |
+| `409` | This member already has a signed copy of this form version. |
+| `413` | Signed evidence must be 10MB or smaller. |
+| `422` | Attach the signed form evidence.; Enter the name shown on the signed document.; Upload a valid PDF, PNG, JPEG, or WebP signed document. |
 
 ## GET `/api/v1/gym-forms/members/{member_id}/acceptances`
 
@@ -207,6 +255,14 @@
 | `200` | Successful Response | [`GymFormAcceptanceOut`](#gymformacceptanceout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+
 ## GET `/api/v1/gym-forms/acceptances/{acceptance_id}/evidence`
 
 **Acceptance Evidence**
@@ -234,6 +290,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Signed evidence not found. |
 
 ---
 

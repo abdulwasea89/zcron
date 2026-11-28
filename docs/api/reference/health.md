@@ -18,7 +18,7 @@
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/main.py:84` |
+| Handler | `backend/app/main.py:167` |
 | Operation ID | `health_health_get` |
 
 **Responses**
@@ -40,7 +40,7 @@ still typing, so sign-in finds both already warm. No tenant data is read.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/main.py:89` |
+| Handler | `backend/app/main.py:172` |
 | Operation ID | `health_ready_health_ready_get` |
 
 **Responses**

@@ -7,13 +7,14 @@ import { Alert, Badge, Button, Input, Spinner } from "@/components/ui";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type Challenge = { id: string; title: string; description: string | null; goal_type: string; goal_target: number; reward: string | null; status: string; is_public: boolean; starts_at: string; ends_at: string; published_at: string | null; participants: number };
 type ChallengeOut = Omit<Challenge, "participants">;
 type Detail = Omit<Challenge, "participants"> & { participants: { member_id: string; member_name: string; progress: number; status: string; completed_at: string | null }[] };
 const statusLabel: Record<string, string> = { draft: "Draft", published: "Published", paused: "Paused", completed: "Completed", archived: "Archived" };
-const safeError = (error: unknown) => error instanceof ApiError ? error.message : "Could not load challenges.";
+const safeError = (error: unknown) => userMessage(error, "Could not load challenges.");
 
 export function ChallengesAdminPanel() {
   const [rows, setRows] = useState<Challenge[]>([]);
@@ -73,7 +74,7 @@ export function ChallengesAdminPanel() {
       setComposer(false); setTitle(""); setDescription(""); setReward(""); setStartsAt(""); setEndsAt("");
       setRows(await api.get<Challenge[]>("/challenges/admin?limit=200"));
       setSelectedId(challenge.id); toast.success("Challenge saved as a draft.");
-    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Could not save challenge."); }
+    } catch (cause) { toast.error(userMessage(cause, "Could not save challenge.")); }
     finally { setBusy(false); }
   }
 

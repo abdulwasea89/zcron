@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { accountSchema, collectErrors } from "@/lib/validation/register";
 import { checkPwned } from "@/lib/hibp";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 function cx(...parts: (string | false | undefined | null)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -76,7 +77,7 @@ export default function RegisterPage() {
       body: JSON.stringify(body),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Something went wrong");
+    if (!res.ok) throw new Error(safeDetail(data, "Something went wrong"));
     return data;
   }
 
@@ -150,7 +151,7 @@ export default function RegisterPage() {
       await post("/api/auth/register", { email, password, confirm_password: confirm });
       setStep(2);
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }
@@ -167,7 +168,7 @@ export default function RegisterPage() {
       router.push("/app");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }
@@ -178,7 +179,7 @@ export default function RegisterPage() {
     try {
       await post("/api/auth/resend-code", { email });
       setNotice("A new verification code was sent.");
-    } catch (err) { setError((err as Error).message); }
+    } catch (err) { setError(userMessage(err)); }
     finally { setLoading(false); }
   }
 

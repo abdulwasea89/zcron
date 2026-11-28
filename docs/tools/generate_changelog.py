@@ -1,4 +1,8 @@
-"""Generate ``CHANGELOG.md`` from the complete git history.
+"""Generate ``docs/history/commit-log.md`` from the complete git history.
+
+This is the developer-level log of every commit. The user-facing, versioned
+changelog is the hand-written ``CHANGELOG.md`` at the repo root (see
+``docs/releasing.md``).
 
 Every commit appears once, with its author date, time and UTC offset, a short
 hash, its subject, the areas of the repository it touched and its size. Nothing
@@ -20,7 +24,7 @@ from collections import Counter, OrderedDict, defaultdict
 from pathlib import Path
 
 REPO = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
-OUT = REPO / "CHANGELOG.md"
+OUT = REPO / "docs" / "history" / "commit-log.md"
 SEP = "\x1e"  # record separator between commits
 FIELD = "\x1f"  # unit separator between fields
 

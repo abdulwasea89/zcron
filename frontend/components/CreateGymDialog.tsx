@@ -7,6 +7,7 @@ import { Check, Clock, MapPin } from "lucide-react";
 import { StepDialog } from "@/components/StepDialog";
 import { Alert, Input, Select } from "@/components/ui";
 import type { SaasTier } from "@/lib/types";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 const TIERS: { value: SaasTier; label: string; price: number; detail: string; features: string[] }[] = [
   { value: "starter", label: "Starter", price: 29, detail: "For a new or small gym", features: ["Up to 25 members", "Card and cash payments", "Classes and check-in"] },
@@ -44,12 +45,12 @@ export function CreateGymDialog({ onClose }: { onClose: () => void }) {
         body: JSON.stringify({ details: { name: name.trim(), address: address.trim() || null, timezone, default_currency: currency }, tier }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Couldn't create the gym");
+      if (!res.ok) throw new Error(safeDetail(data, "Couldn't create the gym"));
       onClose();
       router.push("/app");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }

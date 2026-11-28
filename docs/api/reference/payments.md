@@ -36,6 +36,14 @@ A member's own payment history (self-service, member role).
 | `200` | Successful Response | [`PaymentOut`](#paymentout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Membership not found. |
+
 ## GET `/api/v1/payments`
 
 **List Payments**
@@ -64,6 +72,13 @@ A member's own payment history (self-service, member role).
 | --- | --- | --- |
 | `200` | Successful Response | [`PaymentOut`](#paymentout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/payments/refund`
 
@@ -96,9 +111,23 @@ A member's own payment history (self-service, member role).
 | `200` | Successful Response | [`RefundOut`](#refundout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `402` | Refund failed at Stripe. |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Payment not found. |
+| `409` | Cannot refund this card payment.; Payment is not refundable.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body.; Invalid refund amount.; Only member payments can be refunded here. SaaS subscription charges are managed in billing settings. |
+
 ## POST `/api/v1/payments/{payment_id}/verify`
 
 **Verify Card Payment**
+
+Recheck a recorded card intent without guessing an unknown outcome. _(from `payments_service.verify_card_payment`)_
 
 | | |
 | --- | --- |
@@ -124,6 +153,17 @@ A member's own payment history (self-service, member role).
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Payment not found. |
+| `409` | The gym's payment account is unavailable.; This payment has no connected Stripe intent to check. |
+| `502` | Could not verify the payment with Stripe. |
+| `503` | Stripe did not return a verifiable payment. |
 
 ---
 

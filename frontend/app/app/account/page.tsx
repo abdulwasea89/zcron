@@ -9,6 +9,7 @@ import { titleCase } from "@/lib/format";
 import type { OrganizationOut, ProfileOut } from "@/lib/types";
 import { MfaCard } from "./MfaCard";
 import { AccountFields, emptyAccountFields, type AccountFieldsValue } from "@/components/settings/AccountFields";
+import { userMessage } from "@/lib/errors";
 
 type StripePaymentElement = { mount: (element: HTMLElement) => void; destroy: () => void };
 type StripeElements = {
@@ -124,7 +125,7 @@ export default function AccountPage() {
         paymentElement.mount(paymentMountRef.current);
         stripeRef.current = stripe; elementsRef.current = elements;
         paymentElementRef.current = paymentElement; setPaymentReady(true);
-      } catch (e) { if (active) setError((e as ApiError).message || (e as Error).message); }
+      } catch (e) { if (active) setError(userMessage(e)); }
     })();
     return () => { active = false; paymentElementRef.current?.destroy(); paymentElementRef.current = null; elementsRef.current = null; stripeRef.current = null; setPaymentReady(false); };
   }, [paymentFlow]);
@@ -142,7 +143,7 @@ export default function AccountPage() {
         const element = elements.create("payment"); element.mount(recurringSetupMountRef.current);
         recurringSetupStripeRef.current = stripe; recurringSetupElementsRef.current = elements;
         recurringSetupElementRef.current = element; setRecurringSetupReady(true);
-      } catch (cause) { if (active) setError((cause as ApiError).message || (cause as Error).message); }
+      } catch (cause) { if (active) setError(userMessage(cause)); }
     })();
     return () => { active = false; recurringSetupElementRef.current?.destroy(); recurringSetupElementRef.current = null; recurringSetupElementsRef.current = null; recurringSetupStripeRef.current = null; setRecurringSetupReady(false); };
   }, [recurringSetup]);
@@ -177,7 +178,7 @@ export default function AccountPage() {
       if (result.error) throw new Error(result.error.message || "Stripe could not save this payment method.");
       if (result.setupIntent?.status === "succeeded") await finishRecurringSetup(result.setupIntent.id);
       else setNotice("Payment-method setup is processing. We’ll enable renewals after Stripe confirms it.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the payment method."); }
+    } catch (cause) { setError(userMessage(cause, "Could not save the payment method.")); }
     finally { setMembershipBusy(false); }
   }
 

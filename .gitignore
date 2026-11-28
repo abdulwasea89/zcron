@@ -3,6 +3,8 @@ __pycache__/
 .env
 .env.local
 .env*.local
+.env.*
+!.env*.example
 .venv/
 .vercel/
 venv/
@@ -26,3 +28,9 @@ node_modules/
 *.db.bak*
 *.sqlite
 *.sqlite3
+
+# Test coverage output
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

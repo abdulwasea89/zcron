@@ -1,5 +1,13 @@
 # Backend deployment configuration
 
+There are two supported ways to run Acron in production:
+
+- **Single server with Docker Compose** (API, workers, Postgres, Redis, web app and
+  nginx with HTTPS on one host): see [deploy/README.md](../deploy/README.md).
+- **Managed hosting** (backend on Vercel, Postgres on Neon, a managed Redis): this page.
+
+The variables below apply to both; the Docker setup generates the secrets for you.
+
 The backend uses FastAPI, PostgreSQL and Redis. Apply the Alembic migrations before serving traffic, and run the Celery worker and scheduler separately from the request-serving API. Do not deploy local SQLite files or `.env` files.
 
 Set these backend variables as secrets in the target Vercel environment:
@@ -16,6 +24,8 @@ Set these backend variables as secrets in the target Vercel environment:
 | `INBOX_ENCRYPTION_KEY` | Stable Fernet key for inbox provider credentials. |
 | `FRONTEND_URL` | Public frontend URL used in email links. |
 | `INBOX_PUBLIC_WEBHOOK_BASE_URL` | Public API origin used for inbox provider callbacks. |
+
+Optional error tracking: set `SENTRY_DSN` for the API and workers (and `SENTRY_DSN` plus `NEXT_PUBLIC_SENTRY_DSN` for the web app). Reports never include request bodies, headers, cookies, query strings or IP addresses; see `backend/app/core/observability.py` and `frontend/lib/sentry-privacy.ts`.
 
 Configure Stripe keys and both webhook signing secrets when using payments, an email provider and verified sender for email, and `GROQ_API_KEY` for live assistant responses. See `backend/.env.example` for the exact optional variable names. These are server secrets; do not put them in mobile public environment variables or Git.
 

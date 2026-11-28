@@ -1,0 +1,182 @@
+# Acron production stack (single host). Run through deploy/deploy.sh, which
+# validates the environment first:
+#   deploy/deploy.sh up
+#
+# Only nginx publishes ports (80, 443). Postgres, Redis, the API and the web app
+# are reachable only on the private "internal" network.
+#
+# All settings come from .env.production (or .env.staging) at the repo root (see
+# .env.production.example). Compose reads it for ${...} substitution via
+# --env-file, and each app service loads it with env_file.
+
+name: acron
+
+x-backend: &backend
+  image: acron-backend:${IMAGE_TAG:-latest}
+  build:
+    context: ../backend
+    dockerfile: ../docker/Dockerfile
+  env_file: ../.env.${DEPLOY_ENV:-production}
+  environment: &backend-env
+    APP_ENV: production
+    DEBUG: "false"
+    USE_CLOUD_DB: "yes"
+    CLOUD_DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${APP_DB_NAME}
+    DATABASE_SSL_MODE: disable        # private Docker network, never leaves the host
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    TRUSTED_PROXY_HOPS: "1"           # nginx is the one proxy we control
+    FRONTEND_URL: https://${APP_DOMAIN}
+    SENTRY_ENVIRONMENT: ${DEPLOY_ENV:-production}
+    SENTRY_RELEASE: ${IMAGE_TAG:-}
+    CORS_ORIGINS: https://${APP_DOMAIN}
+  networks: [internal]
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}
+      POSTGRES_DB: postgres
+      APP_DB_USER: ${APP_DB_USER:?set APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      APP_DB_NAME: ${APP_DB_NAME:?set APP_DB_NAME}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${APP_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    # Password comes from the environment, so it isn't baked into the container command.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --save 60 1000"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    networks: [internal]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  # Applies database migrations once per deploy, then exits. The API only
+  # starts after it succeeds.
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  backend:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10 | grep -q pong"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Exactly one scheduler: two would send every scheduled job twice.
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  frontend:
+    image: acron-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ../frontend
+      dockerfile: ../docker/frontend.Dockerfile
+      args:
+        BACKEND_URL: http://backend:8000
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+        NEXT_PUBLIC_LEGAL_ENTITY: ${NEXT_PUBLIC_LEGAL_ENTITY:-}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${DEPLOY_ENV:-production}
+    environment:
+      BACKEND_URL: http://backend:8000
+      COOKIE_SECURE: "1"
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${DEPLOY_ENV:-production}
+      SENTRY_RELEASE: ${IMAGE_TAG:-}
+    networks: [internal]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      backend: { condition: service_healthy }
+    logging: *logging
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN}
+      NGINX_ENVSUBST_FILTER: "^(APP_DOMAIN|API_DOMAIN)$$"
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+    networks: [internal]
+    restart: unless-stopped
+    depends_on:
+      frontend: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    logging: *logging
+
+  # Renews the TLS certificate twice a day; nginx is reloaded by deploy.sh renew.
+  # Started with: deploy/deploy.sh init-certs (first time) — then it keeps running.
+  certbot:
+    image: certbot/certbot:v3.1.0
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/certbot
+    restart: unless-stopped
+    profiles: [tls]
+    logging: *logging
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
+  redisdata:
+  letsencrypt:
+  acme:

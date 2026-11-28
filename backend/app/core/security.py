@@ -14,7 +14,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from passlib.context import CryptContext
 
 from app.core.config import settings
@@ -125,6 +126,37 @@ def create_refresh_token(*, user_id: str, org_id: str | None, role: str | None) 
     )
 
 
+def refresh_token_for(
+    *,
+    user_id: str,
+    org_id: str | None,
+    role: str | None,
+    session_id: str,
+    generation: int,
+    issued_at: datetime,
+    expires_at: datetime,
+) -> str:
+    """The refresh token for one generation of a session.
+
+    Deterministic: the same session, generation and times always give the same
+    token. That lets concurrent refreshes racing with the just-replaced token
+    all receive the current one instead of logging each other out.
+    ``issued_at`` / ``expires_at`` are naive UTC (as stored in the database).
+    """
+
+    payload: dict[str, Any] = {
+        "sub": user_id,
+        "org_id": org_id,
+        "role": role,
+        "type": REFRESH,
+        "sid": session_id,
+        "gen": generation,
+        "iat": int(issued_at.replace(tzinfo=timezone.utc).timestamp()),
+        "exp": int(expires_at.replace(tzinfo=timezone.utc).timestamp()),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
 def create_websocket_ticket(
     *, user_id: str, org_id: str, role: str, session_id: str
 ) -> str:
@@ -157,7 +189,7 @@ def create_signup_token(*, user_id: str, org_id: str, member_id: str) -> str:
 
 
 def decode_token(token: str) -> dict[str, Any]:
-    """Decode and validate a JWT. Raises JWTError on failure."""
+    """Decode and validate a JWT (signature, algorithm, expiry). Raises PyJWTError on failure."""
 
     return jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
 
@@ -165,7 +197,7 @@ def decode_token(token: str) -> dict[str, Any]:
 def safe_decode(token: str) -> dict[str, Any] | None:
     try:
         return decode_token(token)
-    except JWTError:
+    except PyJWTError:
         return None
 
 

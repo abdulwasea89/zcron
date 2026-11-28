@@ -34,6 +34,13 @@
 | `200` | Successful Response | [`DataSubjectRequestOut`](#datasubjectrequestout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/privacy/data-requests`
 
 **Create Data Request**
@@ -67,6 +74,17 @@
 | `201` | Successful Response | [`DataSubjectRequestOut`](#datasubjectrequestout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member account not found.; Member not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## PUT `/api/v1/privacy/data-requests/{request_id}/review`
 
 **Record Privacy Review**
@@ -80,7 +98,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:40` — `claim`
@@ -101,9 +119,22 @@
 | `200` | Successful Response | [`DataSubjectRequestOut`](#datasubjectrequestout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Data request not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This request is already closed. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## POST `/api/v1/privacy/data-requests/{request_id}/decision`
 
 **Decide Data Request**
+
+Redact tenant profile data and revoke access while retaining ledger rows. _(from `privacy_service.erase_member_from_workspace`)_
 
 | | |
 | --- | --- |
@@ -114,7 +145,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:40` — `claim`
@@ -135,6 +166,17 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`DataSubjectRequestOut`](#datasubjectrequestout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Data request not found.; Member account not found.; Member not found. |
+| `409` | Begin erasure review and redact the workspace profile before closing this request.; Record linked-record, processor, and retention/backup review before closing erasure.; Record verified requester identity and authority before erasure.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; Staff accounts require a separate access and employment-record review.; This request is already closed. |
+| `422` | Idempotency key reused with a different request body. |
 
 ## GET `/api/v1/privacy/members/{member_id}/consent`
 
@@ -160,6 +202,14 @@
 | `200` | Successful Response | [`MemberMarketingConsentOut`](#membermarketingconsentout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+
 ## PUT `/api/v1/privacy/members/{member_id}/consent`
 
 **Update Member Marketing Consent**
@@ -173,7 +223,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:40` — `claim`
@@ -193,6 +243,17 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberMarketingConsentOut`](#membermarketingconsentout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
 
 ## GET `/api/v1/privacy/members/{member_id}/export`
 
@@ -221,6 +282,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only owners and managers can export member data.; This action is not permitted for your role. |
+| `404` | Member account not found.; Member not found. |
 
 ---
 

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState<"request" | "reset">("request");
@@ -34,10 +35,10 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
+      if (!res.ok) throw new Error(safeDetail(data, "Request failed"));
       setStep("reset");
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }
@@ -57,10 +58,10 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email, token: token.trim(), new_password: newPassword }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Reset failed");
+      if (!res.ok) throw new Error(safeDetail(data, "Reset failed"));
       setDone(true);
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }

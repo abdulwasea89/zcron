@@ -39,6 +39,14 @@ The current user's NPS surveys, open ones first.
 | `200` | Successful Response | [`NpsMemberPayloadOut`](#npsmemberpayloadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Member not found in this organization.; You are not a member of this gym. |
+
 ## POST `/api/v1/nps/me/{survey_id}/respond`
 
 **Respond**
@@ -72,6 +80,16 @@ Submit a score (0-10) and optional comment for one of my surveys.
 | `200` | Successful Response | [`NpsMemberPayloadOut`](#npsmemberpayloadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Member not found in this organization.; Survey not found for this member.; You are not a member of this gym. |
+| `409` | This survey is no longer open. |
+| `422` | Score must be between 0 and 10. |
+
 ## GET `/api/v1/nps/summary`
 
 **Summary**
@@ -94,6 +112,13 @@ Submit a score (0-10) and optional comment for one of my surveys.
 | --- | --- | --- |
 | `200` | Successful Response | [`NpsSummaryOut`](#npssummaryout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/nps/responses`
 
@@ -125,9 +150,18 @@ Submit a score (0-10) and optional comment for one of my surveys.
 | `200` | Successful Response | [`NpsResponseAdminOut`](#npsresponseadminout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/nps/clusters`
 
 **Clusters**
+
+Group responses that carry a free-text comment by complaint theme. _(from `nps_service.clusters`)_
 
 | | |
 | --- | --- |
@@ -147,6 +181,13 @@ Submit a score (0-10) and optional comment for one of my surveys.
 | --- | --- | --- |
 | `200` | Successful Response | [`NpsClusterOut`](#npsclusterout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/nps/members/{member_id}`
 
@@ -176,6 +217,14 @@ Submit a score (0-10) and optional comment for one of my surveys.
 | --- | --- | --- |
 | `200` | Successful Response | [`NpsMemberPayloadOut`](#npsmemberpayloadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
 
 ---
 

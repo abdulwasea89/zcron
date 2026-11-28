@@ -7,9 +7,10 @@ import { FieldSelect } from "@/components/FieldSelect";
 import { SelectItem } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/components/Table";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
 
 type GymForm = {
   id: string; form_key: string; title: string; form_type: "waiver" | "health";
@@ -22,7 +23,7 @@ type Acceptance = {
   signed_by_name: string; recorded_at: string; collected_by: string; evidence_filename: string;
 };
 
-const errorMessage = (e: unknown) => e instanceof ApiError ? e.message : "Could not load forms.";
+const errorMessage = (e: unknown) => userMessage(e, "Could not load forms.");
 
 export default function FormsPage() {
   const user = useCurrentUser();

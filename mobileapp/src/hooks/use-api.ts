@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api";
 import { onRealtimeEvent } from "@/lib/realtime";
 import { useAuthStore } from "@/stores/auth-store";
 import { useOrgStore } from "@/stores/org-store";
+import { userMessage } from "@/lib/errors";
 
 interface UseGetResult<T> {
   data: T | null;
@@ -112,7 +113,7 @@ export function useGet<T>(path: string | null, refreshOn?: string[]): UseGetResu
           setForbidden(true);
         } else if (!hasData.current) {
           // Keep showing cached data on a failed background refresh.
-          setError(err instanceof Error ? err.message : "Something went wrong loading this page.");
+          setError(userMessage(err, "Something went wrong loading this page."));
         }
         setLoading(false);
       });

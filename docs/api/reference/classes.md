@@ -42,6 +42,13 @@
 | `200` | Successful Response | [`ClassSessionOut`](#classsessionout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## GET `/api/v1/classes/my-bookings`
 
 **My Bookings**
@@ -68,6 +75,13 @@ A member's own bookings with their sessions (self-service).
 | `200` | Successful Response | [`MyBookingOut`](#mybookingout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## POST `/api/v1/classes`
 
 **Create Class**
@@ -91,6 +105,14 @@ A member's own bookings with their sessions (self-service).
 | --- | --- | --- |
 | `201` | Successful Response | [`ClassSessionOut`](#classsessionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Trainer not found in this org. |
 
 ## POST `/api/v1/classes/{class_id}/cancel`
 
@@ -120,9 +142,19 @@ A member's own bookings with their sessions (self-service).
 | `200` | Successful Response | [`ClassSessionOut`](#classsessionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Class session not found. |
+
 ## POST `/api/v1/classes/{class_id}/check-in`
 
 **Trainer Check In**
+
+Trainer marks themselves present, unlocking per-class payroll (Section 15.2). _(from `classes_service.trainer_check_in`)_
 
 | | |
 | --- | --- |
@@ -148,9 +180,19 @@ A member's own bookings with their sessions (self-service).
 | `200` | Successful Response | [`ClassSessionOut`](#classsessionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only the assigned trainer can check in.; This action is not permitted for your role.; You are not the assigned trainer. |
+| `404` | Class session not found. |
+
 ## GET `/api/v1/classes/{class_id}/bookings`
 
 **List Bookings**
+
+Return all bookings for a session with member name/email. _(from `classes_service.list_bookings`)_
 
 | | |
 | --- | --- |
@@ -174,6 +216,14 @@ A member's own bookings with their sessions (self-service).
 | --- | --- | --- |
 | `200` | Successful Response | [`BookingWithMember`](#bookingwithmember)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Class session not found. |
 
 ## POST `/api/v1/classes/{class_id}/bookings/{booking_id}/attend`
 
@@ -207,6 +257,15 @@ Mark a booked member present; records the visit as gym attendance.
 | `200` | Successful Response | [`BookingOut`](#bookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Booking not found.; Class session not found. |
+| `409` | Booking is cancelled. |
+
 ## POST `/api/v1/classes/{class_id}/bookings/{booking_id}/no-show`
 
 **Mark No Show**
@@ -236,6 +295,15 @@ Mark a booked member present; records the visit as gym attendance.
 | --- | --- | --- |
 | `200` | Successful Response | [`BookingOut`](#bookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Booking not found.; Class session not found.; Member not found. |
+| `409` | A class can be marked no-show after it has ended.; Only booked members can be marked as a no-show. |
 
 ## POST `/api/v1/classes/{class_id}/bookings/{booking_id}/cancel`
 
@@ -268,6 +336,15 @@ Mark a booked member present; records the visit as gym attendance.
 | `200` | Successful Response | [`BookingOut`](#bookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Booking not found.; Class session not found. |
+| `409` | Only booked or waitlisted members can be removed.; Only upcoming class bookings can be removed by staff. |
+
 ## POST `/api/v1/classes/{class_id}/waitlist`
 
 **Add To Waitlist**
@@ -299,9 +376,20 @@ Mark a booked member present; records the visit as gym attendance.
 | `201` | Successful Response | [`BookingOut`](#bookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Class session not found.; Member not found in this gym. |
+| `409` | Member already has an active booking for this class.; Only active members can be booked into a class.; Only upcoming classes can accept bookings. |
+
 ## POST `/api/v1/classes/book`
 
 **Book Class**
+
+Idempotent member booking (Section 13 applies to class bookings). _(from `classes_service.book_class`)_
 
 | | |
 | --- | --- |
@@ -329,6 +417,17 @@ Mark a booked member present; records the visit as gym attendance.
 | --- | --- | --- |
 | `200` | Successful Response | [`BookingOut`](#bookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Active membership required to book.; No access to organization; Payment due — cannot book new classes.; This action is not permitted for your role. |
+| `404` | Class session not found.; Membership not found. |
+| `409` | Booking already in progress.; Class is cancelled.; Class is full.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
 
 ## DELETE `/api/v1/classes/bookings/{booking_id}`
 
@@ -358,6 +457,14 @@ Mark a booked member present; records the visit as gym attendance.
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Not your booking.; This action is not permitted for your role. |
+| `404` | Booking not found.; Class session not found. |
 
 ---
 

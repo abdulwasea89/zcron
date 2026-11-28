@@ -42,6 +42,13 @@
 | `200` | Successful Response | [`CompanyListItem`](#companylistitem)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/companies`
 
 **Create Company**
@@ -66,6 +73,13 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`CompanyOut`](#companyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
 
 ## GET `/api/v1/companies/{company_id}`
 
@@ -95,6 +109,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`CompanyDetailOut`](#companydetailout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Company not found. |
 
 ## PATCH `/api/v1/companies/{company_id}`
 
@@ -126,6 +148,14 @@
 | `200` | Successful Response | [`CompanyOut`](#companyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Company not found. |
+
 ## POST `/api/v1/companies/{company_id}/deactivate`
 
 **Deactivate Company**
@@ -155,6 +185,15 @@
 | `200` | Successful Response | [`CompanyOut`](#companyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Company not found. |
+| `409` | Company is already deactivated.; End the company's active contract before deactivating it. |
+
 ## GET `/api/v1/companies/{company_id}/contracts`
 
 **List Contracts**
@@ -182,6 +221,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`ContractOut`](#contractout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/companies/{company_id}/contracts`
 
@@ -216,6 +262,16 @@ Sign a company onto a published space plan; auto-drafts the first invoice.
 | `201` | Successful Response | [`ContractOut`](#contractout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Company not found.; Space plan not found. |
+| `409` | Company already holds this space plan.; Company is deactivated.; Only published space plans can be signed. |
+| `422` | Plan term must be monthly, quarterly or annual.; Seats must be at least 1. |
+
 ## POST `/api/v1/companies/{company_id}/contracts/{contract_id}/end`
 
 **End Contract**
@@ -245,6 +301,15 @@ Sign a company onto a published space plan; auto-drafts the first invoice.
 | --- | --- | --- |
 | `200` | Successful Response | [`ContractOut`](#contractout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Contract not found. |
+| `409` | Contract is already ended. |
 
 ## POST `/api/v1/companies/{company_id}/seat-holders`
 
@@ -279,6 +344,15 @@ Invite someone as a seat-holder under this company (invite-only, capped by seats
 | `201` | Successful Response | [`SeatHolderInviteOut`](#seatholderinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Company not found.; Organization not found. |
+| `409` | Already a member of this org.; Company has no remaining seats on its active contract(s). Add seats to a contract to invite more people.; Company is deactivated. |
+
 ## POST `/api/v1/companies/{company_id}/seat-holders/{member_id}/resend`
 
 **Resend Seat Holder Invite**
@@ -304,6 +378,14 @@ Invite someone as a seat-holder under this company (invite-only, capped by seats
 | --- | --- | --- |
 | `200` | Successful Response | [`SeatHolderInviteOut`](#seatholderinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Seat-holder not found in this company. |
 
 ---
 

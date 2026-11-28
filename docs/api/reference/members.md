@@ -65,6 +65,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+
 ## GET `/api/v1/members/change-requests`
 
 **Membership Change Queue**
@@ -93,6 +101,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`MembershipChangeQueueOut`](#membershipchangequeueout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | Invalid membership change status. |
 
 ## POST `/api/v1/members/change-requests/{request_id}/decision`
 
@@ -125,6 +141,16 @@
 | `200` | Successful Response | [`MembershipChangeOut`](#membershipchangeout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Owner or manager access required.; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found.; Membership change request not found. |
+| `409` | No current membership plan can be changed.; The requested plan is no longer available.; This request has already been reviewed. |
+| `422` | A pause save offer is available for cancellation requests.; A save plan must use the current currency and cost no more than the current plan.; Choose a discount duration from 1 to 12 billing periods.; Choose a discount from 1% to 100%.; Choose a published alternative plan.; Choose a valid cancellation save offer.; Choose immediate or period-end timing.; Membership changes must use the current plan currency. |
+
 ## GET `/api/v1/members`
 
 **List Directory**
@@ -156,6 +182,13 @@
 | `200` | Successful Response | [`MemberDirectoryItem`](#memberdirectoryitem)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/members/assigned-to-me`
 
 **Assigned To Me**
@@ -182,6 +215,14 @@ Trainers see the members assigned to them; admins see the whole roster.
 | `200` | Successful Response | [`ClientAssignment`](#clientassignment)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Trainer not found. |
+
 ## GET `/api/v1/members/approval-queue`
 
 **Approval Queue**
@@ -205,6 +246,13 @@ Trainers see the members assigned to them; admins see the whole roster.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberDirectoryItem`](#memberdirectoryitem)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/members/freeze-requests`
 
@@ -234,6 +282,14 @@ Trainers see the members assigned to them; admins see the whole roster.
 | --- | --- | --- |
 | `200` | Successful Response | [`FreezeRequestQueueOut`](#freezerequestqueueout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | Invalid pause request status. |
 
 ## POST `/api/v1/members/freeze-requests/{request_id}/decision`
 
@@ -266,9 +322,20 @@ Trainers see the members assigned to them; admins see the whole roster.
 | `200` | Successful Response | [`FreezeRequestOut`](#freezerequestout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Owner or manager access required.; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found.; Pause request not found. |
+| `409` | Pause request has already been reviewed.; This membership can no longer be paused. |
+
 ## GET `/api/v1/members/{member_id}`
 
 **Member Detail**
+
+Aggregate a member's detail for the web member profile page. _(from `members_service.member_detail`)_
 
 | | |
 | --- | --- |
@@ -303,6 +370,14 @@ Trainers see the members assigned to them; admins see the whole roster.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberDetailOut`](#memberdetailout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
 
 ## GET `/api/v1/members/{member_id}/activity`
 
@@ -343,6 +418,15 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`MemberActivityPage`](#memberactivitypage) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `422` | Activity types must be among: …. |
+
 ## POST `/api/v1/members/{member_id}/notes`
 
 **Add Member Note**
@@ -376,6 +460,15 @@ is the ``next_cursor`` from the previous page.
 | `201` | Successful Response | [`MemberNoteOut`](#membernoteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `409` | This request key was already used for a different note. |
+
 ## PUT `/api/v1/members/{member_id}/tags`
 
 **Update Member Tags**
@@ -408,6 +501,14 @@ is the ``next_cursor`` from the previous page.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberTagsUpdate`](#membertagsupdate) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found. |
 
 ## POST `/api/v1/members/{member_id}/family`
 
@@ -444,6 +545,17 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Owner or manager access required.; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member is not linked to this household.; Member not found in this organization. |
+| `409` | Family plan is at capacity.; Households support up to 20 members.; Member already belongs to another family plan.; Member already has an active plan. Use independent billing instead.; Nested family plans are not supported.; Remove the existing family link before changing its billing mode.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Choose shared-plan coverage or independent billing.; Family links require two distinct members.; Idempotency key reused with a different request body.; The family plan has expired.; The paying member needs an active family plan.; This member cannot be added until approved and active. |
+
 ## DELETE `/api/v1/members/{member_id}/family/{dependent_id}`
 
 **Remove Family Member**
@@ -478,9 +590,22 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Owner or manager access required.; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member is not linked to this household.; Member not found in this organization. |
+| `409` | Family plan is at capacity.; Households support up to 20 members.; Member already belongs to another family plan.; Member already has an active plan. Use independent billing instead.; Nested family plans are not supported.; Remove the existing family link before changing its billing mode.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Choose shared-plan coverage or independent billing.; Family links require two distinct members.; Idempotency key reused with a different request body.; The family plan has expired.; The paying member needs an active family plan.; This member cannot be added until approved and active. |
+
 ## PATCH `/api/v1/members/{member_id}/profile`
 
 **Update Profile**
+
+Aggregate a member's detail for the web member profile page. _(from `members_service.member_detail`)_
 
 | | |
 | --- | --- |
@@ -513,9 +638,19 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`MemberProfileOut`](#memberprofileout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Private profile details require owner or manager access.; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found. |
+
 ## POST `/api/v1/members/{member_id}/approval`
 
 **Decide Approval**
+
+Approve -> member proceeds to payment; reject -> notified with reason (Section 8.3). _(from `members_service.decide_approval`)_
 
 | | |
 | --- | --- |
@@ -543,6 +678,15 @@ is the ``next_cursor`` from the previous page.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberDirectoryItem`](#memberdirectoryitem) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `409` | Member is not awaiting approval. |
 
 ## POST `/api/v1/members/{member_id}/status`
 
@@ -575,6 +719,16 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`MemberDirectoryItem`](#memberdirectoryitem) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Cannot change the owner's status.; No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `409` | Member is not frozen.; Only active memberships can be frozen. |
+| `422` | Invalid status action. |
+
 ## PATCH `/api/v1/members/{member_id}/role`
 
 **Change Role**
@@ -605,6 +759,16 @@ is the ``next_cursor`` from the previous page.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberDirectoryItem`](#memberdirectoryitem) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Cannot change the owner's role.; No access to organization; Only owners can change roles.; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `409` | Remove family-plan links before changing this member's role. |
+| `422` | Invalid role.; Invalid role: … |
 
 ## PATCH `/api/v1/members/{member_id}/email`
 
@@ -637,6 +801,15 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`MemberDirectoryItem`](#memberdirectoryitem) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found.; User not found. |
+| `409` | That email is already in use.; This person manages their own login email. Ask them to change it in their account. |
+
 ## DELETE `/api/v1/members/{member_id}`
 
 **Delete Member**
@@ -666,9 +839,20 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only the owner can delete a member.; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `422` | Cannot delete the owner.; Cannot delete yourself. |
+
 ## GET `/api/v1/members/{member_id}/trainers`
 
 **List Member Trainers**
+
+Active trainer assignments for one member, with trainer display names. _(from `member_trainers_service.list_for_member`)_
 
 | | |
 | --- | --- |
@@ -695,9 +879,19 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`TrainerAssignment`](#trainerassignment)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+
 ## POST `/api/v1/members/{member_id}/trainers`
 
 **Assign Trainer**
+
+Link a trainer to a member. Idempotent per (member, trainer) pair. _(from `member_trainers_service.assign`)_
 
 | | |
 | --- | --- |
@@ -730,9 +924,22 @@ is the ``next_cursor`` from the previous page.
 | `201` | Successful Response | [`TrainerAssignment`](#trainerassignment) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found.; Trainer not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This trainer is already assigned to the member. |
+| `422` | A banned member cannot receive trainer assignments.; A trainer cannot be assigned to themselves.; Idempotency key reused with a different request body.; Selected member is not a trainer.; Selected trainer is not available for assignment.; Trainers can only be assigned to members. |
+
 ## DELETE `/api/v1/members/{member_id}/trainers/{trainer_member_id}`
 
 **Unassign Trainer**
+
+Soft-unassign: flips the active row off, keeping history. _(from `member_trainers_service.unassign`)_
 
 | | |
 | --- | --- |
@@ -761,9 +968,20 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found.; Trainer is not assigned to this member.; Trainer not found. |
+| `422` | Selected member is not a trainer. |
+
 ## POST `/api/v1/members/invite`
 
 **Invite Member**
+
+Create a pending member + single-use invite code tied to the email (Section 8.4). _(from `members_service.invite_member`)_
 
 | | |
 | --- | --- |
@@ -785,9 +1003,21 @@ is the ``next_cursor`` from the previous page.
 | `201` | Successful Response | [`MemberInviteOut`](#memberinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Organization not found. |
+| `409` | Already a member of this org. |
+| `502` | Could not deliver the invite email: … |
+
 ## POST `/api/v1/members/{member_id}/resend-invite`
 
 **Resend Invite**
+
+Re-send the invite email for a pending member (Section 8.4). _(from `members_service.resend_invite`)_
 
 | | |
 | --- | --- |
@@ -812,6 +1042,16 @@ is the ``next_cursor`` from the previous page.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberInviteOut`](#memberinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found.; Organization not found.; User not found. |
+| `422` | Member is not in a resendable state. |
+| `502` | Could not deliver the invite email: … |
 
 ## POST `/api/v1/members/import/preview`
 
@@ -838,9 +1078,21 @@ is the ``next_cursor`` from the previous page.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Organization not found. |
+| `413` | Excel imports support up to 10,000 rows and 50 columns.; Excel workbook expands beyond the 20 MB import limit.; Import files must be 2 MB or smaller.; Imports support up to 10,000 data rows. |
+| `422` | Column mapping must be a JSON object.; Excel workbook has no active worksheet.; Map email and each optional field to a different file column.; Upload a CSV or .xlsx workbook.; Upload a valid .xlsx workbook.; Upload a valid UTF-8 CSV file.; Uploaded file is empty.; Use 1–50 uniquely named column headers. |
+
 ## POST `/api/v1/members/import`
 
 **Bulk Import**
+
+Import members from a CSV or Excel sheet (Section 9.9, web-only owner action). _(from `members_service.bulk_import_csv`)_
 
 | | |
 | --- | --- |
@@ -871,6 +1123,18 @@ is the ``next_cursor`` from the previous page.
 | --- | --- | --- |
 | `201` | Successful Response | [`BulkImportResult`](#bulkimportresult) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Organization not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `413` | Excel imports support up to 10,000 rows and 50 columns.; Excel workbook expands beyond the 20 MB import limit.; Import files must be 2 MB or smaller.; Imports support up to 10,000 data rows. |
+| `422` | Column mapping must be a JSON object.; Excel workbook has no active worksheet.; Idempotency key reused with a different request body.; Map email and each optional field to a different file column.; Upload a CSV or .xlsx workbook.; Upload a valid .xlsx workbook.; Upload a valid UTF-8 CSV file.; Uploaded file is empty.; Use 1–50 uniquely named column headers. |
 
 ---
 

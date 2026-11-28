@@ -13,6 +13,7 @@ import { useGet } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import type { OrganizationOut, ShiftOut } from "@/types/api";
+import { userMessage } from "@/lib/errors";
 
 function pad(n: number) {
   return n < 10 ? `0${n}` : String(n);
@@ -58,7 +59,7 @@ export default function Screen_shift() {
       }
       shift.refetch();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof ApiError ? e.message : userMessage(e, "Something went wrong."));
     } finally {
       setBusy(false);
     }

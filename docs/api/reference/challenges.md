@@ -39,6 +39,14 @@ My streaks and the challenges relevant to me.
 | `200` | Successful Response | [`MemberGamificationOut`](#membergamificationout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | Member not found in this organization.; You are not a member of this gym. |
+
 ## GET `/api/v1/challenges/leaderboard`
 
 **Leaderboard**
@@ -70,6 +78,14 @@ Top members by check-ins in a period. Visible to any member.
 | `200` | Successful Response | [`LeaderboardEntryOut`](#leaderboardentryout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `422` | period must be 'week', 'month' or 'all'. |
+
 ## POST `/api/v1/challenges`
 
 **Create Challenge**
@@ -93,6 +109,14 @@ Top members by check-ins in a period. Visible to any member.
 | --- | --- | --- |
 | `201` | Successful Response | [`ChallengeOut`](#challengeout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | ends_at must be after starts_at.; goal_target must be at least 1. |
 
 ## POST `/api/v1/challenges/{challenge_id}/status`
 
@@ -124,6 +148,15 @@ Top members by check-ins in a period. Visible to any member.
 | `200` | Successful Response | [`ChallengeOut`](#challengeout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Challenge not found in this organization. |
+| `409` | Cannot move '…' to '…'. |
+
 ## GET `/api/v1/challenges/admin`
 
 **List Challenges**
@@ -152,6 +185,13 @@ Top members by check-ins in a period. Visible to any member.
 | --- | --- | --- |
 | `200` | Successful Response | [`ChallengeCountOut`](#challengecountout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/challenges/admin/{challenge_id}`
 
@@ -183,6 +223,14 @@ Top members by check-ins in a period. Visible to any member.
 | --- | --- | --- |
 | `200` | Successful Response | [`ChallengeDetailOut`](#challengedetailout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Challenge not found in this organization. |
 
 ---
 

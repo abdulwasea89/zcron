@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ token: data.token });
   } catch (error) {
     const status = error instanceof BackendError ? error.status : 502;
-    const detail = error instanceof Error ? error.message : "Could not create a realtime ticket.";
+    const detail = error instanceof BackendError ? error.detail : "Could not create a realtime ticket.";
     return NextResponse.json({ detail }, { status });
   }
 }

@@ -19,6 +19,8 @@
 
 **Upload Receipt**
 
+Persist the upload, run the pipeline inline, return the scored receipt. _(from `receipts_service.upload_receipt`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
@@ -38,6 +40,16 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`ReceiptOut`](#receiptout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Membership not found.; Plan not found. |
+| `413` | Image exceeds 10MB limit. |
+| `422` | Empty image. |
 
 ## GET `/api/v1/receipts/review-queue`
 
@@ -62,6 +74,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`ReceiptReviewItem`](#receiptreviewitem)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/receipts/{receipt_id}/image`
 
@@ -90,6 +109,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Receipt image not found. |
 
 ## POST `/api/v1/receipts/{receipt_id}/review`
 
@@ -121,9 +148,21 @@
 | `200` | Successful Response | [`ReceiptOut`](#receiptout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this workspace.; Plan not found.; Receipt not found.; Workspace not found. |
+| `409` | Receipt is not awaiting review.; The receipt plan is unavailable in this workspace. |
+| `422` | Confirm that funds settled in the bank or wallet before approving.; Enter the settled amount in the bank or wallet, with at most two decimal places.; Invalid action.; Plan pricing is invalid.; Promo code is invalid or expired.; The settled amount must match the current quote: … …. |
+
 ## POST `/api/v1/receipts/{receipt_id}/reverse`
 
 **Reverse Receipt**
+
+Admin reverses an auto-approval found bad on audit (Section 10.5/10.7). _(from `receipts_service.reverse_auto_approval`)_
 
 | | |
 | --- | --- |
@@ -151,6 +190,15 @@
 | `200` | Successful Response | [`ReceiptOut`](#receiptout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Receipt not found. |
+| `409` | Receipt was not auto-approved. |
+
 ## POST `/api/v1/receipts/spot-audit/run`
 
 **Run Spot Audit**
@@ -172,6 +220,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | object |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ---
 

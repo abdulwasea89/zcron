@@ -104,7 +104,7 @@ when it is not. The empty `__init__.py` files and `.gitkeep` are intentional.
 
 | Document | Suggested action |
 | --- | --- |
-| `docs/api.md` | Replace with a link to [API reference](../api/reference/README.md), or delete. |
+| `docs/api.md` | Done: deleted (it was empty). The [API reference](../api/reference/README.md) is generated from the code. |
 | `docs/architecture.md` | Delete. The folder `docs/architecture/` is the real home. |
 | `docs/decisions.md` | Delete. The decisions are in `docs/adr/`. |
 

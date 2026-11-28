@@ -14,6 +14,8 @@ organization_id (Security Rule, Section 9.2).
 
 from __future__ import annotations
 
+import logging
+
 import hashlib
 from datetime import timedelta
 
@@ -25,7 +27,6 @@ from app.core.config import settings
 from app.core.constants import ADMIN_ROLES, MemberStatus, Role, VerificationPurpose
 from app.core.security import (
     create_access_token,
-    create_refresh_token,
     hash_password,
     hash_token,
     now_utc,
@@ -46,6 +47,8 @@ from app.schemas.auth import (
 )
 from app.services import verification_service as verif
 from app.services.audit_service import record_audit
+
+logger = logging.getLogger(__name__)
 
 _VAGUE = "Invalid credentials."
 
@@ -189,20 +192,24 @@ async def create_session(
 ) -> tuple[str, str]:
     """Issue access+refresh tokens and persist a tracked session."""
 
-    refresh = create_refresh_token(user_id=user.id, org_id=org_id, role=role.value)
     days = settings.remember_device_days if remember else settings.refresh_token_expire_days
+    issued = _whole_second(now_utc())
     auth_session = AuthSession(
         user_id=user.id,
         organization_id=org_id,
-        refresh_token_hash=hash_token(refresh),
+        refresh_token_hash="",
+        refresh_generation=0,
+        refresh_rotated_at=issued,
         device_type=device_type,
         os=os,
         ip_address=ip,
         user_agent=user_agent,
         last_activity_at=now_utc(),
-        expires_at=now_utc() + timedelta(days=days),
+        expires_at=issued + timedelta(days=days),
         remember_device=remember,
     )
+    refresh = _session_refresh_token(auth_session, role=role.value)
+    auth_session.refresh_token_hash = hash_token(refresh)
     session.add(auth_session)
     await session.flush()
 
@@ -368,22 +375,76 @@ async def login(
 
 
 # ------------------------------------------------------------------- refresh
+# Concurrent requests (two browser tabs, a page firing several API calls) can
+# refresh with the same token at once. Within this window the just-replaced
+# token still returns the current one, so nobody is logged out by a race.
+REFRESH_REUSE_GRACE = timedelta(seconds=30)
+
+
+def _whole_second(moment):
+    # Tokens carry whole-second timestamps; storing the same value lets the
+    # current token be rebuilt exactly from the database.
+    return moment.replace(microsecond=0)
+
+
+def _session_refresh_token(auth_session: AuthSession, *, role: str | None) -> str:
+    from app.core.security import refresh_token_for
+
+    return refresh_token_for(
+        user_id=auth_session.user_id,
+        org_id=auth_session.organization_id,
+        role=role,
+        session_id=auth_session.id,
+        generation=auth_session.refresh_generation,
+        # Not the rotation time: racing refreshes of one generation must yield
+        # byte-identical tokens, so the token depends only on session + generation.
+        issued_at=_whole_second(auth_session.created_at or auth_session.refresh_rotated_at or now_utc()),
+        expires_at=auth_session.expires_at,
+    )
+
+
+def _rotate(auth_session: AuthSession, *, role: str | None) -> str:
+    auth_session.refresh_generation += 1
+    auth_session.refresh_rotated_at = _whole_second(now_utc())
+    token = _session_refresh_token(auth_session, role=role)
+    auth_session.refresh_token_hash = hash_token(token)
+    return token
+
+
 async def refresh_tokens(
     session: AsyncSession, *, refresh_token: str
 ) -> LoginResponse:
+    """Issue a new access token and rotate the refresh token.
+
+    * current token -> next generation; the presented token stops working;
+    * the token it just replaced, within ``REFRESH_REUSE_GRACE`` -> the current
+      token again (concurrent refreshes converge, no rotation);
+    * any older token -> it was copied and replayed: the session is revoked.
+
+    Tokens issued before rotation existed (no ``sid`` claim) are found by hash
+    and moved onto the rotating scheme on first use.
+    """
     from app.core.security import safe_decode, REFRESH
 
     payload = safe_decode(refresh_token)
     if not payload or payload.get("type") != REFRESH:
         raise HTTPException(status_code=401, detail="Invalid refresh token.")
 
-    token_hash = hash_token(refresh_token)
-    auth_session = (
-        await session.execute(
-            select(AuthSession).where(AuthSession.refresh_token_hash == token_hash)
-        )
-    ).scalar_one_or_none()
-    if auth_session is None or auth_session.revoked:
+    session_id = payload.get("sid")
+    # Lock the session row (Postgres) so simultaneous refreshes run one after
+    # another: the first rotates, the rest see the new generation and get the
+    # same token back through the grace window.
+    if session_id:
+        auth_session = await session.get(AuthSession, session_id, with_for_update=True)
+    else:
+        auth_session = (
+            await session.execute(
+                select(AuthSession)
+                .where(AuthSession.refresh_token_hash == hash_token(refresh_token))
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+    if auth_session is None or auth_session.revoked or auth_session.user_id != payload.get("sub"):
         raise HTTPException(status_code=401, detail="Session revoked or invalid.")
     if auth_session.expires_at and auth_session.expires_at < now_utc():
         raise HTTPException(status_code=401, detail="Session expired.")
@@ -394,13 +455,38 @@ async def refresh_tokens(
 
     role = Role(payload["role"])
     org_id = payload["org_id"]
+    if auth_session.expires_at is None:
+        auth_session.expires_at = _whole_second(now_utc()) + timedelta(days=settings.refresh_token_expire_days)
+
+    presented = payload.get("gen") if session_id else auth_session.refresh_generation
+    current = auth_session.refresh_generation
+    if presented == current:
+        new_refresh = _rotate(auth_session, role=role.value)
+    elif (
+        presented == current - 1
+        and auth_session.refresh_rotated_at is not None
+        and now_utc() - auth_session.refresh_rotated_at <= REFRESH_REUSE_GRACE
+    ):
+        new_refresh = _session_refresh_token(auth_session, role=role.value)
+    else:
+        # An old, already-rotated token came back: someone else has a copy.
+        # Revoke the session so neither copy works; the user signs in again.
+        auth_session.revoked = True
+        auth_session.revoked_at = now_utc()
+        session.add(auth_session)
+        logger.warning("Refresh token reuse detected; session %s revoked", auth_session.id)
+        # Persist the revocation before raising: the request dependency rolls
+        # back when an HTTPException escapes the route.
+        await session.commit()
+        raise HTTPException(status_code=401, detail="Session revoked or invalid.")
+
     access = create_access_token(
         user_id=user.id, org_id=org_id, role=role.value, session_id=auth_session.id
     )
     auth_session.last_activity_at = now_utc()
     session.add(auth_session)
     return LoginResponse(
-        access_token=access, refresh_token=refresh_token, organization_id=org_id, role=role.value,
+        access_token=access, refresh_token=new_refresh, organization_id=org_id, role=role.value,
         user=login_user_payload(user, org_id, role),
     )
 

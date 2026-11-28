@@ -30,9 +30,13 @@ from celery.schedules import crontab
 from sqlmodel import select
 
 from app.core.config import settings
+from app.core.observability import init_error_tracking
 from app.db.session import async_session_maker
 from app.db.rls import set_rls_context
 from app.models.organization import Organization
+
+# Error tracking for the worker and scheduler; a no-op unless SENTRY_DSN is set.
+init_error_tracking("celery")
 
 celery_app = Celery(
     "gym_platform",

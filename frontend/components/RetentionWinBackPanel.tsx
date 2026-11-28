@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Alert, Badge, Button, Spinner } from "@/components/ui";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type LapsedMember = {
   member_id: string;
@@ -60,7 +61,7 @@ export function RetentionWinBackPanel() {
       setUpcoming(celebrations);
       setRecent(history);
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not load win-back activity.");
+      setError(userMessage(cause, "Could not load win-back activity."));
     } finally {
       setLoading(false);
     }
@@ -75,7 +76,7 @@ export function RetentionWinBackPanel() {
       setUpcoming(celebrations);
       setRecent(history);
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof ApiError ? cause.message : "Could not load win-back activity.");
+      if (!cancelled) setError(userMessage(cause, "Could not load win-back activity."));
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [fetchData]);
@@ -93,7 +94,7 @@ export function RetentionWinBackPanel() {
       else toast.error("No messages were delivered. Check channel setup and try again.");
       await load();
     } catch (cause) {
-      toast.error(cause instanceof ApiError ? cause.message : "Could not send win-back messages.");
+      toast.error(userMessage(cause, "Could not send win-back messages."));
     } finally {
       setBusy(false);
     }
@@ -106,7 +107,7 @@ export function RetentionWinBackPanel() {
       toast.success("Win-back attempt closed.");
       await load();
     } catch (cause) {
-      toast.error(cause instanceof ApiError ? cause.message : "Could not close this attempt.");
+      toast.error(userMessage(cause, "Could not close this attempt."));
     } finally {
       setBusy(false);
     }

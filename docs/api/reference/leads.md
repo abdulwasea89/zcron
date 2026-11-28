@@ -52,6 +52,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Unsupported lead provider. |
+
 ## PUT `/api/v1/leads/capture-integrations/tiktok/credentials`
 
 **Configure Tiktok Credentials**
@@ -76,6 +84,15 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Unsupported lead provider. |
+| `409` | Enable TikTok lead capture before configuring its app credentials. |
+
 ## PUT `/api/v1/leads/capture-integrations/{provider}`
 
 **Connect Capture Integration**
@@ -89,7 +106,7 @@
 
 **Calls into**
 
-- `backend/app/core/security.py:65` — `now_utc`
+- `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/models/inbox_channel.py:12` — `InboxChannelConnection`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 
@@ -105,6 +122,15 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Unsupported lead provider.; Workspace not found. |
+| `422` | Configure a public HTTPS API URL before enabling lead webhooks. |
 
 ## DELETE `/api/v1/leads/capture-integrations/{provider}`
 
@@ -134,6 +160,14 @@
 | `204` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Unsupported lead provider. |
+
 ## POST `/api/v1/leads/webhooks/google_ads/{org_id}`
 
 **Google Ads Lead Webhook**
@@ -156,6 +190,15 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid content length.; Invalid lead payload.; Lead payload must be a JSON object. |
+| `403` | Invalid Google Ads lead key. |
+| `404` | Unsupported lead provider. |
+| `413` | Lead payload is too large. |
 
 ## POST `/api/v1/leads/webhooks/external_form/{org_id}`
 
@@ -184,6 +227,16 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid content length.; Invalid lead payload.; Lead payload must be a JSON object. |
+| `403` | Invalid external lead token. |
+| `413` | Lead payload is too large. |
+| `429` | Too many external lead submissions. Try again shortly. |
+| `503` | Rate limiting is temporarily unavailable. |
+
 ## POST `/api/v1/leads/webhooks/tiktok/{org_id}`
 
 **Tiktok Lead Webhook**
@@ -207,6 +260,15 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid TikTok event content.; Invalid content length.; Invalid lead payload.; Lead payload must be a JSON object. |
+| `403` | Invalid TikTok signature.; Invalid lead provider token.; TikTok lead capture is not configured. |
+| `404` | Unsupported lead provider. |
+| `413` | Lead payload is too large. |
+
 ## GET `/api/v1/leads/public/{org_code}`
 
 **Public Inquiry Info**
@@ -229,6 +291,12 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `404` | This gym’s inquiry form is unavailable. |
 
 ## POST `/api/v1/leads/public/{org_code}`
 
@@ -260,6 +328,16 @@
 | --- | --- | --- |
 | `201` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `404` | This gym’s inquiry form is unavailable. |
+| `409` | A lead with this … already exists. |
+| `422` | Invalid lead stage. |
+| `429` | Please wait a moment before sending another inquiry. |
+| `503` | Rate limiting is temporarily unavailable. |
 
 ## POST `/api/v1/leads/{lead_id}/missed-call`
 
@@ -293,6 +371,17 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LeadMissedCallOut`](#leadmissedcallout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Lead not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
 
 ## POST `/api/v1/leads/{lead_id}/first-contact`
 
@@ -328,6 +417,17 @@
 | `200` | Successful Response | [`LeadOut`](#leadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Lead not found. |
+| `409` | A closed lead cannot receive a first-contact log.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; The first outreach attempt is already recorded. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## GET `/api/v1/leads/trial-slots`
 
 **Trial Slots**
@@ -349,6 +449,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`TrialSlotOut`](#trialslotout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/leads/{lead_id}/history`
 
@@ -380,6 +487,14 @@
 | `200` | Successful Response | [`LeadHistoryOut`](#leadhistoryout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Lead not found. |
+
 ## GET `/api/v1/leads/{lead_id}/followups`
 
 **List Lead Followups**
@@ -407,6 +522,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LeadFollowUpOut`](#leadfollowupout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Lead not found. |
 
 ## PATCH `/api/v1/leads/{lead_id}/followups/{followup_id}`
 
@@ -440,6 +563,16 @@
 | `200` | Successful Response | [`LeadFollowUpOut`](#leadfollowupout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Lead follow-up not found.; Lead not found. |
+| `409` | This follow-up is already closed.; This follow-up is not due yet. |
+| `422` | Invalid follow-up status. |
+
 ## GET `/api/v1/leads`
 
 **List Leads**
@@ -461,6 +594,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LeadOut`](#leadout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/leads/speed-report`
 
@@ -490,6 +630,13 @@
 | `200` | Successful Response | [`LeadSpeedReportOut`](#leadspeedreportout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/leads/followup-templates`
 
 **Get Followup Templates**
@@ -507,6 +654,13 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## PUT `/api/v1/leads/followup-templates`
 
@@ -532,6 +686,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Workspace not found. |
 
 ## POST `/api/v1/leads`
 
@@ -566,6 +728,16 @@
 | `201` | Successful Response | [`LeadOut`](#leadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `409` | A lead with this … already exists.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body.; Invalid lead stage. |
+
 ## GET `/api/v1/leads/{lead_id}`
 
 **Get Lead**
@@ -594,6 +766,14 @@
 | `200` | Successful Response | [`LeadOut`](#leadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Lead not found. |
+
 ## GET `/api/v1/leads/{lead_id}/bookings`
 
 **List Lead Bookings**
@@ -621,6 +801,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LeadBookingOut`](#leadbookingout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Lead not found. |
 
 ## POST `/api/v1/leads/{lead_id}/bookings`
 
@@ -655,6 +843,17 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`LeadBookingOut`](#leadbookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Lead not found.; Trainer not found in this organization.; Trial class slot not found. |
+| `409` | Joined leads cannot book trials or tours.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly.; This lead already has an active trial or tour.; Trial class slot is full.; Trial class slot is no longer available. |
+| `422` | Idempotency key reused with a different request body.; Invalid lead stage.; Tour time must be in the future. |
 
 ## PATCH `/api/v1/leads/{lead_id}/bookings/{booking_id}`
 
@@ -691,6 +890,17 @@
 | `200` | Successful Response | [`LeadBookingOut`](#leadbookingout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Lead booking not found.; Lead not found.; Trial class slot not found. |
+| `409` | Completed bookings cannot change status.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body.; Invalid booking status.; Invalid lead stage. |
+
 ## PATCH `/api/v1/leads/{lead_id}`
 
 **Update Lead**
@@ -724,6 +934,17 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LeadOut`](#leadout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Lead not found. |
+| `409` | A lead with this … already exists.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Choose a reason when moving a lead to Lost.; Idempotency key reused with a different request body.; Invalid lead stage.; Lost reason can only be set while the lead is Lost. |
 
 ---
 

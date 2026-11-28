@@ -9,8 +9,9 @@ import { SectionCard } from "@/components/section-card";
 import { PreviewStripeSheet, stripeDemoEnabled } from "@/components/preview-stripe-sheet";
 import { Alert, Button } from "@/components/ui";
 import { useGet } from "@/hooks/use-api";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { money, formatDay } from "@/lib/format";
+import { userMessage } from "@/lib/errors";
 
 type RenewalPlan = { plan_id: string; name: string; billing_type: string; total: number; currency: string; is_current: boolean };
 type RenewalOptions = { member_status: string; current_period_end: string | null; plans: RenewalPlan[] };
@@ -70,7 +71,7 @@ export default function Screen_renew() {
       }
       options.refetch();
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "Payment couldn't be completed.");
+      setError(userMessage(e, "Payment couldn't be completed."));
     } finally {
       setBusy(false);
     }

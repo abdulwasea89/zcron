@@ -65,9 +65,18 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/staff/trainer-matches`
 
 **Trainer Matches**
+
+Shortlist by weekly availability and assigned-client count; this does not book time. _(from `member_trainers_service.matching_trainers`)_
 
 | | |
 | --- | --- |
@@ -96,6 +105,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`TrainerMatchOut`](#trainermatchout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found. |
+| `422` | Choose an available gym member.; Choose one weekday and an increasing local time range. |
+
 ## GET `/api/v1/staff/directory`
 
 **Inbox Staff Directory**
@@ -118,6 +136,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`StaffDirectoryOut`](#staffdirectoryout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/staff/availability`
 
 **List Trainer Availability**
@@ -135,6 +160,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`TrainerAvailabilityOut`](#traineravailabilityout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/staff/availability`
 
@@ -161,6 +193,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `201` | Successful Response | [`TrainerAvailabilityOut`](#traineravailabilityout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Trainer not found. |
+| `409` | This availability overlaps an existing window. |
 
 ## DELETE `/api/v1/staff/availability/{availability_id}`
 
@@ -192,6 +233,14 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Availability window not found. |
+
 ## GET `/api/v1/staff/trainer-sessions`
 
 **List Trainer Sessions**
@@ -221,6 +270,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`TrainerSessionOut`](#trainersessionout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/staff/trainer-packages`
 
 **List Trainer Packages**
@@ -242,6 +298,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`TrainerPackageOut`](#trainerpackageout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/staff/trainer-packages`
 
@@ -277,6 +340,17 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `201` | Successful Response | [`TrainerPackageOut`](#trainerpackageout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Member not found in this gym.; Trainer not found in this gym. |
+| `409` | Only active members can receive training credits.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Credit expiry must be in the future.; Idempotency key reused with a different request body. |
+
 ## POST `/api/v1/staff/trainer-sessions`
 
 **Create Trainer Session**
@@ -311,6 +385,17 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `201` | Successful Response | [`TrainerSessionOut`](#trainersessionout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only trainers can log their own sessions.; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role.; Trainer account is not available.; You can only log sessions for members assigned to you. |
+| `404` | Member not found in this gym. |
+| `409` | Only active assigned members can have a training log.; Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body.; Training sessions cannot be logged in the future. |
+
 ## POST `/api/v1/staff/trainer-packages/{package_id}/cancel`
 
 **Cancel Trainer Package**
@@ -344,6 +429,17 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Idempotency-Key header is required.; Idempotency-Key must be 512 characters or fewer. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Training package not found. |
+| `409` | Request already in progress. Retry shortly.; Request is being claimed. Retry shortly.; Request status is unavailable. Retry shortly. |
+| `422` | Idempotency key reused with a different request body. |
+
 ## GET `/api/v1/staff/schedule`
 
 **List Shift Schedule**
@@ -367,6 +463,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`ShiftScheduleOut`](#shiftscheduleout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/staff/schedule/mine`
 
 **List My Shift Schedule**
@@ -389,6 +492,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`ShiftScheduleOut`](#shiftscheduleout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/staff/schedule`
 
@@ -416,6 +526,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `201` | Successful Response | [`ShiftScheduleOut`](#shiftscheduleout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Staff member not found. |
+| `409` | This staff member already has an overlapping shift. |
 
 ## DELETE `/api/v1/staff/schedule/{schedule_id}`
 
@@ -447,6 +566,14 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Scheduled shift not found. |
+
 ## POST `/api/v1/staff/invites`
 
 **Create Invite**
@@ -472,6 +599,14 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `201` | Successful Response | [`StaffInviteOut`](#staffinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only the owner can invite a manager.; This action is not permitted for your role. |
+| `422` | Invalid staff role. |
+
 ## GET `/api/v1/staff/invites`
 
 **List Invites**
@@ -494,6 +629,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`StaffInviteOut`](#staffinviteout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## PATCH `/api/v1/staff/invites/{invite_id}/email`
 
@@ -526,6 +668,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`StaffInviteOut`](#staffinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Invite not found. |
+| `409` | Cannot edit a redeemed invite. |
+
 ## PATCH `/api/v1/staff/invites/{invite_id}/role`
 
 **Update Invite Role**
@@ -557,6 +708,16 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`StaffInviteOut`](#staffinviteout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Only the owner can invite a manager.; This action is not permitted for your role. |
+| `404` | Invite not found. |
+| `409` | Cannot edit a redeemed invite. |
+| `422` | Invalid staff role. |
+
 ## DELETE `/api/v1/staff/invites/{invite_id}`
 
 **Revoke Invite**
@@ -586,9 +747,20 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Invite not found. |
+| `409` | Invite already redeemed. |
+
 ## POST `/api/v1/staff/invites/redeem`
 
 **Redeem Invite**
+
+Redeem a staff invite -> create user+membership, return (member, access, refresh). _(from `staff_service.redeem_invite`)_
 
 | | |
 | --- | --- |
@@ -609,6 +781,16 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`LoginResponse`](#loginresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Enter the 6-digit code from your authenticator app to accept the invite.; This email already has an Acron account. Enter that account's password to accept the invite. |
+| `404` | Invalid or used invite code. |
+| `409` | Already a member of this org. |
+| `410` | Invite code expired. |
+| `422` | This invite requires an email-bound code. |
 
 ## PATCH `/api/v1/staff/{staff_member_id}/compensation`
 
@@ -641,6 +823,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Staff member not found. |
+| `422` | Member is not staff. |
+
 ## GET `/api/v1/staff/shifts/current`
 
 **Shift Current**
@@ -663,6 +854,14 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`ShiftOut`](#shiftout)? |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Membership not found. |
 
 ## POST `/api/v1/staff/shifts/check-in`
 
@@ -687,6 +886,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `201` | Successful Response | [`ShiftOut`](#shiftout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Membership not found. |
+| `409` | Already checked in. |
+
 ## POST `/api/v1/staff/shifts/check-out`
 
 **Shift Check Out**
@@ -709,6 +917,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`ShiftOut`](#shiftout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Membership not found. |
+| `409` | No open shift to check out. |
 
 ## POST `/api/v1/staff/tasks`
 
@@ -735,6 +952,14 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `201` | Successful Response | [`TaskOut`](#taskout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role.; Trainers can only assign tasks to themselves. |
+| `422` | Choose an active staff member in this gym. |
+
 ## GET `/api/v1/staff/tasks`
 
 **List Tasks**
@@ -757,6 +982,13 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`TaskOut`](#taskout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/staff/tasks/{task_id}/complete`
 
@@ -786,6 +1018,14 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`TaskOut`](#taskout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Task not found. |
 
 ## PATCH `/api/v1/staff/tasks/{task_id}`
 
@@ -818,6 +1058,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | `200` | Successful Response | [`TaskOut`](#taskout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role.; Trainers cannot reassign tasks. |
+| `404` | Task not found. |
+| `422` | Choose an active staff member in this gym. |
+
 ## DELETE `/api/v1/staff/tasks/{task_id}`
 
 **Delete Task**
@@ -846,6 +1095,15 @@ Owner/manager view of recorded team activity; metrics are not a quality rating.
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Task not found. |
+| `409` | Close retention cases from Member retention to preserve their history. |
 
 ---
 

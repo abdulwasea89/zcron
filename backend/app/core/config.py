@@ -49,6 +49,11 @@ def _normalize_pg_url(url: str) -> str:
 
     return urlunsplit((scheme, parts.netloc, parts.path, query, parts.fragment))
 
+# Local development / test default only. Long enough for HS256 (32+ bytes) so
+# signing doesn't warn; production refuses to start with it (see validator).
+DEV_SECRET_KEY = "dev-insecure-change-me-never-use-in-production"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -60,7 +65,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def require_strong_production_secret(self) -> Settings:
         if self.app_env.strip().lower() in {"prod", "production"} and (
-            self.secret_key == "dev-insecure-change-me" or len(self.secret_key) < 32
+            self.secret_key == DEV_SECRET_KEY or len(self.secret_key) < 32
         ):
             raise ValueError("Production requires a SECRET_KEY of at least 32 characters.")
         if self.app_env.strip().lower() in {"prod", "production"}:
@@ -81,7 +86,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # --------------------------------------------------------------- security
-    secret_key: str = "dev-insecure-change-me"
+    secret_key: str = DEV_SECRET_KEY
     mfa_encryption_key: str = os.getenv("MFA_ENCRYPTION_KEY", "")
     # Encrypts staff bank account numbers used for payroll bank-transfer exports.
     payroll_encryption_key: str = os.getenv("PAYROLL_ENCRYPTION_KEY", "")

@@ -10,7 +10,11 @@ application and quick start.
 | --- | --- |
 | [Development setup](setup/development.md) | Start the API, web portal and mobile app. |
 | [Environment variables](setup/environment.md) | Configure each service. |
-| [Backend deployment](backend-vercel-deployment.md) | Deploy the API to Vercel. |
+| [Production deployment (Docker)](../deploy/README.md) | Deploy everything to one server with HTTPS, staging, backups and restores. |
+| [Backend deployment (managed)](backend-vercel-deployment.md) | Deploy the API to Vercel with Neon Postgres. |
+| [Monitoring alerts](../monitoring/alerts.yml) | Load the Prometheus alert rules (uptime, TLS, backups, disk). |
+| [Testing](testing.md) | Run every test suite, read coverage, and know what CI checks. |
+| [Releases and changelog](releasing.md) | Cut a versioned release; see what changed in each version. |
 | [Slow first request](runbook/slow-first-request.md) | Diagnose slow sign-in after idle. |
 | [Assistant runbook](runbook/assistant.md) | Operate the AI assistant. |
 | [Inbox channels](runbook/inbox-social-channels.md) | Connect social inbox channels. |
@@ -20,7 +24,7 @@ application and quick start.
 | Document | Use it to |
 | --- | --- |
 | [API overview](api/overview.md) | Learn authentication, tenancy, idempotency, errors and realtime. |
-| [API reference](api/reference/README.md) | Look up any of the 423 endpoints with its source file and line. Generated. |
+| [API reference](api/reference/README.md) | Look up any of the 425 endpoints: auth, permissions, parameters, responses and the errors each can return, with its source file and line. Generated from the code. |
 | [Admin flows](api/admin-flows.md), [member flows](api/member-flows.md) | Follow end-to-end sequences. |
 | [Mobile API notes](mobile-api-reference.md) | Build against the API from the Expo app. |
 
@@ -48,7 +52,8 @@ application and quick start.
 
 | Document | Use it to |
 | --- | --- |
-| [Changelog](../CHANGELOG.md) | See every change since the first commit, with date and time. Generated. |
+| [Changelog](../CHANGELOG.md) | See what changed in each released version (added, changed, fixed, security). |
+| [Commit log](history/commit-log.md) | See every commit since the first one, with date and time. Generated. |
 | [Documentation style](STYLE.md), [review checklist](review-checklist.md) | Write and review consistently. |
 | [Unused files and documents](maintenance/unused-files.md) | Decide what to delete or consolidate. |
 
@@ -56,7 +61,7 @@ application and quick start.
 
 ```bash
 cd backend && .venv/bin/python scripts/generate_api_docs.py   # API reference
-python3 docs/tools/generate_changelog.py                      # CHANGELOG.md
+python3 docs/tools/generate_changelog.py                      # docs/history/commit-log.md
 ```
 
 The `archive/` directory holds older design material kept for reference.

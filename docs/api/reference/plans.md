@@ -51,6 +51,13 @@
 | `200` | Successful Response | [`PlanOut`](#planout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/plans/legacy-prices`
 
 **Legacy Prices**
@@ -74,6 +81,13 @@ Plans whose current members are saved at a higher price than the plan has now.
 | --- | --- | --- |
 | `200` | Successful Response | [`LegacyPriceGroup`](#legacypricegroup)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/plans`
 
@@ -99,6 +113,14 @@ Plans whose current members are saved at a higher price than the plan has now.
 | --- | --- | --- |
 | `201` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `422` | An … offer requires an industry spec.; Audience must be standard, student, or family.; Choose a valid billing type.; Class packs need at least one class credit.; Family capacity must be between 2 and 20.; Family plans require a capacity; other plans cannot set one.; Included credits require a recurring plan and a positive allowance.; Membership variants are only available for membership plans.; Off-peak start and end cannot be the same.; Off-peak times must use 24-hour HH:MM format.; Org industry '…' only supports … offers (got …).; Pack validity must be positive.; Provide both off-peak start and end times.; Recurring cycle unit must be day, week, month, or year.; Recurring plans need a cycle length from 1 to 365. |
 
 ## PATCH `/api/v1/plans/{plan_id}`
 
@@ -130,6 +152,16 @@ Plans whose current members are saved at a higher price than the plan has now.
 | --- | --- | --- |
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+| `409` | Confirm the price change from … … to … …. … current member(s) keep the price they joined at. |
+| `422` | Audience must be standard, student, or family.; Choose a valid billing type.; Class packs need at least one class credit.; Family capacity must be between 2 and 20.; Family plans require a capacity; other plans cannot set one.; Included credits require a recurring plan and a positive allowance.; Invalid … spec: …; Membership variants are only available for membership plans.; Off-peak start and end cannot be the same.; Off-peak times must use 24-hour HH:MM format.; Pack validity must be positive.; Provide both off-peak start and end times.; Recurring cycle unit must be day, week, month, or year.; Recurring plans need a cycle length from 1 to 365.; This plan already covers family members; keep its family capacity. |
 
 ## POST `/api/v1/plans/{plan_id}/summary`
 
@@ -165,6 +197,14 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Plan not found. |
+
 ## POST `/api/v1/plans/{plan_id}/publish`
 
 **Publish Plan**
@@ -193,6 +233,15 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | --- | --- | --- |
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+| `422` | Audience must be standard, student, or family.; Choose a valid billing type.; Class packs need at least one class credit.; Family capacity must be between 2 and 20.; Family plans require a capacity; other plans cannot set one.; Included credits require a recurring plan and a positive allowance.; Membership variants are only available for membership plans.; Off-peak start and end cannot be the same.; Off-peak times must use 24-hour HH:MM format.; Pack validity must be positive.; Provide both off-peak start and end times.; Recurring cycle unit must be day, week, month, or year.; Recurring plans need a cycle length from 1 to 365. |
 
 ## POST `/api/v1/plans/{plan_id}/pause`
 
@@ -223,6 +272,14 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+
 ## POST `/api/v1/plans/{plan_id}/resume`
 
 **Resume Plan**
@@ -252,6 +309,14 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+
 ## POST `/api/v1/plans/{plan_id}/duplicate`
 
 **Duplicate Plan**
@@ -280,6 +345,14 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | --- | --- | --- |
 | `201` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
 
 ## POST `/api/v1/plans/{plan_id}/archive`
 
@@ -312,6 +385,14 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+
 ## POST `/api/v1/plans/{plan_id}/unarchive`
 
 **Unarchive Plan**
@@ -340,6 +421,14 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | --- | --- | --- |
 | `200` | Successful Response | [`PlanOut`](#planout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
 
 ## DELETE `/api/v1/plans/{plan_id}`
 
@@ -370,6 +459,15 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | `204` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+| `409` | Cannot delete a plan that has active members. Archive it instead. |
+
 ## GET `/api/v1/plans/{plan_id}/price-change-preview`
 
 **Price Change Preview**
@@ -399,9 +497,19 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | `200` | Successful Response | [`PriceChangePreview`](#pricechangepreview) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Plan not found. |
+
 ## POST `/api/v1/plans/{plan_id}/lower-member-prices`
 
 **Lower Member Prices**
+
+Move members saved above the plan's current price down to it. _(from `plans_service.lower_member_prices`)_
 
 | | |
 | --- | --- |
@@ -429,6 +537,15 @@ after reads the stored text. ``?refresh=true`` forces a regeneration.
 | --- | --- | --- |
 | `200` | Successful Response | [`LowerMemberPricesOut`](#lowermemberpricesout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Plan not found. |
+| `409` | The plan price changed. Reload the page and review it again. |
 
 ---
 

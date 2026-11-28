@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Paperclip, FileText, LoaderCircle, X } from "lucide-react";
 import { z } from "zod";
 import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 export type ChatAttachment = { id: string; file: File; text: string };
 const extracted = z.object({ text: z.string().min(1).max(6000) });
@@ -43,7 +44,7 @@ export function AttachmentPicker({ attachments, onAdd, onRemove, onBusyChange, d
         const result = extracted.parse(await api.post<unknown>("/assistant/attachments", data, { "Idempotency-Key": crypto.randomUUID() }));
         onAdd({ id: crypto.randomUUID(), file, text: result.text });
       }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read this file. Try again."); }
+    } catch (cause) { setError(userMessage(cause, "Could not read this file. Try again.")); }
     finally { setReading(false); onBusyChange(false); }
   }
   return <div className="min-w-0">

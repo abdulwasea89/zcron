@@ -53,9 +53,18 @@ Return the current user's identity and role within the active org.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+
 ## GET `/api/v1/auth/me/profile`
 
 **Get Profile**
+
+The signed-in user's profile in the current gym: name, contact details and, for owners and managers, daily-brief email preferences.
 
 | | |
 | --- | --- |
@@ -70,14 +79,27 @@ Return the current user's identity and role within the active org.
 | `200` | Successful Response | [`ProfileOut`](#profileout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | User not found |
+
 ## PATCH `/api/v1/auth/me/profile`
 
 **Update Profile**
 
+Update the signed-in user's own profile. Only fields present in the body change.
+
+Daily-brief settings (email, time, days, interval) are limited to owners and
+managers; changes to them are recorded in the audit log.
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/auth.py:107` |
+| Handler | `backend/app/api/v1/routes/auth.py:112` |
 | Operation ID | `update_profile_api_v1_auth_me_profile_patch` |
 
 **Calls into**
@@ -94,6 +116,14 @@ Return the current user's identity and role within the active org.
 | `200` | Successful Response | [`ProfileOut`](#profileout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Daily owner brief preferences require owner or manager access.; No access to organization |
+| `404` | Member not found.; User not found |
+
 ## GET `/api/v1/auth/my-organizations`
 
 **Get My Organizations**
@@ -103,12 +133,12 @@ List all organizations the current user belongs to (org switcher).
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:153` |
+| Handler | `backend/app/api/v1/routes/auth.py:166` |
 | Operation ID | `get_my_organizations_api_v1_auth_my_organizations_get` |
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:660` — `list_user_organizations`
+- `backend/app/services/auth_service.py:746` — `list_user_organizations`
 
 **Responses**
 
@@ -116,6 +146,12 @@ List all organizations the current user belongs to (org switcher).
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
 
 ## POST `/api/v1/auth/switch-org`
 
@@ -126,13 +162,13 @@ Switch to a different organization and get new tokens.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:162` |
+| Handler | `backend/app/api/v1/routes/auth.py:175` |
 | Operation ID | `switch_org_api_v1_auth_switch_org_post` |
 
 **Calls into**
 
 - `backend/app/schemas/auth.py:132` — `LoginResponse`
-- `backend/app/services/auth_service.py:683` — `switch_organization`
+- `backend/app/services/auth_service.py:769` — `switch_organization`
 
 **Request body** (`application/json`): [`SwitchOrgRequest`](#switchorgrequest)
 
@@ -143,6 +179,13 @@ Switch to a different organization and get new tokens.
 | `200` | Successful Response | [`LoginResponse`](#loginresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Access denied.; You don't have access to that organization. |
+
 ## POST `/api/v1/auth/recover-codes`
 
 **Recover Codes**
@@ -152,13 +195,13 @@ C — Email the user a list of all their gyms and org codes.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:178` |
+| Handler | `backend/app/api/v1/routes/auth.py:191` |
 | Operation ID | `recover_codes_api_v1_auth_recover_codes_post` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:626` — `recover_org_codes`
+- `backend/app/services/auth_service.py:712` — `recover_org_codes`
 
 **Request body** (`application/json`): [`RecoverCodesRequest`](#recovercodesrequest)
 
@@ -178,13 +221,13 @@ Step 1 — owner account. Sends a 6-digit email verification code.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:185` |
+| Handler | `backend/app/api/v1/routes/auth.py:198` |
 | Operation ID | `register_owner_api_v1_auth_register_post` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:85` — `register_owner_start`
+- `backend/app/services/auth_service.py:88` — `register_owner_start`
 
 **Request body** (`application/json`): [`OwnerRegisterStart`](#ownerregisterstart)
 
@@ -195,19 +238,28 @@ Step 1 — owner account. Sends a 6-digit email verification code.
 | `201` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `409` | Email already registered. |
+| `422` | See message |
+
 ## POST `/api/v1/auth/verify-email`
 
 **Verify Email**
 
+Finish owner registration (Section 4.1, step 1.5). _(from `auth_service.verify_email`)_
+
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:193` |
+| Handler | `backend/app/api/v1/routes/auth.py:206` |
 | Operation ID | `verify_email_api_v1_auth_verify_email_post` |
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:115` — `verify_email`
+- `backend/app/services/auth_service.py:118` — `verify_email`
 
 **Request body** (`application/json`): [`EmailVerifyRequest`](#emailverifyrequest)
 
@@ -218,20 +270,28 @@ Step 1 — owner account. Sends a 6-digit email verification code.
 | `200` | Successful Response | [`VerifyEmailOut`](#verifyemailout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid or expired code. |
+
 ## POST `/api/v1/auth/resend-code`
 
 **Resend Code**
 
+Send a new email verification code. Always answers the same way, so it can't reveal whether an account exists.
+
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:203` |
+| Handler | `backend/app/api/v1/routes/auth.py:216` |
 | Operation ID | `resend_code_api_v1_auth_resend_code_post` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:142` — `resend_email_code`
+- `backend/app/services/auth_service.py:145` — `resend_email_code`
 
 **Request body** (`application/json`): [`ResendCodeRequest`](#resendcoderequest)
 
@@ -242,19 +302,27 @@ Step 1 — owner account. Sends a 6-digit email verification code.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `429` | See message |
+
 ## POST `/api/v1/auth/login`
 
 **Login**
 
+Unified login. Vague errors throughout (Security Rule #4). _(from `auth_service.login`)_
+
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:209` |
+| Handler | `backend/app/api/v1/routes/auth.py:224` |
 | Operation ID | `login_api_v1_auth_login_post` |
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:273` — `login`
+- `backend/app/services/auth_service.py:280` — `login`
 
 **Request body** (`application/json`): [`LoginRequest`](#loginrequest)
 
@@ -265,6 +333,16 @@ Step 1 — owner account. Sends a 6-digit email verification code.
 | `200` | Successful Response | [`LoginResponse`](#loginresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Invalid credentials. |
+| `403` | Access denied.; Email not verified. |
+| `423` | Account temporarily locked. Try again later. |
+| `429` | Too many login attempts. Try again later. |
+| `503` | Rate limiting is temporarily unavailable. |
+
 ## POST `/api/v1/auth/member-login`
 
 **Member Login**
@@ -274,12 +352,12 @@ Returning member login — validates org_code + email + password together.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:224` |
+| Handler | `backend/app/api/v1/routes/auth.py:239` |
 | Operation ID | `member_login_api_v1_auth_member_login_post` |
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:273` — `login`
+- `backend/app/services/auth_service.py:280` — `login`
 
 **Request body** (`application/json`): [`MemberLoginRequest`](#memberloginrequest)
 
@@ -290,6 +368,16 @@ Returning member login — validates org_code + email + password together.
 | `200` | Successful Response | [`LoginResponse`](#loginresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Invalid credentials. |
+| `403` | Access denied.; Email not verified. |
+| `423` | Account temporarily locked. Try again later. |
+| `429` | Too many login attempts. Try again later. |
+| `503` | Rate limiting is temporarily unavailable. |
+
 ## POST `/api/v1/auth/magic-link/request`
 
 **Magic Link Request**
@@ -299,13 +387,13 @@ Mobile login Method B (Section 5.4) — email an admin a single-use link.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:242` |
+| Handler | `backend/app/api/v1/routes/auth.py:257` |
 | Operation ID | `magic_link_request_api_v1_auth_magic_link_request_post` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:409` — `request_magic_link`
+- `backend/app/services/auth_service.py:495` — `request_magic_link`
 
 **Request body** (`application/json`): [`MagicLinkRequest`](#magiclinkrequest)
 
@@ -325,12 +413,12 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:250` |
+| Handler | `backend/app/api/v1/routes/auth.py:265` |
 | Operation ID | `magic_link_verify_api_v1_auth_magic_link_verify_post` |
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:457` — `verify_magic_link`
+- `backend/app/services/auth_service.py:543` — `verify_magic_link`
 
 **Request body** (`application/json`): [`MagicLinkVerify`](#magiclinkverify)
 
@@ -341,19 +429,34 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`LoginResponse`](#loginresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | See message |
+| `401` | Invalid credentials. |
+| `403` | Access denied. |
+
 ## POST `/api/v1/auth/refresh`
 
 **Refresh**
 
+Issue a new access token and a new refresh token (rotation).
+
+Store the returned refresh token; the one you sent stops working. If several
+requests refresh with the same token at once, they all get the same new one
+(30-second grace). Sending an older, already-replaced token revokes the
+whole session, because it means the token was copied.
+
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:268` |
+| Handler | `backend/app/api/v1/routes/auth.py:283` |
 | Operation ID | `refresh_api_v1_auth_refresh_post` |
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:371` — `refresh_tokens`
+- `backend/app/services/auth_service.py:414` — `refresh_tokens`
 
 **Request body** (`application/json`): [`RefreshRequest`](#refreshrequest)
 
@@ -364,20 +467,28 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`LoginResponse`](#loginresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Invalid refresh token.; Invalid session.; Session expired.; Session revoked or invalid. |
+
 ## POST `/api/v1/auth/password-reset/request`
 
 **Password Reset Request**
 
+Email a password-reset link. Always answers the same way, so it can't reveal whether an account exists.
+
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:273` |
+| Handler | `backend/app/api/v1/routes/auth.py:296` |
 | Operation ID | `password_reset_request_api_v1_auth_password_reset_request_post` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:523` — `request_password_reset`
+- `backend/app/services/auth_service.py:609` — `request_password_reset`
 
 **Request body** (`application/json`): [`PasswordResetRequest`](#passwordresetrequest)
 
@@ -392,16 +503,18 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 
 **Password Reset Confirm**
 
+Set a new password using the token from the reset email. The new password must meet the password policy.
+
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/auth.py:281` |
+| Handler | `backend/app/api/v1/routes/auth.py:306` |
 | Operation ID | `password_reset_confirm_api_v1_auth_password_reset_confirm_post` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:534` — `confirm_password_reset`
+- `backend/app/services/auth_service.py:620` — `confirm_password_reset`
 
 **Request body** (`application/json`): [`PasswordResetConfirm`](#passwordresetconfirm)
 
@@ -412,20 +525,30 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | See message |
+| `404` | User not found. |
+| `422` | See message |
+
 ## GET `/api/v1/auth/sessions`
 
 **List Sessions**
 
+The signed-in user's sign-in sessions (device, OS, IP, last activity), with the current one marked.
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:291` |
+| Handler | `backend/app/api/v1/routes/auth.py:318` |
 | Operation ID | `list_sessions_api_v1_auth_sessions_get` |
 
 **Calls into**
 
 - `backend/app/schemas/auth.py:151` — `SessionInfo`
-- `backend/app/services/auth_service.py:555` — `list_sessions`
+- `backend/app/services/auth_service.py:641` — `list_sessions`
 
 **Responses**
 
@@ -434,20 +557,28 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`SessionInfo`](#sessioninfo)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+
 ## DELETE `/api/v1/auth/sessions/{session_id}`
 
 **Revoke Session**
 
+Sign out one of the user's own sessions, for example a lost phone. Its tokens stop working immediately.
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:313` |
+| Handler | `backend/app/api/v1/routes/auth.py:342` |
 | Operation ID | `revoke_session_api_v1_auth_sessions__session_id__delete` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:565` — `revoke_session`
+- `backend/app/services/auth_service.py:651` — `revoke_session`
 
 **Parameters**
 
@@ -462,21 +593,30 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `404` | Session not found. |
+
 ## GET `/api/v1/auth/admin/sessions`
 
 **Admin List Sessions**
+
+List all sessions in an org with user info. Owner/manager only. _(from `auth_service.admin_list_sessions`)_
 
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Allowed roles | owner, manager |
-| Handler | `backend/app/api/v1/routes/auth.py:324` |
+| Handler | `backend/app/api/v1/routes/auth.py:355` |
 | Operation ID | `admin_list_sessions_api_v1_auth_admin_sessions_get` |
 
 **Calls into**
 
 - `backend/app/schemas/auth.py:161` — `AdminSessionInfo`
-- `backend/app/services/auth_service.py:584` — `admin_list_sessions`
+- `backend/app/services/auth_service.py:670` — `admin_list_sessions`
 
 **Responses**
 
@@ -485,21 +625,30 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`AdminSessionInfo`](#adminsessioninfo)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Insufficient role; No access to organization |
+
 ## DELETE `/api/v1/auth/admin/sessions/{session_id}`
 
 **Admin Revoke Session**
+
+Revoke ANY session within the org. Owner/manager only. _(from `auth_service.admin_revoke_session`)_
 
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Allowed roles | owner, manager |
-| Handler | `backend/app/api/v1/routes/auth.py:338` |
+| Handler | `backend/app/api/v1/routes/auth.py:369` |
 | Operation ID | `admin_revoke_session_api_v1_auth_admin_sessions__session_id__delete` |
 
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:612` — `admin_revoke_session`
+- `backend/app/services/auth_service.py:698` — `admin_revoke_session`
 
 **Parameters**
 
@@ -514,19 +663,29 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Insufficient role; No access to organization |
+| `404` | Session not found. |
+
 ## POST `/api/v1/auth/ws-ticket`
 
 **Websocket Ticket**
 
+A short-lived, single-purpose ticket for opening the realtime WebSocket (`/api/v1/ws`); send it as the first message.
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/auth.py:356` |
+| Handler | `backend/app/api/v1/routes/auth.py:387` |
 | Operation ID | `websocket_ticket_api_v1_auth_ws_ticket_post` |
 
 **Calls into**
 
-- `backend/app/core/security.py:128` — `create_websocket_ticket`
+- `backend/app/core/security.py:160` — `create_websocket_ticket`
 
 **Responses**
 
@@ -535,14 +694,23 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked; Refresh your session before connecting. |
+| `403` | No access to organization |
+
 ## GET `/api/v1/auth/mfa`
 
 **Mfa Status**
 
+Whether two-factor authentication (TOTP) is enabled for the signed-in user.
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:375` |
+| Handler | `backend/app/api/v1/routes/auth.py:408` |
 | Operation ID | `mfa_status_api_v1_auth_mfa_get` |
 
 **Calls into**
@@ -556,6 +724,12 @@ Consume the magic-link token and issue an org-scoped session (Section 5.4).
 | `200` | Successful Response | [`MfaStatus`](#mfastatus) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+
 ## POST `/api/v1/auth/mfa/enroll`
 
 **Mfa Enroll**
@@ -565,7 +739,7 @@ Begin TOTP enrollment — returns the secret + otpauth URI for a QR code.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:380` |
+| Handler | `backend/app/api/v1/routes/auth.py:415` |
 | Operation ID | `mfa_enroll_api_v1_auth_mfa_enroll_post` |
 
 **Calls into**
@@ -580,14 +754,23 @@ Begin TOTP enrollment — returns the secret + otpauth URI for a QR code.
 | `200` | Successful Response | [`MfaEnrollResponse`](#mfaenrollresponse) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `409` | MFA is already enabled. |
+
 ## POST `/api/v1/auth/mfa/confirm`
 
 **Mfa Confirm**
 
+Verify a code against the provisional secret and enable MFA. _(from `mfa_service.confirm_enrollment`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:390` |
+| Handler | `backend/app/api/v1/routes/auth.py:425` |
 | Operation ID | `mfa_confirm_api_v1_auth_mfa_confirm_post` |
 
 **Calls into**
@@ -604,14 +787,24 @@ Begin TOTP enrollment — returns the secret + otpauth URI for a QR code.
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid MFA code. |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `409` | Start MFA enrollment first. |
+
 ## POST `/api/v1/auth/mfa/disable`
 
 **Mfa Disable**
 
+Disable MFA. Re-auth with the password (sensitive action, Section 5.6). _(from `mfa_service.disable`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/auth.py:400` |
+| Handler | `backend/app/api/v1/routes/auth.py:435` |
 | Operation ID | `mfa_disable_api_v1_auth_mfa_disable_post` |
 
 **Calls into**
@@ -627,6 +820,13 @@ Begin TOTP enrollment — returns the secret + otpauth URI for a QR code.
 | --- | --- | --- |
 | `200` | Successful Response | [`Message`](#message) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | Password is incorrect. |
 
 ---
 
@@ -787,6 +987,9 @@ Begin TOTP enrollment — returns the secret + otpauth URI for a QR code.
 | `id_document_last4` | `string`? | no |  | Id Document Last4 |
 | `summary` | `string`? | no |  | Summary |
 | `daily_brief_email` | `boolean` | no | `False` | Daily Brief Email |
+| `daily_brief_time` | `integer` | no | `540` | Daily Brief Time |
+| `daily_brief_days` | `integer` | no | `127` | Daily Brief Days |
+| `daily_brief_interval` | `integer` | no | `0` | Daily Brief Interval |
 
 ### ProfileUpdate
 
@@ -806,6 +1009,9 @@ Begin TOTP enrollment — returns the secret + otpauth URI for a QR code.
 | `occupation` | `string`? | no |  | Occupation |
 | `education` | `string`? | no |  | Education |
 | `daily_brief_email` | `boolean`? | no |  | Daily Brief Email |
+| `daily_brief_time` | `integer`? | no |  | Daily Brief Time |
+| `daily_brief_days` | `integer`? | no |  | Daily Brief Days |
+| `daily_brief_interval` | `integer`? | no |  | Daily Brief Interval |
 
 ### RecoverCodesRequest
 

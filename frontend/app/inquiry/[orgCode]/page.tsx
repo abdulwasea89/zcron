@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import { Alert, Button, Input } from "@/components/ui";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 export default function GymInquiryPage() {
   const { orgCode } = useParams<{ orgCode: string }>();
@@ -17,7 +18,7 @@ export default function GymInquiryPage() {
     let active = true;
     api.get<{ organization_name: string }>(`/leads/public/${encodeURIComponent(orgCode)}`)
       .then((data) => { if (active) setGymName(data.organization_name); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof ApiError ? cause.message : "This inquiry form is unavailable."); })
+      .catch((cause: unknown) => { if (active) setError(userMessage(cause, "This inquiry form is unavailable.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [orgCode]);
@@ -41,7 +42,7 @@ export default function GymInquiryPage() {
       });
       setSent(true);
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not send your inquiry. Please try again.");
+      setError(userMessage(cause, "Could not send your inquiry. Please try again."));
     } finally {
       setSending(false);
     }

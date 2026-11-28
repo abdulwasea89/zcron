@@ -1,5 +1,6 @@
 import path from "path";
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['10.35.197.85', '10.14.225.85'],
@@ -7,13 +8,11 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname),
   },
 
-  experimental: {
-    // Lets <ViewTransition> (app/app/layout.tsx) run navigations through the
-    // browser's View Transitions API. Scoped per-link via transitionTypes, so
-    // only the sidebar Overview tabs crossfade; every other navigation is
-    // untouched (default: "none").
-    viewTransition: true,
-  },
+  // Don't advertise the framework in an X-Powered-By header.
+  poweredByHeader: false,
+
+  // <ViewTransition> (app/app/layout.tsx) needs no flag since Next 16.3: the
+  // former experimental.viewTransition option was removed when it became stable.
 
   /* config options here */
   // reactCompiler runs via a Babel plugin on this Next version (16.2.10) — no
@@ -34,4 +33,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Error tracking. Does nothing at runtime until a DSN is set (see
+// instrumentation*.ts). Source maps upload only when SENTRY_AUTH_TOKEN,
+// SENTRY_ORG and SENTRY_PROJECT are set, and are then removed from the build
+// so the original source is never served to browsers.
+export default withSentryConfig(nextConfig, {
+  silent: !process.env.CI,
+  tunnelRoute: "/monitoring",
+  sourcemaps: { deleteSourcemapsAfterUpload: true },
+  telemetry: false,
+});

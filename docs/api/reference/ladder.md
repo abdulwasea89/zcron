@@ -18,6 +18,8 @@
 
 **Get Config**
 
+The org's ladder, seeding the defaults on first access. _(from `inactivity_ladder_service.get_config`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
@@ -35,6 +37,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LadderRungOut`](#ladderrungout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/inactivity-ladder/roster`
 
@@ -60,6 +69,13 @@ Current inactivity episodes for active members, with their rung state.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberLadderOut`](#memberladderout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## PATCH `/api/v1/inactivity-ladder/config/{day}`
 
@@ -91,6 +107,14 @@ Current inactivity episodes for active members, with their rung state.
 | `200` | Successful Response | [`LadderRungOut`](#ladderrungout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | No ladder rung on that day. |
+
 ## GET `/api/v1/inactivity-ladder/members/{member_id}`
 
 **Member Ladder**
@@ -119,6 +143,14 @@ Current inactivity episodes for active members, with their rung state.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberLadderOut`](#memberladderout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization. |
 
 ## POST `/api/v1/inactivity-ladder/members/{member_id}/rungs/{day}/complete`
 
@@ -151,6 +183,14 @@ Current inactivity episodes for active members, with their rung state.
 | --- | --- | --- |
 | `200` | Successful Response | [`MemberLadderOut`](#memberladderout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Member not found in this organization.; That rung has not fired for this member. |
 
 ---
 

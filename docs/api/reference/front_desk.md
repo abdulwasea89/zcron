@@ -39,6 +39,13 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/front-desk/visitors`
 
 **List Visitors**
@@ -68,9 +75,18 @@
 | `200` | Successful Response | [`VisitorOut`](#visitorout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## POST `/api/v1/front-desk/visitors`
 
 **Log Visitor**
+
+Log a walk-in / day pass / guest. Day passes with a price take payment. _(from `visitor_service.log_visitor`)_
 
 | | |
 | --- | --- |
@@ -97,6 +113,15 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`VisitorOut`](#visitorout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Host member not found. |
+| `422` | Amount cannot be negative.; Visitor name is required. |
 
 ## POST `/api/v1/front-desk/visitors/{visitor_id}/check-out`
 
@@ -126,6 +151,14 @@
 | `200` | Successful Response | [`VisitorOut`](#visitorout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Visitor not found. |
+
 ## GET `/api/v1/front-desk/lockers`
 
 **List Lockers**
@@ -147,6 +180,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LockerOut`](#lockerout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## POST `/api/v1/front-desk/lockers`
 
@@ -171,6 +211,15 @@
 | --- | --- | --- |
 | `201` | Successful Response | [`LockerOut`](#lockerout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `409` | A locker with that number already exists. |
+| `422` | Locker number is required. |
 
 ## POST `/api/v1/front-desk/lockers/{locker_id}/assign`
 
@@ -202,6 +251,15 @@
 | `200` | Successful Response | [`LockerOut`](#lockerout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Locker not found. |
+| `409` | Locker is already occupied. |
+
 ## POST `/api/v1/front-desk/lockers/{locker_id}/release`
 
 **Release Locker**
@@ -229,6 +287,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`LockerOut`](#lockerout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Locker not found. |
 
 ---
 

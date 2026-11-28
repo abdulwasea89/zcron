@@ -34,6 +34,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
+| `404` | Staff membership not found. |
+
 ## POST `/api/v1/analytics/dashboard/hidden-attention`
 
 **Hide Attention**
@@ -53,6 +61,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
+| `404` | Staff membership not found. |
+
 ## DELETE `/api/v1/analytics/dashboard/hidden-attention`
 
 **Restore Attention**
@@ -69,6 +85,14 @@
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
+| `404` | Staff membership not found. |
 
 ## GET `/api/v1/analytics/headline`
 
@@ -92,6 +116,13 @@
 | `200` | Successful Response | [`HeadlineMetrics`](#headlinemetrics) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; Staff only. |
+
 ## GET `/api/v1/analytics/revenue`
 
 **Revenue**
@@ -114,6 +145,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`RevenueAnalytics`](#revenueanalytics) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/analytics/period`
 
@@ -147,6 +185,14 @@ same dates last year, or none), with a trend series for drill-down.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | Choose a date range of at most 366 days, with the end on or after the start.; compare must be previous_period, previous_year, or none. |
 
 ## GET `/api/v1/analytics/period/payments`
 
@@ -183,6 +229,14 @@ The payments and refunds behind one number on the analytics page.
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | The bucket is outside the selected dates.; Unknown payment method.; bucket must be YYYY-MM-DD or YYYY-MM. |
+
 ## GET `/api/v1/analytics/period/members`
 
 **Period Members**
@@ -215,6 +269,14 @@ The members counted as new, or whose membership ended, in the period.
 | --- | --- | --- |
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | Choose a date range of at most 366 days, with the end on or after the start.; kind must be new or ended. |
 
 ---
 

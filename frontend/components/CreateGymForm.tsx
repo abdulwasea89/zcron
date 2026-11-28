@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Alert, Button, Input, Select } from "@/components/ui";
 import type { SaasTier } from "@/lib/types";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 const TIERS: { value: SaasTier; label: string; price: string; members: string }[] = [
   { value: "starter", label: "Starter", price: "$29", members: "Up to 25 members" },
@@ -41,12 +42,12 @@ export function CreateGymForm({ onCancel, onCreated }: { onCancel: () => void; o
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Failed to create gym");
+      if (!res.ok) throw new Error(safeDetail(data, "Failed to create gym"));
       onCreated?.();
       router.push("/app");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }

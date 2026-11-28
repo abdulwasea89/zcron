@@ -4,6 +4,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { friendlyError } from "./errors";
 
 export class ApiError extends Error {
   status: number;
@@ -13,17 +14,39 @@ export class ApiError extends Error {
   }
 }
 
+// One refresh at a time: when several calls get a 401 together they all wait
+// for the same refresh. The backend rotates refresh tokens on every use, and
+// only this route can store the new one in the session cookie.
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSessionOnce(): Promise<boolean> {
+  refreshing ??= fetch("/api/auth/refresh", { method: "POST" })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
   const h: Record<string, string> = { ...headers };
   const isFormData = body instanceof FormData;
   if (body !== undefined && !isFormData) h["Content-Type"] = "application/json";
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1${path}`, {
+  const send = () =>
+    fetch(`/api/v1${path}`, {
       method,
       headers: Object.keys(h).length > 0 ? h : undefined,
       body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     });
+  let res: Response;
+  try {
+    res = await send();
+    // Expired access token: refresh once, then retry. Sign-in and token routes
+    // answer 401 for wrong credentials, so they are never retried.
+    if (res.status === 401 && !path.startsWith("/auth/") && (await refreshSessionOnce())) {
+      res = await send();
+    }
   } catch {
     const message = "Acron could not reach the server. Check your connection and try again.";
     toast.error(message, { id: "acron-network-error" });
@@ -42,19 +65,9 @@ async function request<T>(method: string, path: string, body?: unknown, headers?
     }
   }
   if (!res.ok) {
-    const raw = data && typeof data === "object" && "detail" in data
-      ? (data as { detail: unknown }).detail
-      : null;
-    const detail = Array.isArray(raw)
-      ? raw.map((item) => {
-          if (!item || typeof item !== "object") return String(item);
-          const issue = item as { loc?: unknown[]; msg?: unknown };
-          const field = issue.loc?.filter((part) => part !== "body").join(" → ");
-          return [field, issue.msg].filter(Boolean).join(": ");
-        }).filter(Boolean).join("; ") || `Request failed (${res.status})`
-      : typeof raw === "string" ? raw : `Request failed (${res.status})`;
+    const detail = friendlyError(res.status, data);
     if (res.status >= 500) {
-      toast.error(detail.slice(0, 220), { id: `acron-api-${res.status}-${detail}` });
+      toast.error(detail, { id: "acron-server-error" });
     }
     throw new ApiError(res.status, detail);
   }
@@ -124,15 +137,15 @@ export async function* streamPost<T>(
 
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
-    let detail = `Request failed (${res.status})`;
+    let parsed: unknown = null;
     try {
-      const parsed = JSON.parse(text) as { detail?: unknown };
-      if (typeof parsed?.detail === "string") detail = parsed.detail;
+      parsed = JSON.parse(text);
     } catch {
-      /* non-JSON error body — keep the generic message */
+      /* non-JSON error body — friendlyError falls back to a generic message */
     }
+    const detail = friendlyError(res.status, parsed);
     if (res.status >= 500) {
-      toast.error(detail.slice(0, 220), { id: `acron-stream-${res.status}-${detail}` });
+      toast.error(detail, { id: "acron-server-error" });
     }
     throw new ApiError(res.status, detail);
   }

@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { magicRequestSchema, magicVerifySchema } from "@/lib/validation/auth";
 import { collectErrors } from "@/lib/validation/shared";
+import { userMessage, safeDetail } from "@/lib/errors";
 
 export default function MagicLinkPage() {
   const router = useRouter();
@@ -43,11 +44,11 @@ export default function MagicLinkPage() {
         body: JSON.stringify({ org_code: orgCode, email }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
+      if (!res.ok) throw new Error(safeDetail(data, "Request failed"));
       setNotice("If the details match an account, a sign-in link was sent.");
       setStep("verify");
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ export default function MagicLinkPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Sign-in failed");
+      if (!res.ok) throw new Error(safeDetail(data, "Sign-in failed"));
       if (data.requires_mfa) {
         setNeedsMfa(true);
         setError("");
@@ -81,7 +82,7 @@ export default function MagicLinkPage() {
       router.push("/app");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message);
+      setError(userMessage(err));
     } finally {
       setLoading(false);
     }

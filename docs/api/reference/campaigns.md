@@ -47,6 +47,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization. |
+
 ## POST `/api/v1/campaigns/{campaign_id}/payments`
 
 **Attribute Campaign Payment**
@@ -78,6 +86,16 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization.; Payment not found. |
+| `409` | This payment is already attributed to another campaign. |
+| `422` | Choose a successful member payment.; The payment must follow an accepted message to this campaign recipient. |
+
 ## DELETE `/api/v1/campaigns/{campaign_id}/payments/{payment_id}`
 
 **Remove Campaign Payment**
@@ -108,6 +126,14 @@
 | `200` | Successful Response |  |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; The gym's subscription is past due; the account is read-only.; This action is not permitted for your role. |
+| `404` | Attributed payment not found.; Campaign not found in this organization. |
+
 ## POST `/api/v1/campaigns`
 
 **Create Campaign**
@@ -132,9 +158,19 @@
 | `201` | Successful Response | [`CampaignOut`](#campaignout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `422` | SMS and WhatsApp campaigns are limited to 200 recipients per send.; WhatsApp campaigns require an approved Content SID.; min_days_since_last_visit must be >= 1.; send_limit must be >= 1.; subject and body are required.; title is required. |
+
 ## GET `/api/v1/campaigns/preview/{campaign_id}`
 
 **Preview Campaign**
+
+How many members match, and a sample of who they are. _(from `campaign_service.preview`)_
 
 | | |
 | --- | --- |
@@ -162,6 +198,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`CampaignPreviewOut`](#campaignpreviewout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization. |
 
 ## POST `/api/v1/campaigns/{campaign_id}/schedule`
 
@@ -193,9 +237,20 @@
 | `200` | Successful Response | [`CampaignOut`](#campaignout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization. |
+| `409` | Cannot schedule a '…' campaign. |
+
 ## POST `/api/v1/campaigns/{campaign_id}/send`
 
 **Send Campaign**
+
+Send a campaign to its resolved segment. Resumable and idempotent. _(from `campaign_service.run_campaign`)_
 
 | | |
 | --- | --- |
@@ -221,6 +276,16 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`CampaignRunOut`](#campaignrunout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization. |
+| `409` | Cannot send a '…' campaign. |
+| `422` | An approved WhatsApp template is required. |
 
 ## POST `/api/v1/campaigns/{campaign_id}/cancel`
 
@@ -250,6 +315,15 @@
 | `200` | Successful Response | [`CampaignOut`](#campaignout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization. |
+| `409` | Cannot cancel a '…' campaign. |
+
 ## GET `/api/v1/campaigns`
 
 **List Campaigns**
@@ -278,6 +352,13 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`CampaignListOut`](#campaignlistout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/campaigns/{campaign_id}`
 
@@ -309,6 +390,14 @@
 | --- | --- | --- |
 | `200` | Successful Response | [`CampaignDetailOut`](#campaigndetailout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Campaign not found in this organization. |
 
 ---
 

@@ -40,6 +40,14 @@ The current user's onboarding journey.
 | `200` | Successful Response | [`JourneyOut`](#journeyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | This member has no onboarding journey.; You are not a member of this gym. |
+
 ## POST `/api/v1/onboarding/me/milestones/complete`
 
 **Complete My Milestone**
@@ -67,6 +75,14 @@ Mark one of the current user's own milestones complete.
 | `200` | Successful Response | [`JourneyOut`](#journeyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization |
+| `404` | That milestone has not been reached yet.; This member has no onboarding journey.; Unknown milestone.; You are not a member of this gym. |
+
 ## GET `/api/v1/onboarding/summary`
 
 **Summary**
@@ -90,6 +106,13 @@ Mark one of the current user's own milestones complete.
 | `200` | Successful Response | [`JourneySummaryOut`](#journeysummaryout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+
 ## GET `/api/v1/onboarding/members`
 
 **List Journeys**
@@ -112,6 +135,13 @@ Mark one of the current user's own milestones complete.
 | --- | --- | --- |
 | `200` | Successful Response | [`JourneyOut`](#journeyout)[] |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
 
 ## GET `/api/v1/onboarding/members/{member_id}`
 
@@ -141,6 +171,14 @@ Mark one of the current user's own milestones complete.
 | --- | --- | --- |
 | `200` | Successful Response | [`JourneyOut`](#journeyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | This member has no onboarding journey. |
 
 ## POST `/api/v1/onboarding/members/{member_id}/milestones/complete`
 
@@ -174,6 +212,14 @@ Mark one of the current user's own milestones complete.
 | `200` | Successful Response | [`JourneyOut`](#journeyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
 
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | That milestone has not been reached yet.; This member has no onboarding journey.; Unknown milestone.; You are not a member of this gym. |
+
 ## POST `/api/v1/onboarding/members/{member_id}/status`
 
 **Set Status**
@@ -205,6 +251,14 @@ Mark one of the current user's own milestones complete.
 | --- | --- | --- |
 | `200` | Successful Response | [`JourneyOut`](#journeyout) |
 | `422` | Validation Error | [`HTTPValidationError`](#httpvalidationerror) |
+
+**Errors** (body: `{"detail": "…"}`)
+
+| Status | When |
+| --- | --- |
+| `401` | Missing, invalid or expired access token, or the session was revoked |
+| `403` | No access to organization; This action is not permitted for your role. |
+| `404` | This member has no onboarding journey. |
 
 ---
 

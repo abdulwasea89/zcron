@@ -2,17 +2,17 @@
 
 > Generated from the FastAPI application. Do not edit by hand — run `backend/scripts/generate_api_docs.py`.
 
-**423 HTTP endpoints** across 44 modules and 1 WebSocket route. Read the [API overview](../overview.md) first: it explains the headers every request needs.
+**425 HTTP endpoints** across 44 modules and 1 WebSocket route. Read the [API overview](../overview.md) first: it explains the headers every request needs.
 
 | Module | Endpoints | Source |
 | --- | --- | --- |
 | [Analytics](analytics.md) | 8 | `backend/app/api/v1/routes/analytics.py` |
-| [Assistant](assistant.md) | 8 | `backend/app/api/v1/routes/assistant.py` |
+| [Assistant](assistant.md) | 9 | `backend/app/api/v1/routes/assistant.py` |
 | [Attendance](attendance.md) | 10 | `backend/app/api/v1/routes/attendance.py` |
 | [Audit](audit.md) | 3 | `backend/app/api/v1/routes/audit.py` |
 | [Auth](auth.md) | 25 | `backend/app/api/v1/routes/auth.py` |
 | [Campaigns](campaigns.md) | 10 | `backend/app/api/v1/routes/campaigns.py` |
-| [Cash](cash.md) | 7 | `backend/app/api/v1/routes/cash.py` |
+| [Cash](cash.md) | 8 | `backend/app/api/v1/routes/cash.py` |
 | [Celebrations](celebrations.md) | 3 | `backend/app/api/v1/routes/celebrations.py` |
 | [Challenges](challenges.md) | 6 | `backend/app/api/v1/routes/challenges.py` |
 | [Classes](classes.md) | 12 | `backend/app/api/v1/routes/classes.py` |

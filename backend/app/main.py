@@ -13,16 +13,18 @@ from pathlib import Path
 import logging
 
 from dotenv import load_dotenv
-from jose import jwt as jose_jwt
+import jwt as pyjwt
 from traceroot import Integration, observe, using_attributes
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import register_v1
 from app.agent.checkpointer import close_checkpointer
 from app.core.config import settings
+from app.core.observability import init_error_tracking
 from app.core.console_logging import configure_console_logging
 from app.db.session import engine, init_db
 from app.realtime.manager import manager as realtime_manager
@@ -54,6 +56,9 @@ async def lifespan(app: FastAPI):
 
 _is_production = settings.app_env.strip().lower() in {"prod", "production"}
 
+# Error tracking; a no-op unless SENTRY_DSN is set (see app/core/observability.py).
+init_error_tracking("api")
+
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
@@ -75,6 +80,36 @@ app.add_middleware(
     max_age=600,
 )
 
+class NoStoreAPIResponses:
+    """Mark API responses as never cacheable unless a route chose otherwise.
+
+    API bodies hold member, payment and payroll data. Without an explicit
+    Cache-Control, a browser disk cache, shared proxy or CDN may keep them, and
+    on a shared front-desk computer they outlive sign-out. Pure ASGI (not
+    BaseHTTPMiddleware) so streamed replies and websockets pass through untouched.
+    """
+
+    def __init__(self, app, prefix: str) -> None:
+        self.app = app
+        self.prefix = prefix
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith(self.prefix):
+            return await self.app(scope, receive, send)
+
+        async def send_with_no_store(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                if not any(name.lower() == b"cache-control" for name, _ in headers):
+                    headers.append((b"cache-control", b"no-store"))
+                    message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_no_store)
+
+
+app.add_middleware(NoStoreAPIResponses, prefix=settings.api_v1_prefix)
+
 register_v1(app, settings.api_v1_prefix)
 
 
@@ -92,7 +127,7 @@ if not _is_production:
         auth = request.headers.get("authorization", "")
         if auth.lower().startswith("bearer "):
             try:
-                claims = jose_jwt.get_unverified_claims(auth[7:])
+                claims = pyjwt.decode(auth[7:], options={"verify_signature": False})
                 user_id, session_id = claims.get("sub"), claims.get("org_id")
             except Exception:  # noqa: BLE001 — tracing must never break a request
                 pass
@@ -103,6 +138,20 @@ if not _is_production:
 @app.get("/", include_in_schema=False)
 async def root() -> dict[str, str]:
     return {"message": "Welcome to the API!"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """422 without echoing the submitted values, pydantic doc URLs or internals.
+
+    Keeps the {loc, msg, type} shape clients already parse; drops `input`,
+    `ctx` and `url`, which can reflect user data (passwords included) back.
+    """
+    issues = [
+        {"loc": list(err.get("loc", ())), "msg": str(err.get("msg", "Invalid value")), "type": err.get("type", "value_error")}
+        for err in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": issues})
 
 
 @app.exception_handler(Exception)

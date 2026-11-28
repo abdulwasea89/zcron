@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Alert, Badge, Button, Input, Spinner } from "@/components/ui";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { userMessage } from "@/lib/errors";
 
 type Rung = {
   day: number; code: string; name: string; member_action: string | null; staff_action: string | null;
@@ -16,7 +17,7 @@ type RungConfig = Omit<Rung, "due" | "fired_at" | "status" | "channel"> & { emai
 type Filter = "follow_up" | "all" | "upcoming";
 type RungDraft = Pick<RungConfig, "member_action" | "staff_action" | "email_subject" | "email_body" | "is_active">;
 
-const errorText = (cause: unknown) => cause instanceof ApiError ? cause.message : "Could not load the inactivity ladder.";
+const errorText = (cause: unknown) => userMessage(cause, "Could not load the inactivity ladder.");
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "";
 
 function Metric({ label, value, warning = false }: { label: string; value: number; warning?: boolean }) {

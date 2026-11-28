@@ -13,6 +13,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { routeForRole } from "@/components/auth-guard";
 import { memberLoginSchema } from "@/lib/validations";
 import type { LoginResponse, MemberLoginRequest } from "@/types/api";
+import { userMessage } from "@/lib/errors";
 
 export default function LoginScreen() {
   const { setSession, user, accessToken, isHydrated } = useAuthStore();
@@ -93,8 +94,7 @@ export default function LoginScreen() {
           router.replace("/(auth)/mfa");
         } else setError(e.message);
       } else {
-        const cause = e instanceof Error ? e.message : String(e);
-        setError(`Network error. Check your connection. (${cause})`);
+        setError(userMessage(e, "Network error. Check your connection and try again."));
       }
     } finally {
       setLoading(false);
