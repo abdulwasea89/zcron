@@ -163,7 +163,7 @@ services:
   # Renews the TLS certificate twice a day; nginx is reloaded by deploy.sh renew.
   # Started with: deploy/deploy.sh init-certs (first time) — then it keeps running.
   certbot:
-    image: certbot/certbot:v3.1.0
+    image: certbot/certbot:v5.10.0
     entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
     volumes:
       - letsencrypt:/etc/letsencrypt
