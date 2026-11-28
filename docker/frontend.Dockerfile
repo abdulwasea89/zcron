@@ -1,6 +1,6 @@
 # Acron web app (Next.js). Build context is frontend/:
 #   docker build -f docker/frontend.Dockerfile --build-arg BACKEND_URL=http://backend:8000 frontend
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -24,7 +24,7 @@ ENV BACKEND_URL=$BACKEND_URL \
 RUN npm run build
 
 
-FROM node:22-slim AS runtime
+FROM node:26-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
