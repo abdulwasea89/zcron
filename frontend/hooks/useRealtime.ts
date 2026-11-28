@@ -40,6 +40,7 @@ export function useRealtime(onEvent: (e: RtEvent) => void): RtStatus {
     let retry: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
     let disposed = false;
+    let unauthorized = false;
 
     const clearTimers = () => {
       if (heartbeat) clearInterval(heartbeat);
@@ -60,6 +61,12 @@ export function useRealtime(onEvent: (e: RtEvent) => void): RtStatus {
       setStatus("connecting");
       try {
         const res = await fetch("/api/ws-ticket");
+        if (disposed) return;
+        if (res.status === 401 || res.status === 403) {
+          unauthorized = true;
+          setStatus("offline");
+          return;
+        }
         if (!res.ok) throw new Error("no ticket");
         const { token } = (await res.json()) as { token: string };
 
@@ -87,6 +94,7 @@ export function useRealtime(onEvent: (e: RtEvent) => void): RtStatus {
     }
 
     const onOnline = () => {
+      if (unauthorized) return;
       attempt = 0;
       clearTimers();
       ws?.close();

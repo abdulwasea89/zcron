@@ -2,14 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Bar,
+  Area,
   CartesianGrid,
-  Cell,
   ComposedChart,
-  Label,
   Line,
-  Pie,
-  PieChart,
   XAxis,
   YAxis,
 } from "recharts";
@@ -17,7 +13,6 @@ import {
 import { AnalyticsDrilldownSheet, type Drill } from "@/components/analytics/AnalyticsDrilldownSheet";
 import { PeriodControls, type Period } from "@/components/analytics/PeriodControls";
 
-import { OperatingReportCard } from "@/components/OperatingReportCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert, Button, Card, CardHeader, Spinner } from "@/components/ui";
 import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -175,6 +170,13 @@ function startOfMonth() {
   return { from: `${to.slice(0, 7)}-01`, to };
 }
 
+const SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+/** "2026-11-05" → "Nov 5". Anything that isn't a plain date is shown as is. */
+function shortDay(label: string): string {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(label) ? new Date(`${label}T00:00:00Z`) : null;
+  return d && !Number.isNaN(d.getTime()) ? SHORT_DAY.format(d) : label;
+}
+
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<Period>(() => ({ ...startOfMonth(), compare: "previous_period" }));
   const [report, setReport] = useState<PeriodReport | null>(null);
@@ -240,27 +242,14 @@ export default function AnalyticsPage() {
     previous: { label: report?.compare.mode === "previous_year" ? "Last year" : "Previous period", color: "var(--muted-foreground)" },
   };
   const trendData = (money_?.trend ?? []).map((t) => ({
-    label: report?.bucket === "month" ? t.label : t.label.slice(5),
+    // "2026-11-05" → "Nov 5"; months keep their own label.
+    label: report?.bucket === "month" ? t.label : shortDay(t.label),
     bucket: t.label,
     net: Number(t.net),
     previous: t.previous_net === null ? undefined : Number(t.previous_net),
     previousLabel: t.previous_label,
   }));
   const hasTrend = trendData.some((t) => t.net !== 0 || (t.previous ?? 0) !== 0);
-
-  const statusChartConfig = useMemo(() => {
-    const config: ChartConfig = {};
-    statusEntries.forEach(([status]) => {
-      config[status] = { label: STATUS_LABELS[status] || titleCase(status), color: STATUS_COLORS[status] || "var(--muted-foreground)" };
-    });
-    return config;
-  }, [statusEntries]);
-  const statusChartData = useMemo(
-    () => statusEntries.map(([status, count]) => ({
-      status: STATUS_LABELS[status] || titleCase(status), count, fill: statusChartConfig[status]?.color || "var(--muted)",
-    })),
-    [statusEntries, statusChartConfig],
-  );
 
   const fmt = (value: number) => money(value, currency);
   const openMoney = (title: string, extra: { method?: string; bucket?: string } = {}) =>
@@ -276,7 +265,7 @@ export default function AnalyticsPage() {
     <>
       <PageHeader
         title="Analytics"
-        subtitle="Collections, members, and operating performance for the dates you choose"
+        subtitle="Collections, membership changes, and visits for the dates you choose"
         action={currencies.length > 1 ? (
           <label className="block text-sm font-medium text-foreground">Currency
             <RadixSelect value={currency} onValueChange={setSelectedCurrency}>
@@ -334,36 +323,49 @@ export default function AnalyticsPage() {
           <Card>
             <CardHeader
               title={`Net collections by ${report.bucket}`}
-              subtitle={`${currency} · Select a bar to see its payments and refunds.`}
+              subtitle={`${currency} · Select a day to see its payments and refunds.`}
             />
             <div className="p-5">
               {!hasTrend ? (
                 <ChartEmpty tone="revenue" title="No collections in this period" hint="Payments and refunds for the selected dates will appear here." />
               ) : (
                 <ChartContainer config={trendConfig} className="aspect-auto h-[300px] w-full">
-                  <ComposedChart data={trendData} margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
-                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                  <ComposedChart
+                    data={trendData}
+                    margin={{ top: 10, right: 12, left: 12, bottom: 0 }}
+                    className="cursor-pointer"
+                    onClick={(state) => {
+                      // Clicking anywhere in a day's column opens that day's payments.
+                      const bucket = trendData[Number(state?.activeIndex)]?.bucket;
+                      if (bucket) openMoney(`Collections · ${bucket}`, { bucket });
+                    }}
+                  >
+                    <defs>
+                      <linearGradient id="net-collections-fill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.28} />
+                        <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16}
                       tick={{ style: { fill: "var(--foreground-muted)", fontSize: 12 } }} />
                     <YAxis tickLine={false} axisLine={false} tickMargin={8} width={80}
                       tick={{ style: { fill: "var(--foreground-muted)", fontSize: 12 } }} tickFormatter={(v: number) => fmt(v)} />
-                    <ChartTooltip cursor={{ fill: "var(--foreground)", fillOpacity: 0.04 }}
+                    <ChartTooltip cursor={{ stroke: "color-mix(in srgb, var(--foreground) 22%, transparent)", strokeWidth: 1 }}
                       content={<ChartTooltipContent formatter={(v) => fmt(v)} />} />
                     <ChartLegend content={<ChartLegendContent />} />
-                    <Bar dataKey="net" fill="var(--color-net)" radius={[3, 3, 0, 0]} className="cursor-pointer"
-                      onClick={(entry: { payload?: { bucket?: string } }) => {
-                        const bucket = entry?.payload?.bucket;
-                        if (bucket) openMoney(`Collections · ${bucket}`, { bucket });
-                      }} />
-                    {comparing && <Line dataKey="previous" type="linear" stroke="var(--color-previous)" strokeDasharray="5 4" dot={false} strokeWidth={1.5} />}
+                    <Area dataKey="net" name={trendConfig.net.label as string} type="monotone" stroke="var(--color-net)" strokeWidth={2}
+                      fill="url(#net-collections-fill)" dot={false} isAnimationActive={false}
+                      activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)", fill: "var(--color-net)" }} />
+                    {comparing && <Line dataKey="previous" name={trendConfig.previous.label as string} type="monotone" stroke="var(--color-previous)" strokeOpacity={0.7} strokeDasharray="4 4" dot={false} activeDot={false} strokeWidth={1.5} isAnimationActive={false} />}
                   </ComposedChart>
                 </ChartContainer>
               )}
             </div>
           </Card>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Card>
               <CardHeader title="Net collections by payment method" subtitle="Select a method to see its payments." />
               {methodEntries.length === 0 ? (
                 <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No collections in this period.</p>
@@ -389,51 +391,13 @@ export default function AnalyticsPage() {
               )}
             </Card>
             <Card>
-              <CardHeader title="How these numbers work" />
-              <p className="px-5 pb-5 text-[13px] leading-6 text-muted-foreground">{report.basis}</p>
-            </Card>
-          </div>
-
-          {/* Members */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2 lg:row-start-1">
-              <CardHeader title="Members by status" subtitle="Today's breakdown of all members (not limited to the selected dates)." />
-              <div className="p-5">
-                {statusChartData.length === 0 ? (
-                  <ChartEmpty tone="members" title="No members yet" hint="Once members join, their status breakdown will show here." />
-                ) : (
-                  <ChartContainer config={statusChartConfig} className="aspect-auto h-[280px] w-full">
-                    <PieChart margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
-                      <Pie data={statusChartData} dataKey="count" nameKey="status" cx="50%" cy="50%" innerRadius={68} outerRadius={104} strokeWidth={2} stroke="var(--background)">
-                        {statusChartData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
-                        <Label
-                          content={({ viewBox }) => {
-                            if (viewBox && "cx" in viewBox) {
-                              return (
-                                <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                                  <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) - 6} className="fill-[var(--foreground)] text-[24px] font-semibold tabular-nums">{report.active_members_now}</tspan>
-                                  <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 16} className="fill-[var(--muted-foreground)] text-[10px] uppercase tracking-wide">Active</tspan>
-                                </text>
-                              );
-                            }
-                          }}
-                        />
-                      </Pie>
-                      <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                      <ChartLegend content={<ChartLegendContent />} />
-                    </PieChart>
-                  </ChartContainer>
-                )}
-              </div>
-            </Card>
-            <Card className="lg:col-span-1 lg:col-start-3 lg:row-start-1">
-              <CardHeader title="Member breakdown" subtitle="Count by membership status today." />
-              {statusChartData.length === 0 ? (
+              <CardHeader title="Member breakdown" subtitle="All members today, independent of the selected dates." />
+              {statusEntries.length === 0 ? (
                 <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No members recorded yet.</p>
               ) : (
                 <ul className="divide-y divide-[var(--border)]">
                   {statusEntries.map(([status, count]) => (
-                    <BreakdownRow key={status} color={statusChartConfig[status]?.color || "var(--muted)"}
+                    <BreakdownRow key={status} color={STATUS_COLORS[status] || "var(--muted)"}
                       label={STATUS_LABELS[status] || titleCase(status)} value={String(count)}
                       pct={totalMembers ? Math.round((count / totalMembers) * 100) : 0} />
                   ))}
@@ -442,10 +406,10 @@ export default function AnalyticsPage() {
             </Card>
           </div>
 
-          <section className="space-y-4 border-t border-border pt-6" aria-labelledby="analytics-operating-heading">
-            <h2 id="analytics-operating-heading" className="text-lg font-semibold text-foreground">Operating finances</h2>
-            <OperatingReportCard from={period.from} through={period.to} />
-          </section>
+          <details className="text-sm text-muted-foreground">
+            <summary className="w-fit cursor-pointer font-medium text-foreground">How these numbers work</summary>
+            <p className="mt-3 max-w-[90ch] leading-6">{report.basis}</p>
+          </details>
         </div>
       )}
 

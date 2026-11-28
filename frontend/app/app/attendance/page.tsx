@@ -134,11 +134,8 @@ export default function AttendancePage() {
     });
   }, []);
   const [scanning, setScanning] = useState(false);
-  const [cardUid, setCardUid] = useState("");
-  const [cardBusy, setCardBusy] = useState(false);
   const [assigningMember, setAssigningMember] = useState<string | null>(null);
   const [assignUid, setAssignUid] = useState("");
-  const cardInputRef = useRef<HTMLInputElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -373,28 +370,6 @@ export default function AttendancePage() {
     [online, loadToday, loadSummary, setLastCheckIn],
   );
 
-  const onCardCheckIn = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const uid = cardUid.trim();
-    if (!uid || !online || cardBusy) return;
-    setCardBusy(true);
-    setError("");
-    try {
-      const res = await api.post<CheckInOut>("/attendance/card/check-in", { card_uid: uid }, {
-        "Idempotency-Key": crypto.randomUUID(),
-      });
-      setLastCheckIn({ name: res.member_name || "Member", res });
-      setCardUid("");
-      void loadToday();
-      void loadSummary();
-      cardInputRef.current?.focus();
-    } catch (e) {
-      setError((e as ApiError).message || "Could not check in this card.");
-    } finally {
-      setCardBusy(false);
-    }
-  }, [cardUid, online, cardBusy, loadToday, loadSummary, setLastCheckIn]);
-
   const saveCard = useCallback(async (memberId: string) => {
     const uid = assignUid.trim();
     if (!uid) return;
@@ -476,20 +451,6 @@ export default function AttendancePage() {
         subtitle="Track arrivals and check members in."
         action={(
           <div className="flex flex-wrap items-center gap-2">
-            <form onSubmit={onCardCheckIn} className="flex items-center gap-2 rounded-md border border-border bg-surface px-2 py-1">
-              <label htmlFor="attendance-card-uid" className="sr-only">Scan member card</label>
-              <input
-                id="attendance-card-uid"
-                ref={cardInputRef}
-                value={cardUid}
-                onChange={(event) => setCardUid(event.target.value)}
-                placeholder={online ? "Scan card and press Enter" : "Card scan needs internet"}
-                disabled={!online || cardBusy}
-                autoComplete="off"
-                className="h-7 w-48 bg-transparent px-1 text-xs text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
-              />
-              <Button type="submit" variant="secondary" loading={cardBusy} disabled={!cardUid.trim() || !online}>Check card</Button>
-            </form>
             <Button variant="secondary" onClick={() => setScanning(true)}>Scan QR</Button>
           </div>
         )}

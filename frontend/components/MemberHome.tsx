@@ -69,8 +69,8 @@ export function MemberHome({ gymName, gymCode, status, planName, gyms, currentOr
         </section>
 
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
-          <p className="font-medium">Use the Acron app for everything else</p>
-          <p className="mt-1 text-sm text-muted-foreground">Book classes, show your check-in pass, pay or renew, upload a receipt and change your plan in the Acron mobile app. Sign in there with this gym code, your email and password.</p>
+          <p className="font-medium">Use the Zcron app for everything else</p>
+          <p className="mt-1 text-sm text-muted-foreground">Book classes, show your check-in pass, pay or renew, upload a receipt and change your plan in the Zcron mobile app. Sign in there with this gym code, your email and password.</p>
         </section>
 
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)]">

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import secrets
 import sys
 from datetime import timedelta
 from decimal import Decimal
@@ -68,6 +69,9 @@ from app.models.referral import Referral, ReferralCode, ReferralProgram
 from app.models.staff import Shift, Task
 from app.models.subscription import Subscription
 from app.models.user import User
+from app.models.lead import Lead
+from app.models.operating_expense import OperatingExpense
+from app.models.gym_form import GymForm
 
 ORG_CODE = "DEMO-GYM-2026"
 EMAIL_DOMAIN = "demo.example.com"
@@ -136,12 +140,12 @@ async def reset(session) -> None:
     await session.commit()
 
 
-async def seed(session) -> dict[str, str]:
+async def seed(session, target: Organization | None = None) -> dict[str, str]:
     now = utcnow()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    pw = hash_password(PASSWORD)
+    pw = hash_password(secrets.token_urlsafe(32) if target else PASSWORD)
 
-    org = Organization(
+    org = target or Organization(
         name="Iron Pulse Boxing",
         org_code=ORG_CODE,
         industry="gym",
@@ -163,7 +167,8 @@ async def seed(session) -> dict[str, str]:
         checklist_staff_invited=False,
         checklist_office_configured=False,
     )
-    session.add(org)
+    if not target:
+        session.add(org)
     await session.flush()
 
     plans = {
@@ -171,11 +176,16 @@ async def seed(session) -> dict[str, str]:
         "pack": MembershipPlan(organization_id=org.id, name="10-Class Pack", public_description="Ten classes, use within 90 days.", price=200, billing_type=PlanBillingType.ONE_TIME_PACK, pack_size=10, validity_days=90, visibility=PlanVisibility.PUBLIC, status=PlanStatus.PUBLISHED),
         "dropin": MembershipPlan(organization_id=org.id, name="Drop-in", public_description="One class, any time.", price=25, billing_type=PlanBillingType.DROP_IN, visibility=PlanVisibility.PUBLIC, status=PlanStatus.PUBLISHED),
     }
+    if target:
+        for plan in plans.values():
+            plan.name = f"[Demo] {plan.name}"
+            plan.currency = org.default_currency
     session.add_all(plans.values())
     await session.flush()
 
     def add_user(slug: str, name: str) -> User:
-        user = User(email=email(slug), full_name=name, hashed_password=pw, email_verified=True, phone="+1 555 0100", last_org_id=org.id)
+        address = f"{slug}.{org.id}@example.invalid" if target else email(slug)
+        user = User(email=address, full_name=f"[Demo] {name}" if target else name, hashed_password=pw, email_verified=not bool(target), is_active=not bool(target), phone=None if target else "+1 555 0100", last_org_id=org.id)
         session.add(user)
         return user
 
@@ -197,13 +207,24 @@ async def seed(session) -> dict[str, str]:
 
     users: dict[str, User] = {}
     members: dict[str, OrganizationMember] = {}
+    if target:
+        owner = (await session.execute(select(User).join(OrganizationMember, OrganizationMember.user_id == User.id).where(
+            OrganizationMember.organization_id == org.id, OrganizationMember.role == Role.OWNER,
+        ).limit(1))).scalar_one_or_none()
+        if not owner:
+            raise ValueError("The target gym needs an existing owner")
+        users["owner"] = owner
     for slug, name, role in ACCOUNTS:
+        if target and slug == "owner":
+            continue
         users[slug] = add_user(slug, name)
     for slug, name, _status, _plan in MEMBERS:
         users[slug] = add_user(slug, name)
     await session.flush()
 
     for i, (slug, _name, role) in enumerate(ACCOUNTS):
+        if target and slug == "owner":
+            continue
         members[slug] = add_member(users[slug], role, MemberStatus.ACTIVE, 400 - i * 30)
     for i, (slug, _name, status, _plan) in enumerate(MEMBERS):
         members[slug] = add_member(users[slug], Role.MEMBER, status, 3 if status == MemberStatus.PENDING_APPROVAL else 20 + i * 11)
@@ -222,7 +243,7 @@ async def seed(session) -> dict[str, str]:
         }[status]
         sub = Subscription(
             organization_id=org.id, member_id=members[slug].id, plan_id=plan.id,
-            status=SubscriptionStatus(status.value), price_snapshot=plan.price,
+            status=SubscriptionStatus(status.value), price_snapshot=plan.price, currency=org.default_currency,
             started_at=now - timedelta(days=95), current_period_end=end,
             grace_until=now + timedelta(days=2) if status == MemberStatus.GRACE else None,
             frozen_until=now + timedelta(days=14) if status == MemberStatus.FROZEN else None,
@@ -236,7 +257,7 @@ async def seed(session) -> dict[str, str]:
             refunded = slug == "member" and k == 2
             session.add(Payment(
                 organization_id=org.id, member_id=members[slug].id, subscription_id=sub.id, plan_id=plan.id,
-                kind=PaymentKind.MEMBER_FEE, method=method_cycle[(idx + k) % 4],
+                kind=PaymentKind.MEMBER_FEE, method=method_cycle[(idx + k) % 4], currency=org.default_currency,
                 status=PaymentStatus.REFUNDED if refunded else PaymentStatus.SUCCEEDED,
                 amount=plan.price, refunded_amount=plan.price if refunded else 0.0,
                 refunded_at=paid + timedelta(days=2) if refunded else None,
@@ -249,7 +270,7 @@ async def seed(session) -> dict[str, str]:
         paid = max(today, now - timedelta(hours=hours))
         session.add(Payment(
             organization_id=org.id, member_id=members[slug].id, plan_id=plans["dropin" if amount == 25 else ("pack" if amount == 200 else "monthly")].id,
-            kind=PaymentKind.MEMBER_FEE, method=method, status=PaymentStatus.SUCCEEDED, amount=amount,
+            kind=PaymentKind.MEMBER_FEE, method=method, status=PaymentStatus.SUCCEEDED, amount=amount, currency=org.default_currency,
             logged_by=users["frontdesk"].id if method == PaymentMethod.CASH else None, paid_at=paid, created_at=paid,
         ))
 
@@ -269,7 +290,7 @@ async def seed(session) -> dict[str, str]:
         session.add(ReceiptUpload(
             organization_id=org.id, member_id=members[slug].id, plan_id=plans["monthly"].id,
             extracted_amount=amount, extracted_date=(now - timedelta(days=2)).date().isoformat(),
-            extracted_payer=users[slug].full_name, extracted_payee="Iron Pulse Boxing", extracted_method="cash",
+            extracted_payer=users[slug].full_name, extracted_payee=org.name, extracted_method="cash",
             confidence_score=conf, is_duplicate=dup, flags_json=json.dumps(flags) if flags else None,
             status=status, auto_approved=status == ReceiptStatus.AUTO_APPROVED,
             created_at=now - timedelta(hours=5),
@@ -286,7 +307,7 @@ async def seed(session) -> dict[str, str]:
             starts = today + timedelta(days=day, hours=hour)
             booked = cap if title == "Sparring Night" and day == 1 else min(cap - 1, 4 + (day + j * 3) % cap)
             cs = ClassSession(
-                organization_id=org.id, title=title, trainer_member_id=trainer.id,
+                organization_id=org.id, title=f"[Demo] {title}" if target else title, trainer_member_id=trainer.id,
                 starts_at=starts, ends_at=starts + timedelta(hours=1), capacity=cap, booked_count=booked,
                 trainer_checked_in=starts < now,
             )
@@ -346,11 +367,12 @@ async def seed(session) -> dict[str, str]:
         ("Count the cash float", None, "frontdesk", -3, True),
         ("Plan next month's class schedule", None, "manager", 72, False),
     ]:
-        session.add(Task(organization_id=org.id, title=title, description=desc, assignee_member_id=members[who].id, created_by=users["owner"].id, deadline=now + timedelta(hours=hours), done=done))
+        session.add(Task(organization_id=org.id, title=f"[Demo] {title}" if target else title, description=desc, assignee_member_id=members[who].id, created_by=users["owner"].id, deadline=now + timedelta(hours=hours), done=done))
 
     # Referral program: Sarah has a code and one qualified referral.
-    session.add(ReferralProgram(organization_id=org.id, enabled=True, reward_description="a free week", reward_amount_minor=0, updated_by=users["owner"].id))
-    code = ReferralCode(organization_id=org.id, member_id=members["member"].id, code="SARAH-25")
+    if not target:
+        session.add(ReferralProgram(organization_id=org.id, enabled=True, reward_description="a free week", reward_amount_minor=0, updated_by=users["owner"].id))
+    code = ReferralCode(organization_id=org.id, member_id=members["member"].id, code=f"DEMO-{org.id[:8]}" if target else "SARAH-25")
     session.add(code)
     await session.flush()
     session.add(Referral(organization_id=org.id, referral_code_id=code.id, referrer_member_id=members["member"].id, referred_member_id=members["leo"].id, status="qualified", reward_description="a free week", qualified_at=now - timedelta(days=10)))
@@ -358,7 +380,7 @@ async def seed(session) -> dict[str, str]:
     # Notifications for every login (some read, some unread).
     def notify(slug: str, kind: NotificationKind, title: str, body: str, hours_ago: float, read: bool = False) -> None:
         at = now - timedelta(hours=hours_ago)
-        session.add(Notification(organization_id=org.id, recipient_user_id=users[slug].id, category=kind, title=title, body=body, created_at=at, read_at=at + timedelta(minutes=5) if read else None))
+        session.add(Notification(organization_id=org.id, recipient_user_id=users[slug].id, category=kind, title=f"[Demo] {title}" if target else title, body=body, created_at=at, read_at=at + timedelta(minutes=5) if read else None))
 
     for slug in ("owner", "manager"):
         notify(slug, NotificationKind.APPROVAL, "3 signups waiting", "Kai, Ava and Mateo asked to join. Review them in Approvals.", 0.5)
@@ -377,6 +399,11 @@ async def seed(session) -> dict[str, str]:
     notify("member", NotificationKind.MEMBERSHIP, "Welcome to Iron Pulse Boxing", "Your membership is active. See you at the gym!", 200, read=True)
     notify("member", NotificationKind.RECEIPT, "Receipt approved", "Your cash receipt was verified automatically.", 300, read=True)
 
+    if target:
+        for i, stage in enumerate(("new", "contacted", "trial_booked", "visited")):
+            session.add(Lead(organization_id=org.id, name=f"[Demo] Prospect {i + 1}", email=f"prospect{i + 1}.{org.id}@example.invalid", stage=stage, created_by=users["owner"].id))
+        session.add(OperatingExpense(organization_id=org.id, category="supplies", description="[Demo] Training supplies", amount=Decimal("85.00"), currency=org.default_currency, incurred_on=today.date(), created_by=users["owner"].id))
+        session.add(GymForm(organization_id=org.id, form_key="demo-waiver", title="[Demo] Sample waiver", form_type="waiver", body="Sample only; not a legal document.", created_by=users["owner"].id, active=False))
     await session.commit()
     return {slug: email(slug) for slug, _n, _r in ACCOUNTS}
 

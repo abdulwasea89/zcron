@@ -476,7 +476,7 @@ async def payment_evidence(
     }
     files = {"evidence.json": json.dumps(evidence, default=str, indent=2).encode()}
     if receipt and receipt.image_data:
-        extension = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(receipt.image_media_type)
+        extension = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "application/pdf": "pdf"}.get(receipt.image_media_type)
         if extension:
             files[f"receipt.{extension}"] = receipt.image_data
     files["manifest.json"] = json.dumps({name: hashlib.sha256(data).hexdigest() for name, data in files.items()}, indent=2).encode()

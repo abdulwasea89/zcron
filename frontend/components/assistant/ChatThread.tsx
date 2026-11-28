@@ -547,7 +547,7 @@ function Bubble({ message }: { message: AssistantMessageOut }) {
       <div
         className={
           isUser
-            ? "w-fit max-w-[85%] break-words rounded-3xl border border-foreground/10 bg-foreground/[0.06] px-4 py-2.5 text-sm leading-6 text-[var(--foreground)]"
+            ? "w-fit max-w-[85%] break-words rounded-[16px] border border-foreground/10 bg-foreground/[0.06] px-4 py-2.5 text-sm leading-6 text-[var(--foreground)]"
             : "w-fit max-w-[85%] break-words px-1 py-1 text-sm leading-6 text-[var(--foreground)]"
         }
       >

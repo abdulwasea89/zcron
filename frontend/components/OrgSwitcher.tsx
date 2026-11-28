@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { titleCase } from "@/lib/format";
@@ -38,10 +39,32 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
+
+  // The menu renders at page level, not inside the sidebar: the sidebar is
+  // frosted glass itself, and a blur can't see through a parent that already
+  // blurs, so inside it the menu could only ever look see-through.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect();
+      if (r) setAnchor({ left: r.left, top: r.bottom + 4 });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || menuRef.current?.contains(t)) return;
+      setOpen(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -101,9 +124,9 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
     router.push(path);
   }
 
-  // Header subtitle, e.g. "Pro Plan · 12 members" — only the parts we know.
+  // Header subtitle, e.g. "Pro plan · 12 members" — only the parts we know.
   const subtitleParts: string[] = [];
-  if (plan) subtitleParts.push(`${titleCase(plan)} Plan`);
+  if (plan) subtitleParts.push(`${titleCase(plan)} plan`);
   if (members != null) subtitleParts.push(`${members} member${members === 1 ? "" : "s"}`);
   const subtitle = subtitleParts.length ? subtitleParts.join(" · ") : "Workspace";
 
@@ -124,11 +147,11 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
         aria-haspopup="menu"
         className={
           compact
-            ? "mx-auto flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-foreground/5"
+            ? "mx-auto flex size-11 items-center justify-center rounded-md transition-colors hover:bg-foreground/5"
             : "flex h-9 w-full items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-foreground/5"
         }
       >
-        <Tile name={currentOrgName} />
+        <Tile name={currentOrgName} large={compact} />
         {!compact && (
           <>
             <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">
@@ -142,10 +165,12 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
         )}
       </button>
 
-      {open && (
+      {open && anchor && createPortal(
         <div
+          ref={menuRef}
           role="menu"
-          className="absolute left-0 top-full z-50 mt-1 w-64 animate-fade-in rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg shadow-black/10"
+          style={{ left: anchor.left, top: anchor.top }}
+          className="glass fixed z-[60] w-64 animate-fade-in rounded-xl border p-1"
         >
           {/* Current workspace header. */}
           <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
@@ -154,7 +179,6 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
               <span className="block truncate">
                 <span
                   className="rounded px-1.5 py-0.5 text-[12px] font-medium text-foreground"
-                  style={{ background: `${tileColor(currentOrgName)}14` }}
                 >
                   {currentOrgName}
                 </span>
@@ -179,7 +203,16 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
 
           <Divider />
 
-          {loading && <p className="px-2 py-2 text-[12px] text-muted-foreground">Loading…</p>}
+          {loading && (
+            <div aria-label="Loading workspaces" role="status" className="grid gap-1 px-2 py-1.5">
+              {[0, 1].map((i) => (
+                <span key={i} className="flex h-7 items-center gap-2.5">
+                  <span className="size-6 shrink-0 rounded-md bg-foreground/[0.06]" />
+                  <span className="h-2.5 w-28 rounded bg-foreground/[0.06]" />
+                </span>
+              ))}
+            </div>
+          )}
           {error && <p className="px-2 py-2 text-[12px] text-[var(--danger)]">{error}</p>}
           {!loading && !error && (
             <div className="max-h-64 overflow-y-auto">
@@ -195,7 +228,6 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
                     <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
                       <span
                         className="rounded px-1.5 py-0.5"
-                        style={{ background: `${tileColor(org.name)}14` }}
                       >
                         {org.name}
                       </span>
@@ -215,7 +247,8 @@ export function OrgSwitcher({ currentOrgName, currentOrgId, plan, compact }: Org
 
           <MenuRow icon={ICON.plus} label="Create new workspace" onClick={() => { setOpen(false); setCreating(true); }} />
           <MenuRow icon={ICON.logout} label="Log out" onClick={logout} />
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -238,27 +271,12 @@ function MenuRow({ icon, label, onClick }: { icon: string; label: string; onClic
 /** Workspace avatar: a circle with the workspace initial, colored from a
  *  fixed palette by name so each workspace reads distinctly (and the same one
  *  keeps its color everywhere). */
-const TILE_COLORS = [
-  "#e03e3e", // red
-  "#d9730d", // orange
-  "#cb912f", // yellow
-  "#448361", // green
-  "#2383e2", // blue
-  "#9065d0", // purple
-  "#c14c8a", // pink
-];
 
-function tileColor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return TILE_COLORS[hash % TILE_COLORS.length];
-}
 
-function Tile({ name }: { name: string }) {
+function Tile({ name, large }: { name: string; large?: boolean }) {
   return (
     <span
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white"
-      style={{ background: tileColor(name) }}
+      className={`flex shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-secondary font-medium text-foreground ${large ? "size-8 text-sm" : "size-6 text-[11px]"}`}
     >
       {name.charAt(0).toUpperCase()}
     </span>

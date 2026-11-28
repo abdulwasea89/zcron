@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
 import { BRAND, SUPPORT_EMAIL } from "@/lib/site";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/public/Logo";
 
 const NAV = [
@@ -11,41 +11,59 @@ const NAV = [
   { href: "/contact", label: "Contact" },
 ];
 
-const LEGAL = [
-  { href: "/pricing", label: "Pricing" },
-  { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
-  { href: "/refund-policy", label: "Refunds" },
-  { href: "/contact", label: "Contact" },
+const footerGroups = [
+  { heading: "Product", links: [
+    { href: "/#features", label: "Gym management" },
+    { href: "/pricing", label: "Pricing" },
+    { href: "/mobile", label: "Mobile app" },
+    { href: "/about", label: `About ${BRAND}` },
+  ] },
+  { heading: "Getting started", links: [
+    { href: "/getting-started", label: "Gym setup guide" },
+    { href: "/payments-guide", label: "Gym payments guide" },
+    { href: "/join", label: "Join a gym" },
+    { href: "/redeem", label: "Accept a staff invite" },
+    { href: "/redeem/member", label: "Accept a member invite" },
+  ] },
+  { heading: "Help", links: [
+    { href: "/faq", label: "Frequently asked questions" },
+    { href: "/contact", label: "Contact support" },
+    { href: "/recover-codes", label: "Find your gym code" },
+    { href: "/security", label: "Security" },
+  ] },
+  { heading: "Policies", links: [
+    { href: "/policies", label: "All policies" },
+    { href: "/privacy", label: "Privacy" },
+    { href: "/terms", label: "Terms of service" },
+    { href: "/refund-policy", label: "Refund policy" },
+  ] },
 ];
 
-/**
- * Frame for the logged-out marketing and legal pages. `dark` pins the landing
- * page to the dark palette whatever theme is chosen; `signedIn` swaps the
- * log-in buttons for a way back to the dashboard.
- */
-export function PublicShell({ children, dark = false, signedIn = false }: { children: ReactNode; dark?: boolean; signedIn?: boolean }) {
+/** Public pages share the workspace's selected palette. */
+export function PublicShell({
+  children,
+  signedIn = false,
+  announcement,
+}: {
+  children: ReactNode;
+  signedIn?: boolean;
+  announcement?: ReactNode;
+}) {
   return (
-    <div className={`flex min-h-dvh flex-col bg-background text-foreground ${dark ? "dark landing" : ""}`}>
+    <div className="public-site flex min-h-dvh flex-col bg-background text-foreground">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"
       >
         Skip to content
       </a>
-      <Link
-        href="/pricing"
-        className="landing-announce group flex items-center justify-center gap-2 px-4 py-2 text-center text-[13px] text-foreground/90 transition-colors hover:text-foreground"
-      >
-        <span>Members pay your gym directly, into your own Stripe account. See pricing</span>
-        <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-      </Link>
+      {announcement}
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-8 px-5 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 lg:gap-8 px-5 lg:px-8">
           <Link href="/" aria-label={`${BRAND} home`} className="shrink-0">
             <Logo />
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             {NAV.map((item) => (
               <Link
                 key={item.href}
@@ -68,7 +86,7 @@ export function PublicShell({ children, dark = false, signedIn = false }: { chil
               <>
                 <Link
                   href="/login"
-                  className="inline-flex h-9 items-center rounded-full border border-foreground/30 px-4 text-sm font-medium transition-colors hover:border-foreground/70"
+                  className="inline-flex h-9 items-center px-2 text-sm font-medium text-foreground/80 transition-colors hover:text-foreground"
                 >
                   Log in
                 </Link>
@@ -82,35 +100,47 @@ export function PublicShell({ children, dark = false, signedIn = false }: { chil
             )}
           </div>
         </div>
+        <nav aria-label="Mobile main" className="flex gap-5 overflow-x-auto border-t border-border px-5 py-3 text-sm lg:hidden">
+          {NAV.map((item) => <Link key={item.href} href={item.href} className="shrink-0 text-muted-foreground hover:text-foreground">{item.label}</Link>)}
+        </nav>
       </header>
 
-      <main id="main" className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 scroll-mt-28 focus:outline-none">
         {children}
       </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-10 sm:flex-row sm:items-start sm:justify-between lg:px-10">
-          <div className="max-w-xs">
-            <Logo />
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Memberships, payments, staff, and payroll for independent gyms, on the web and on your phone.
-            </p>
-            {SUPPORT_EMAIL && (
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block text-sm text-foreground underline-offset-4 hover:underline">
-                {SUPPORT_EMAIL}
-              </a>
-            )}
+      <footer className="bg-transparent">
+        <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+          <div className="grid gap-8 border-t border-border py-10 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] lg:py-12">
+            <div>
+              <Link href="/" aria-label={`${BRAND} home`} className="inline-flex"><Logo /></Link>
+              {SUPPORT_EMAIL && (
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 block break-all text-sm text-muted-foreground underline-offset-4 hover:underline">
+                  {SUPPORT_EMAIL}
+                </a>
+              )}
+            </div>
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
+              {footerGroups.map(({ heading, links }) => (
+                <div key={heading}>
+                  <h2 className="mb-2 text-sm font-semibold">{heading}</h2>
+                  <ul className="space-y-0.5">
+                    {links.map(({ href, label }) => (
+                      <li key={href}>
+                        <Link href={href} className="inline-flex min-h-8 items-center py-1 text-sm leading-5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                          {label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
           </div>
-          <nav aria-label="Legal and support" className="flex flex-wrap gap-x-5 gap-y-2">
-            {LEGAL.map((item) => (
-              <Link key={item.href} href={item.href} className="text-sm text-muted-foreground hover:text-foreground">
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="mx-auto max-w-[1280px] px-5 pb-8 text-xs text-muted-foreground lg:px-8">
-          © {new Date().getFullYear()} {BRAND}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border py-4 text-xs text-muted-foreground">
+            <span>© {new Date().getFullYear()} {BRAND}</span>
+            <div className="flex items-center gap-3"><span>Appearance</span><ThemeToggle /></div>
+          </div>
         </div>
       </footer>
     </div>
@@ -131,11 +161,12 @@ export function LegalPage({
 }) {
   return (
     <PublicShell>
-      <article className="mx-auto max-w-[72ch] px-5 py-14 lg:py-20">
+      <article className="mx-auto max-w-[80ch] px-5 py-14 lg:py-20">
+        <Link href="/policies" className="mb-8 inline-block text-sm text-brand underline-offset-4 hover:underline">← All policies</Link>
         <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
           Last updated {updated}
         </p>
-        <h1 className="mt-3 text-[26px] font-semibold leading-[33px] tracking-tight lg:text-[32px] lg:leading-10">
+        <h1 className="mt-3 text-4xl font-medium leading-tight tracking-tight lg:text-5xl">
           {title}
         </h1>
         <div className="mt-4 text-base leading-7 text-muted-foreground">{intro}</div>

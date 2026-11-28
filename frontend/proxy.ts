@@ -1,17 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/cookies";
+import { ACCESS_COOKIE, REFRESH_COOKIE, ORG_COOKIE } from "@/lib/cookies";
 
 // Route guard (Next 16 renamed `middleware` -> `proxy`). Protected app pages live under /app/*. If there's no session
 // cookie, bounce to /login with a `next` back to the page they wanted.
+// Also injects auth headers from httpOnly cookies for /api/v1/* rewrites so
+// client-side API calls go directly to the backend via Next.js rewrites without
+// the /api/proxy route handler overhead.
 const PROTECTED_PREFIX = "/app";
+const API_V1_PREFIX = "/api/v1";
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const hasSession =
-    Boolean(req.cookies.get(ACCESS_COOKIE)?.value) ||
-    Boolean(req.cookies.get(REFRESH_COOKIE)?.value);
+  const accessToken = req.cookies.get(ACCESS_COOKIE)?.value;
+  const refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
+  const orgId = req.cookies.get(ORG_COOKIE)?.value;
+  const hasSession = Boolean(accessToken || refreshToken);
 
   const isAppPage = pathname.startsWith(PROTECTED_PREFIX);
+  const isApiV1 = pathname.startsWith(API_V1_PREFIX);
   const dev = process.env.NODE_ENV === "development";
   const nonce = isAppPage && !dev ? Buffer.from(crypto.randomUUID()).toString("base64") : null;
   const csp = nonce && [
@@ -35,6 +41,13 @@ export function proxy(req: NextRequest) {
     requestHeaders.set("Content-Security-Policy", csp);
   }
 
+  // Inject auth headers for /api/v1/* rewrites so the backend receives
+  // Authorization and X-Organization-Id without the /api/proxy route handler.
+  if (isApiV1) {
+    if (accessToken) requestHeaders.set("Authorization", `Bearer ${accessToken}`);
+    if (orgId) requestHeaders.set("X-Organization-Id", orgId);
+  }
+
   let response: NextResponse;
   if (pathname.startsWith(PROTECTED_PREFIX) && !hasSession) {
     const url = req.nextUrl.clone();
@@ -44,7 +57,7 @@ export function proxy(req: NextRequest) {
   } else {
     response = csp
       ? NextResponse.next({ request: { headers: requestHeaders } })
-      : NextResponse.next();
+      : NextResponse.next({ request: { headers: requestHeaders } });
   }
   if (csp) response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Frame-Options", "DENY");
@@ -61,5 +74,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/register"],
+  matcher: ["/app/:path*", "/login", "/register", "/api/v1/:path*"],
 };

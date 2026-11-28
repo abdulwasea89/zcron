@@ -434,6 +434,7 @@ function LogPayment({ onSaved }: { onSaved: () => void }) {
   const [quoteError, setQuoteError] = useState("");
   const [method, setMethod] = useState("cash");
   const [note, setNote] = useState("");
+  const [evidence, setEvidence] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [queuedMessage, setQueuedMessage] = useState("");
   const [result, setResult] = useState<CashPaymentOut | null>(null);
@@ -513,6 +514,17 @@ function LogPayment({ onSaved }: { onSaved: () => void }) {
         ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
       };
       const out = await api.post<CashPaymentOut>("/cash/log", payload, { "Idempotency-Key": idempotencyKey });
+      if (evidence) {
+        // The payment is recorded either way; evidence is a follow-up step.
+        try {
+          const form = new FormData();
+          form.append("file", evidence);
+          await api.post(`/cash/payments/${encodeURIComponent(out.payment_id)}/evidence`, form);
+        } catch (err) {
+          setError(`Payment recorded, but the evidence was not attached: ${(err as ApiError).message}`);
+        }
+        setEvidence(null);
+      }
       setResult(out);
       onSaved();
       setReceipt({ member: selected, plan: selectedPlan, method });
@@ -660,6 +672,24 @@ function LogPayment({ onSaved }: { onSaved: () => void }) {
             placeholder="Reference number or handover detail"
             hint="Visible to your team, not the member."
           />
+
+          {/* Step 5: Evidence (optional) */}
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Evidence (optional)</span>
+            {evidence ? (
+              <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] px-3 py-2.5 text-sm">
+                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-foreground/[0.06] text-[10px] font-medium uppercase text-muted-foreground">{evidence.name.split(".").pop()}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-foreground">{evidence.name}</span><span className="block text-xs text-muted-foreground">{(evidence.size / 1024).toFixed(0)} KB · attached when you save</span></span>
+                <button type="button" onClick={() => setEvidence(null)} className="text-xs text-muted-foreground hover:text-danger">Remove</button>
+              </div>
+            ) : (
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-foreground/20 px-3 py-3 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground">
+                <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setEvidence(f); e.target.value = ""; }} />
+                <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" /></svg>
+                Attach a receipt photo or PDF (up to 5MB)
+              </label>
+            )}
+          </div>
 
           {/* Submit */}
           <div className="flex flex-col-reverse gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:items-center sm:justify-between">

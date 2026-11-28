@@ -1,0 +1,35 @@
+.app-frame {
+  --app-header-height: 7rem;
+  --app-gutter: 1rem;
+  --app-padding-block: 1.5rem;
+  --app-title-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.app-mobile-header {
+  height: var(--app-header-height);
+}
+
+.app-content {
+  padding: var(--app-padding-block) var(--app-gutter);
+  scroll-margin-top: var(--app-header-height);
+}
+
+.app-viewport-panel {
+  height: max(26rem, calc(100dvh - var(--app-header-height) - 2 * var(--app-padding-block)));
+}
+
+@media (width >= 40rem) {
+  .app-frame {
+    --app-gutter: 2rem;
+    --app-padding-block: 2rem;
+  }
+}
+
+@media (width >= 64rem) {
+  .app-frame {
+    --app-header-height: 0rem;
+    --app-padding-block: 2.5rem;
+  }
+}

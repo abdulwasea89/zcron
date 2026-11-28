@@ -33,6 +33,8 @@ dependencies = [
     # the in-memory saver, so this is only imported when a Postgres org runs.
     "langgraph-checkpoint-postgres>=3.1",
     "openpyxl>=3.1",
+    "traceroot==0.5.1",
+    "python-dotenv>=1.2.2",
 ]
 
 [dependency-groups]

@@ -1,6 +1,6 @@
-// Client-side API helper. The browser never talks to FastAPI directly — it
-// calls same-origin Next.js route handlers under /api/proxy/*, which attach the
-// httpOnly auth cookie server-side. This keeps tokens out of JS entirely.
+// Client-side API helper. Calls backend directly via Next.js rewrites at /api/v1/*, which forward
+// auth headers from httpOnly cookies via proxy.ts. This eliminates the /api/proxy route handler
+// hop for lower latency.
 "use client";
 
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ async function request<T>(method: string, path: string, body?: unknown, headers?
   if (body !== undefined && !isFormData) h["Content-Type"] = "application/json";
   let res: Response;
   try {
-    res = await fetch(`/api/proxy${path}`, {
+    res = await fetch(`/api/v1${path}`, {
       method,
       headers: Object.keys(h).length > 0 ? h : undefined,
       body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),

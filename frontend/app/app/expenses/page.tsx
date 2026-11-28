@@ -14,6 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { money, titleCase } from "@/lib/format";
 import type { OrganizationOut } from "@/lib/types";
 import { toast } from "sonner";
+import { DateTimePicker } from "@/components/DateTimePicker";
 
 type Expense = {
   id: string; category: string; description: string; vendor: string | null;
@@ -184,9 +185,6 @@ export default function ExpensesPage() {
       </SheetContent>
     </Sheet>
 
-    {data && Object.keys(data.totals_by_currency).length > 0 && <section className="mb-2 flex flex-wrap gap-3" aria-label="Expense totals">
-      {Object.entries(data.totals_by_currency).map(([currency, amount]) => <div key={currency} className="rounded-lg border border-border px-4 py-3"><div className="text-xs text-muted-foreground">Recorded expenses · {currency}</div><div className="mt-1 text-lg font-semibold tabular-nums">{money(Number(amount), currency)}</div></div>)}
-    </section>}
 
     <ListToolbar
       tabs={[{ value: "all", label: "All", count: items.length }, ...usedCategories.map((c) => ({ value: c, label: titleCase(c), count: items.filter((item) => item.category === c).length }))]}
@@ -197,9 +195,9 @@ export default function ExpensesPage() {
       searchPlaceholder="Search expenses…"
     >
       <form onSubmit={(event) => { event.preventDefault(); void load(dateFrom, dateTo); }} className="flex items-center gap-1.5" aria-label="Date range">
-        <input type="date" aria-label="From date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={DATE_INPUT} />
+        <div className="w-36"><DateTimePicker mode="date" size="sm" aria-label="From date" placeholder="From" value={dateFrom} onValueChange={setDateFrom} /></div>
         <span className="text-xs text-muted-foreground">to</span>
-        <input type="date" aria-label="To date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className={DATE_INPUT} />
+        <div className="w-36"><DateTimePicker mode="date" size="sm" aria-label="To date" placeholder="To" value={dateTo} min={dateFrom || undefined} onValueChange={setDateTo} /></div>
         <Button type="submit" variant="secondary">Apply</Button>
         {(dateFrom || dateTo) && <Button type="button" variant="ghost" onClick={() => { setDateFrom(""); setDateTo(""); void load("", ""); }}>Clear</Button>}
       </form>
@@ -236,9 +234,6 @@ export default function ExpensesPage() {
     </div>
   </>;
 }
-
-const DATE_INPUT =
-  "h-8 rounded-md border border-foreground/20 bg-transparent px-2.5 text-[12px] text-foreground outline-none transition-colors hover:border-foreground/35 focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 const ROW_ACTION =
   "inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-50";

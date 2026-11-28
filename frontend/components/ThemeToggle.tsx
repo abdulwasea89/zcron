@@ -28,7 +28,7 @@ function ThemeIcon() {
   );
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ placement = "above" }: { placement?: "above" | "below" }) {
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -76,7 +76,10 @@ export function ThemeToggle() {
       </button>
 
       {open && (
-        <div className="absolute bottom-full right-0 z-50 mb-2 w-44 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 shadow-lg animate-scale-in">
+        <div role="radiogroup" aria-label="Theme" className={cx(
+          "absolute right-0 z-50 max-h-[min(70dvh,28rem)] w-44 overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 shadow-lg animate-scale-in",
+          placement === "above" ? "bottom-full mb-2" : "top-full mt-2",
+        )}>
           <p className="mono-label px-3 pb-1 pt-2 text-[10px] text-[var(--muted-foreground)]">
             Theme
           </p>

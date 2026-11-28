@@ -207,19 +207,19 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
         </Row>
       )}
 
-      <div className="pt-4">
+      <div className="px-4 py-5 sm:px-5">
         <SubHeading>Subscription plan</SubHeading>
         <p className="mt-1 text-[12px] leading-5 text-muted-foreground">Upgrade immediately with Stripe proration, or move to a lower tier at the current billing period boundary.</p>
-      </div>
-      <div className="grid gap-3 py-2 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {([{ tier: "starter" as const, price: "$29", seats: "Up to 25 active members" }, { tier: "pro" as const, price: "$79", seats: "Up to 100 active members" }]).map((plan) => {
           const selected = status.saas_tier === plan.tier;
-          return <div key={plan.tier} className={`border p-4 ${selected ? "border-brand/70 bg-brand/[0.05]" : "border-foreground/10"}`}>
+          return <div key={plan.tier} className={`rounded-lg border p-4 ${selected ? "border-brand/70 bg-brand/[0.05]" : "border-foreground/10"}`}>
             <div className="flex items-center justify-between"><strong>{titleCase(plan.tier)}</strong><span className="tabular-nums">{plan.price}<small className="text-muted-foreground"> / month</small></span></div>
             <p className="mt-1 text-xs text-muted-foreground">{plan.seats}</p>
             <div className="mt-3 flex justify-end">{selected ? <Badge tone="info">Current</Badge> : <Button variant="secondary" loading={busy} disabled={status.saas_status !== "active" || !!subscription?.scheduled_tier || !!subscription?.cancel_at_period_end} onClick={() => void changeTier(plan.tier)}>{plan.tier === "pro" ? "Upgrade now" : "Downgrade at renewal"}</Button>}</div>
           </div>;
         })}
+      </div>
       </div>
       {subscription?.scheduled_tier && <Row label="Scheduled plan change" description={`${titleCase(subscription.scheduled_tier)} starts ${subscription.period_end ? new Date(subscription.period_end).toLocaleDateString() : "at the next billing period"}. Your current tier stays active until then.`}>
         <Button variant="secondary" loading={busy} onClick={() => void cancelScheduledDowngrade()}>Keep current plan</Button>
@@ -227,14 +227,14 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
       <Row label="Credit vault" description="Stripe keeps eligible billing credit on this workspace and applies it to future invoices.">
         <ReadValue>{vault ? money(vault.available_credit / 100, vault.currency) : "Loading…"}</ReadValue>
       </Row>
-      {vault?.transactions?.length ? <div className="border-y border-foreground/10 py-2">
+      {vault?.transactions?.length ? <div className="border-y border-foreground/10 px-4 py-2 sm:px-5">
         {vault.transactions.slice(0, 5).map((tx) => <div key={tx.id} className="flex justify-between gap-4 py-2 text-xs"><span className="text-muted-foreground">{tx.description} · {new Date(tx.created * 1000).toLocaleDateString()}</span><span className="tabular-nums">{money(tx.amount / 100, tx.currency)}</span></div>)}
       </div> : null}
       <Row label="Cancellation" description={subscription?.cancel_at_period_end ? `Scheduled for ${subscription.period_end ? new Date(subscription.period_end).toLocaleDateString() : "period end"}. You keep access through the paid period.` : "Cancel now with Stripe-calculated remaining credit, or keep access until the billing period ends."}>
         <div className="flex flex-wrap justify-end gap-2">{subscription?.cancel_at_period_end ? <Button variant="secondary" loading={busy} onClick={() => void resumePlan()}>Keep my plan</Button> : status.saas_status === "active" ? <><Button variant="secondary" loading={busy} onClick={() => void cancelPlan("period_end")}>Cancel at renewal</Button><Button variant="danger" loading={busy} onClick={() => void cancelPlan("now")}>Cancel now</Button></> : null}</div>
       </Row>
 
-      <div className="py-4">
+      <div className="px-4 py-5 sm:px-5">
         <SubHeading>Invoices</SubHeading>
         <ListToolbar
           tabs={invoiceTabs}
@@ -245,7 +245,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
           searchPlaceholder="Search invoices…"
         />
         {/* Table surface: hairline border, square corners, flat background. */}
-        <div className="mt-3 border border-foreground/10 bg-card">
+        <div className="mt-3 overflow-hidden rounded-lg border border-foreground/10 bg-card">
           {invoices === null ? (
             <Spinner label="Loading invoices..." />
           ) : filteredInvoices.length === 0 ? (

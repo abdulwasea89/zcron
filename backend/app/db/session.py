@@ -130,6 +130,9 @@ def _upgrade_sqlite_late_migration_columns(connection) -> None:
             "marketing_in_app_consent": "BOOLEAN NOT NULL DEFAULT 0",
             "marketing_in_app_consent_at": "DATETIME",
             "daily_brief_email": "BOOLEAN NOT NULL DEFAULT 0",
+            "daily_brief_time": "INTEGER NOT NULL DEFAULT 540",
+            "daily_brief_days": "INTEGER NOT NULL DEFAULT 127",
+            "daily_brief_interval": "INTEGER NOT NULL DEFAULT 0",
             "dashboard_hidden_attention": "JSON NOT NULL DEFAULT '[]'",
             "tags": "JSON NOT NULL DEFAULT '[]'",
         },
@@ -404,13 +407,31 @@ async def get_session(request: Request = None) -> AsyncGenerator[AsyncSession, N
                     # their own validation before reading tenant data.
                     await set_rls_context(session, bypass=True)
             yield session
-            from app.services.data_access_service import record_read_access
+            # Defer audit logging so it doesn't block the response.
+            if request is not None and request.method == "GET":
+                import asyncio
+                from app.services.data_access_service import record_read_access
 
-            await record_read_access(session, request)
+                asyncio.create_task(_deferred_audit_log(request))
             await session.commit()
         except Exception:
             await session.rollback()
             raise
+
+
+async def _deferred_audit_log(request: Request) -> None:
+    """Fire-and-forget audit logging for GET requests."""
+    try:
+        from app.services.data_access_service import record_read_access
+        from app.db.session import async_session_maker
+
+        async with async_session_maker() as session:
+            await record_read_access(session, request)
+    except Exception:
+        # Log error but don't propagate; audit failures must not break requests.
+        import logging
+
+        logging.getLogger("acron").exception("Deferred audit log failed")
 
 
 def _upgrade_sqlite_credit_schema(connection) -> None:

@@ -40,12 +40,11 @@ export default function RecoverCodesPage() {
 
   return (
     <AuthShell
-      eyebrow="Recover org codes"
-      title={done ? "Check your inbox" : "Forgot your org code?"}
+      title={done ? "Check your inbox" : "Find your gym code"}
       description={done
-        ? `If an account exists for ${email}, your org codes have been sent.`
-        : "Enter your email and we'll send you a list of all your organizations and their codes."}
-      footer={<>Back to <Link href="/login" className="auth-link">sign in</Link></>}
+        ? `If an account exists for ${email}, we’ve emailed your gym codes.`
+        : "Enter your email to receive the codes for the gyms you belong to."}
+      footer={<Link href="/login" className="auth-link">Back to sign in</Link>}
     >
       <div className="auth-form-card">
         {error && (
@@ -54,29 +53,17 @@ export default function RecoverCodesPage() {
           </div>
         )}
 
-        {done ? (
-          <div className="flex flex-col items-center gap-4 py-4 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success-bg">
-              <svg className="h-7 w-7 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 8.5l9-5 9 5M5 18V9l7-4 7 4v9M9 13h6v6H9z" />
-              </svg>
-            </div>
-            <p className="text-sm text-[var(--muted)]">
-              If your email is registered, you&apos;ll receive a message shortly with all your org codes.
-            </p>
-            <Link href="/login" className="auth-link text-sm font-medium">Back to sign in</Link>
-          </div>
-        ) : (
+        {!done && (
           <form onSubmit={onSubmit} className="space-y-5">
             <Input
               ref={emailRef}
-              label="Work email"
+              label="Email address"
               type="email"
               autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@yourcompany.com"
+              placeholder="you@example.com"
             />
 
             <Button type="submit" loading={loading} className="w-full">

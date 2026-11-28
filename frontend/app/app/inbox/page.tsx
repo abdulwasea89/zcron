@@ -407,11 +407,11 @@ export default function InboxPage() {
   }
 
   return (
-    <div className="inbox-workspace flex h-[calc(100dvh-2rem)] min-h-0 flex-col lg:h-[calc(100dvh-2.5rem)]">
+    <div className="app-viewport-panel inbox-workspace flex min-h-0 flex-col">
       <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3 pb-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-foreground sm:text-[28px]">Inbox</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Every member conversation, one shared queue</p>
+          <h1 className="text-[length:var(--app-title-size)] font-semibold leading-tight tracking-tight text-foreground">Inbox</h1>
+          <p className="mt-1 text-base text-muted-foreground">Every member conversation, one shared queue</p>
         </div>
         <div className="flex min-h-9 items-center gap-3">
           {Boolean(stats?.unread) && <span className="text-xs font-medium text-foreground">{stats?.unread} unread</span>}
@@ -477,7 +477,7 @@ export default function InboxPage() {
             </div>
           </>}
         </section>
-      ) : <div className="-mx-5 mt-2 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden border-y border-border bg-background sm:-mx-8 xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
+      ) : <div className="-mx-[var(--app-gutter)] mt-2 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden border-y border-border bg-background xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
         {/* Queue */}
         <section aria-label="Conversation queue" className={`${activeId ? "hidden xl:flex" : "flex"} min-h-0 min-w-0 flex-col overflow-hidden bg-foreground/[0.015] xl:border-r xl:border-border`}>
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">

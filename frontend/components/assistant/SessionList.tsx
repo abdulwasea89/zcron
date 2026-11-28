@@ -48,6 +48,32 @@ function bucketOf(iso: string): string {
   return "Older";
 }
 
+/** Days since a chat's last activity (fractional). Used by the chats filter. */
+export function chatAgeDays(iso: string): number {
+  const then = parseUTC(iso);
+  return Number.isNaN(then) ? Infinity : (Date.now() - then) / 86_400_000;
+}
+
+/** A title without the record ids the assistant embeds for itself. */
+function cleanTitle(title: string): string {
+  return title.replace(/\s*\(id [0-9a-f-]+\)?/gi, "").replace(/\s+/g, " ").trim() || title;
+}
+
+/** The title with the search match marked. */
+function Highlighted({ text, match }: { text: string; match?: string }) {
+  const q = match?.trim();
+  if (!q) return <>{text}</>;
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="rounded-sm bg-brand/20 text-foreground">{text.slice(i, i + q.length)}</mark>
+      {text.slice(i + q.length)}
+    </>
+  );
+}
+
 /** Bucket order. Buckets with no members are skipped at render time. */
 const ORDER = ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"];
 
@@ -55,10 +81,13 @@ export function SessionList({
   conversations,
   activeId,
   onPick,
+  highlight,
 }: {
   conversations: AssistantConversationOut[];
   activeId: string;
   onPick: (id: string) => void;
+  /** Search text to mark in each title. */
+  highlight?: string;
 }) {
   // The server returns newest-first, so walking the list once and appending
   // preserves that order inside each bucket.
@@ -83,7 +112,7 @@ export function SessionList({
         if (!items?.length) return null;
         return (
           <div key={label} className="mb-2 last:mb-0">
-            <p className="mb-1 px-2 pt-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+            <p className="mb-1 px-2.5 pt-2 text-xs font-medium text-muted-foreground">
               {label}
             </p>
             <ul>
@@ -101,8 +130,8 @@ export function SessionList({
                           : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                       }`}
                     >
-                      <span className="w-full truncate text-sm">{c.title}</span>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="w-full truncate text-sm"><Highlighted text={cleanTitle(c.title)} match={highlight} /></span>
+                      <span className="text-[11px] text-muted-foreground">
                         {relTime(c.last_message_at)}
                       </span>
                     </button>

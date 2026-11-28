@@ -192,6 +192,9 @@ class ProfileOut(BaseModel):
     id_document_last4: str | None = None
     summary: str | None = None
     daily_brief_email: bool = False
+    daily_brief_time: int = 540
+    daily_brief_days: int = 127
+    daily_brief_interval: int = 0
 
 
 class ProfileUpdate(MemberProfileUpdate):
@@ -201,3 +204,6 @@ class ProfileUpdate(MemberProfileUpdate):
     occupation: str | None = None
     education: str | None = None
     daily_brief_email: bool | None = None
+    daily_brief_time: int | None = Field(default=None, ge=0, le=1439)
+    daily_brief_days: int | None = Field(default=None, ge=1, le=127)
+    daily_brief_interval: int | None = Field(default=None, ge=0, le=1440)

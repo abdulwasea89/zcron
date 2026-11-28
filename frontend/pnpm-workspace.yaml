@@ -3,3 +3,4 @@ allowBuilds:
   unrs-resolver: set this to true or false
 minimumReleaseAgeExclude:
   - bot-avatars@0.2.2
+  - lenis@1.3.29

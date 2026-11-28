@@ -74,6 +74,7 @@ interface ChatComposerProps {
   focusSignal?: number;
   /** When given, a leading "+" button opens a record-reference picker. */
   onReference?: () => void;
+  referenceOpen?: boolean;
   /** Adds the welcome-screen review prompt shortcut. */
   onReview?: () => void;
   /** Records attached to this prompt, shown as removable chips. */
@@ -93,6 +94,7 @@ export function ChatComposer({
   ariaLabel = "Ask the assistant",
   focusSignal = 0,
   onReference,
+  referenceOpen = false,
   onReview,
   references = [],
   onRemoveReference,
@@ -143,7 +145,7 @@ export function ChatComposer({
         e.preventDefault();
         if (canSend) onSubmit();
       }}
-      className={`${CHAT_COMPOSER_BOX} ${SHELL} ${className}`}
+      className={`assistant-composer ${CHAT_COMPOSER_BOX} ${SHELL} ${className}`}
     >
       {/* items-end, not items-center: the box is bottom-anchored and grows
           upward, so a centred button would re-centre on every new line and
@@ -191,6 +193,7 @@ export function ChatComposer({
               type="button"
               onClick={onReference}
               aria-label="Reference a record"
+              aria-expanded={referenceOpen}
               title="Reference a plan, member or company"
               className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/10 px-2.5 text-xs text-muted-foreground transition-colors hover:border-violet-border hover:bg-violet-soft hover:text-violet focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand/60"
             >

@@ -11,7 +11,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    toast.error("Acron hit an unexpected problem. Please try again.");
+    toast.error("Zcron hit an unexpected problem. Please try again.");
   }, [error.digest]);
 
   return (

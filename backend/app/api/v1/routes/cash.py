@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, File, Header, Request, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -13,7 +13,9 @@ from sqlalchemy import or_
 from app.api.deps import get_client_ip, get_session, require_capability, require_writable_org
 from app.core.permissions import Capability
 from app.core.tenancy import IDEMPOTENCY_HEADER, TenantContext
-from app.core.constants import PaymentMethod, Role
+from app.core.constants import PaymentMethod, ReceiptStatus, Role
+from app.core.security import now_utc
+from app.models.receipt import ReceiptUpload
 from app.models.membership import OrganizationMember
 from app.models.payment import Payment
 from app.models.plan import MembershipPlan
@@ -195,3 +197,81 @@ async def reconcile(
         counted_total=rec.counted_total, discrepancy=rec.discrepancy,
         performed_by=rec.performed_by, alert_triggered=alert,
     )
+
+
+_EVIDENCE_MAX = 5 * 1024 * 1024
+_EVIDENCE_TYPES = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"%PDF-", "application/pdf"),
+)
+
+
+def _evidence_media_type(data: bytes) -> str | None:
+    """Trusted type from the file's own signature, never from its name or header."""
+
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    for magic, media in _EVIDENCE_TYPES:
+        if data.startswith(magic):
+            return media
+    return None
+
+
+@router.post("/payments/{payment_id}/evidence", status_code=201, dependencies=[Depends(require_writable_org)])
+async def attach_cash_evidence(
+    payment_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    ctx: TenantContext = Depends(require_capability(Capability.LOG_CASH_PAYMENT)),
+    session: AsyncSession = Depends(get_session),
+):
+    """Attach a photo or PDF of the receipt to an offline payment just logged.
+
+    Stored like a reviewed receipt, so it appears in the payment's evidence
+    export. One attachment per payment; card payments keep Stripe's records.
+    """
+
+    payment = await session.get(Payment, payment_id, with_for_update=True, populate_existing=True)
+    if payment is None or payment.organization_id != ctx.org_id:
+        raise HTTPException(status_code=404, detail="Payment not found.")
+    if payment.method == PaymentMethod.CARD:
+        raise HTTPException(status_code=409, detail="Card payments carry Stripe's own records.")
+    if payment.member_id is None:
+        raise HTTPException(status_code=409, detail="Evidence can only be attached to a member's payment.")
+    if payment.receipt_id is not None:
+        raise HTTPException(status_code=409, detail="This payment already has evidence attached.")
+
+    data = await file.read(_EVIDENCE_MAX + 1)
+    if not data:
+        raise HTTPException(status_code=422, detail="Choose a file to attach.")
+    if len(data) > _EVIDENCE_MAX:
+        raise HTTPException(status_code=413, detail="Evidence must be 5MB or smaller.")
+    media_type = _evidence_media_type(data)
+    if media_type is None:
+        raise HTTPException(status_code=415, detail="Attach a PNG, JPEG, WebP or PDF file.")
+
+    receipt = ReceiptUpload(
+        organization_id=ctx.org_id,
+        member_id=payment.member_id,
+        plan_id=payment.plan_id,
+        image_data=data,
+        image_media_type=media_type,
+        extracted_amount=float(payment.amount),
+        extracted_method=payment.method.value,
+        status=ReceiptStatus.APPROVED,
+        reviewed_by=ctx.user_id,
+        review_action="staff_attached",
+        reviewed_at=now_utc(),
+        payment_id=payment.id,
+    )
+    session.add(receipt)
+    await session.flush()
+    payment.receipt_id = receipt.id
+    session.add(payment)
+    await record_audit(
+        session, action="payment.evidence_attached", organization_id=ctx.org_id,
+        actor_user_id=ctx.user_id, entity_type="payment", entity_id=payment.id,
+        ip_address=get_client_ip(request), metadata={"media_type": media_type, "bytes": len(data)},
+    )
+    return {"payment_id": payment.id, "receipt_id": receipt.id}

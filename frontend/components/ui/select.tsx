@@ -102,7 +102,7 @@ const SelectContent = React.forwardRef<
       position={position}
       sideOffset={position === "popper" ? 6 : undefined}
       className={cn(
-        "relative z-50 min-w-[8rem] overflow-hidden rounded-lg border border-[var(--border)] bg-popover shadow-lg shadow-black/10",
+        "relative z-50 min-w-[8rem] overflow-hidden rounded-lg border border-[var(--border)] glass menu-motion origin-[var(--radix-select-content-transform-origin)]",
         "data-[state=open]:animate-pop-in",
         position === "popper" && "w-[var(--radix-select-trigger-width)]",
         className,

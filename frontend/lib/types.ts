@@ -590,6 +590,9 @@ export interface ProfileOut {
   id_document_last4: string | null;
   summary: string | null;
   daily_brief_email: boolean;
+  daily_brief_time: number;
+  daily_brief_days: number;
+  daily_brief_interval: number;
 }
 
 // ------------------------------------------------------------------ audit

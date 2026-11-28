@@ -328,6 +328,27 @@ export function LeadWorkspace({ untouchedOnly = false }: { untouchedOnly?: boole
               <div><div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Lead profile</div><h2 className="mt-1 text-2xl font-semibold">{selected.name}</h2><p className="mt-1 text-sm text-muted-foreground">Added {new Date(selected.created_at).toLocaleDateString()} · Source: {selected.source.replaceAll("_", " ")}</p></div>
               <label className="grid gap-1 text-xs font-medium text-muted-foreground">Pipeline stage<RadixSelect value={selected.stage} disabled={busy} onValueChange={(value) => void changeStage(value)}><SelectTrigger className="h-10 min-w-40"><SelectValue /></SelectTrigger><SelectContent>{STAGES.map((stage) => <SelectItem key={stage} value={stage}>{STAGE_LABEL[stage]}</SelectItem>)}</SelectContent></RadixSelect></label>
             </div>
+            {/* Pipeline: click a stage to move the lead there. */}
+            <section aria-label="Pipeline stage" className="mb-5 rounded-xl border border-border bg-background p-4">
+              <ol className="grid grid-cols-5 gap-1.5">
+                {STAGES.filter((stage) => stage !== "lost").map((stage, i, list) => {
+                  const reached = selected.stage !== "lost" && list.indexOf(selected.stage as (typeof list)[number]) >= i;
+                  return (
+                    <li key={stage}>
+                      <button type="button" disabled={busy || selected.stage === stage} onClick={() => void changeStage(stage)} className="group block w-full text-left disabled:cursor-default" aria-current={selected.stage === stage ? "step" : undefined}>
+                        <span className={`block h-[3px] rounded-full transition-colors ${reached ? "bg-foreground" : "bg-foreground/15 group-hover:bg-foreground/30"}`} />
+                        <span className={`mt-2 block truncate text-[12px] ${selected.stage === stage ? "font-medium text-foreground" : "text-muted-foreground"}`}>{STAGE_LABEL[stage]}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="mt-3 flex items-center gap-2">
+                {selected.stage !== "joined" && <Button type="button" variant="primary" disabled={busy} onClick={() => void changeStage("joined")}>Mark joined</Button>}
+                {selected.stage !== "lost" && <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeStage("lost")}>Mark lost</Button>}
+                <span className="ml-auto hidden text-[12px] text-muted-foreground sm:block">Click a stage to move the lead there</span>
+              </div>
+            </section>
             <section aria-label="Lead qualification score" className="mb-5 rounded-xl border border-border bg-background p-4"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Lead score</h3><span className="text-lg font-semibold tabular-nums">{selected.lead_score}/100</span></div><p className="mt-1 text-xs text-muted-foreground">Explainable profile-completeness score—not a prediction of conversion.</p><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">{selected.lead_score_factors.map((factor) => <span key={factor} className="text-[11px] text-muted-foreground">{factor}</span>)}</div>{selected.stage === "lost" && selected.lost_reason && <p className="mt-2 text-xs font-medium text-rose-700">Lost reason: {LOST_REASONS.find(([value]) => value === selected.lost_reason)?.[1] ?? selected.lost_reason}</p>}</section>
             <section aria-label="First outreach" className="mb-5 border border-border bg-background p-4"><h3 className="text-sm font-semibold">First outreach attempt</h3>{selected.first_contact_logged ? <p className="mt-1 text-sm text-muted-foreground">Logged {selected.first_contacted_at ? new Date(selected.first_contacted_at).toLocaleString() : ""}. {selected.first_contact_delivery_status === "delivered" ? "Twilio confirmed delivery." : selected.first_contact_delivery_status === "failed" ? "The provider reported delivery failure." : selected.first_contact_delivery_status === "provider_accepted" ? "The provider accepted the message; delivery is not confirmed." : selected.first_contact_delivery_status === "manual_logged" ? "This outreach was logged by staff; delivery is not independently confirmed." : "Delivery status is unavailable."}</p> : ["joined", "lost"].includes(selected.stage) ? <p className="mt-1 text-sm text-muted-foreground">No outreach was logged before this lead was closed; historical stage changes are not counted as contact.</p> : <><p className="mt-1 text-xs text-muted-foreground">Inbox sends are logged automatically after provider acceptance. Log calls and other outreach here.</p><div className="mt-3 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs text-muted-foreground">Method<RadixSelect value={contactMethod} onValueChange={setContactMethod}><SelectTrigger className="h-10"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="call">Call</SelectItem><SelectItem value="sms">SMS</SelectItem><SelectItem value="email">Email</SelectItem><SelectItem value="in_person">In person</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></RadixSelect></label><Button type="button" variant="secondary" disabled={busy} onClick={() => void logFirstContact()}>Log first outreach</Button></div></>}</section>
             <LeadBookings

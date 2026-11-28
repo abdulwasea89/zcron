@@ -8,8 +8,9 @@ export function money(amount: number, currency = "USD"): string {
   }
 }
 
+/** Enum value as a label in sentence case: "bank_transfer" → "Bank transfer". */
 export function titleCase(s: string): string {
-  return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return s.replace(/_/g, " ").replace(/^\s*\w/, (c) => c.toUpperCase());
 }
 
 export function roleLabel(role: string): string {

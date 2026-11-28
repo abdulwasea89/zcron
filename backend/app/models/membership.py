@@ -74,6 +74,9 @@ class OrganizationMember(UUIDModel, TimestampModel, table=True):
     marketing_in_app_consent: bool = False
     marketing_in_app_consent_at: datetime | None = None
     daily_brief_email: bool = False
+    daily_brief_time: int = 540
+    daily_brief_days: int = 127
+    daily_brief_interval: int = 0
     dashboard_hidden_attention: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
 
     # Lifecycle

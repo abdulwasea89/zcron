@@ -5,6 +5,7 @@ import { ChatComposer } from "./ChatComposer";
 import { ChatThread } from "./ChatThread";
 import { ReferencePicker, type Reference } from "./ReferencePicker";
 import { referenceToken } from "./ReferenceChip";
+import { findMentionedRecord, openRecord } from "./RecordSidebar";
 import { Alert, Spinner } from "@/components/ui";
 import { api, ApiError, streamPost } from "@/lib/api";
 import type {
@@ -357,8 +358,13 @@ export function ChatPanel({
   useEffect(() => () => streamRef.current?.abort(), []);
 
   const send = useCallback(async () => {
-    const text = [refs.map(referenceToken).join(" "), value.trim()].filter(Boolean).join(" ");
+    const text = [refs.map(referenceToken).join(" "), value.trim()].filter(Boolean).join("\n\n");
     if (!text || sending) return;
+    if (text.length > 8000) { setError("This message exceeds 8,000 characters. Shorten the message and try again."); return; }
+    // Open the record this message is about: the first reference, or a
+    // plan / member / company named in the text.
+    if (refs[0]) openRecord(refs[0], true);
+    else void findMentionedRecord(value).then((hit) => { if (hit) openRecord(hit, true); });
     setValue("");
     setRefs([]);
     setError("");
@@ -437,10 +443,12 @@ export function ChatPanel({
     ["Plans", "Review membership plan performance."],
   ];
 
+  // `relative` anchors the reference picker above the composer in both the
+  // centered welcome layout and the docked thread layout.
   const composer = (
-    <>
-      {refsOpen && <ReferencePicker onPick={insertReference} onClose={() => setRefsOpen(false)} />}
-      <div className="mx-auto w-full max-w-3xl">
+    <div>
+      <div className="relative mx-auto w-full max-w-3xl">
+        {refsOpen && <ReferencePicker onPick={insertReference} onClose={() => setRefsOpen(false)} placement={showCenteredComposer ? "below" : "above"} />}
         <ChatComposer
           value={value}
           onChange={setValue}
@@ -450,6 +458,7 @@ export function ChatPanel({
           focusSignal={focusSignal}
           className={showCenteredComposer ? "assistant-composer-centered" : !conversationId ? "assistant-composer-docking" : ""}
           placeholder={conversationId ? "Reply…" : "Ask your gym assistant…"}
+          referenceOpen={refsOpen}
           onReference={() => setRefsOpen((v) => !v)}
           references={refs}
           onRemoveReference={(index) => setRefs((current) => current.filter((_, i) => i !== index))}
@@ -459,7 +468,7 @@ export function ChatPanel({
           } : undefined}
         />
       </div>
-    </>
+    </div>
   );
 
   if (showCenteredComposer) {
@@ -467,13 +476,10 @@ export function ChatPanel({
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 px-4 pb-8 sm:px-6">
         {error && <div className="w-full max-w-3xl"><Alert>{error}</Alert></div>}
         <div className="assistant-welcome flex flex-col items-center text-center">
-          <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-violet-border bg-violet-soft text-violet shadow-[0_8px_30px_-8px_var(--violet)]">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 8.5 13.6 12l3.5 1.6-3.5 1.6L12 18.7l-1.6-3.5L6.9 13.6 10.4 12z" /><path d="M18 3v3M16.5 4.5h3M5 4v2M4 5h2" /></svg>
-          </span>
           <h1 className="font-heading text-[26px] font-medium tracking-tight text-foreground sm:text-[30px]">
             How can I help you today?
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">Ask about members, revenue, payroll or plans. Use <span className="font-medium text-violet">Reference</span> to point at a record.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Ask about members, revenue, payroll or plans. Use Reference to point at a record.</p>
         </div>
         <div className="assistant-welcome-composer w-full max-w-2xl">
           {composer}
@@ -530,19 +536,7 @@ export function ChatPanel({
         </div>
       )}
 
-      {/* The composer is bottom-anchored, so the gap under it is the one
-          measurement on this page you can actually feel — and it is the sum of
-          two paddings, not one. The shell's `<main>` already contributes
-          `py-8`/`lg:py-10`, and this container used to add `pb-5` on top of it,
-          putting the field 52–60px off the bottom. The dock bar this composer
-          hands off to sits at `bottom-5`, 20px, so the two disagreed at the
-          exact moment the prompt moves between them.
-
-          The negative margin cancels the rest of the shell's padding, leaving
-          20px at both breakpoints: 32 − 12 and 40 − 20. It is a negative margin
-          rather than a smaller `pb-*` because the shell's padding is shared with
-          every other page and this page is the only one that wants it gone. */}
-      <div className="relative -mb-3 shrink-0 px-4 pb-0 pt-2 sm:px-6 lg:-mb-5">
+      <div className="relative shrink-0 px-4 pb-4 pt-3 sm:px-6">
         {composer}
       </div>
     </>

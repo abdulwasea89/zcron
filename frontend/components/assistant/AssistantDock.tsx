@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChatInput } from "@/components/ChatInput";
+import { AssistantWindow } from "./AssistantWindow";
+import type { Reference } from "./ReferencePicker";
 import type { PlanOut } from "@/lib/types";
 
 /* ── AssistantDock ────────────────────────────────────────────────────────
@@ -47,6 +48,10 @@ interface AssistantDockValue {
   askAboutRecord: (prompt: string, record: AssistantRecord) => void;
   /** Dismiss the record panel without touching the thread. */
   clearRecord: () => void;
+  pageReference: Reference | null;
+  setPageReference: (reference: Reference | null) => void;
+  /** Answer a prompt in the floating assistant window, over the current page. */
+  askInWindow: (prompt: string, record?: Reference) => void;
 }
 
 const AssistantDockContext = createContext<AssistantDockValue | null>(null);
@@ -82,36 +87,45 @@ export function AssistantDock({ children }: { children: React.ReactNode }) {
   const [prompt, setPrompt] = useState<string | null>(null);
   const [hint, setHintState] = useState<string | null>(null);
   const [record, setRecord] = useState<AssistantRecord | null>(null);
+  const [pageReference, setPageReference] = useState<Reference | null>(null);
+  const [win, setWin] = useState<{ open: boolean; prompt: string | null; key: number; record?: Reference }>({ open: false, prompt: null, key: 0 });
+  const askInWindow = useCallback((text: string, rec?: Reference) => setWin((w) => ({ open: true, prompt: text, key: w.key + 1, record: rec })), []);
 
   const go = useCallback(() => router.push(ASSISTANT_PATH), [router]);
 
   // The plain bar prompt is record-less: asking from the dock is a fresh,
-  // unscoped question, so a record panel from an earlier handoff is dropped.
+  // unscoped question. Off the assistant page it opens in the floating window
+  // so you keep your place; on it, the page's own thread takes it.
   const ask = useCallback(
     (text: string) => {
       setRecord(null);
+      if (pathname !== ASSISTANT_PATH) { askInWindow(text); return; }
       setPrompt(text);
       go();
     },
-    [go],
+    [go, pathname, askInWindow],
   );
 
+  // "Ask AI" on a record answers in the floating window, so you stay on the
+  // record; the window's full-page layout shows the record beside the chat.
   const askAboutRecord = useCallback(
     (text: string, next: AssistantRecord) => {
+      if (pathname !== ASSISTANT_PATH) { askInWindow(text, { kind: "plan", label: next.plan.name }); return; }
       setRecord(next);
       setPrompt(text);
       go();
     },
-    [go],
+    [go, pathname, askInWindow],
   );
+
 
   const clearPrompt = useCallback(() => setPrompt(null), []);
   const clearRecord = useCallback(() => setRecord(null), []);
   const setHint = useCallback((next: string | null) => setHintState(next), []);
 
   const value = useMemo(
-    () => ({ prompt, ask, clearPrompt, hint, setHint, record, askAboutRecord, clearRecord }),
-    [prompt, ask, clearPrompt, hint, setHint, record, askAboutRecord, clearRecord],
+    () => ({ prompt, ask, clearPrompt, hint, setHint, record, askAboutRecord, clearRecord, askInWindow, pageReference, setPageReference }),
+    [prompt, ask, clearPrompt, hint, setHint, record, askAboutRecord, clearRecord, askInWindow, pageReference],
   );
 
   const onAssistantPage = pathname === ASSISTANT_PATH;
@@ -128,7 +142,28 @@ export function AssistantDock({ children }: { children: React.ReactNode }) {
       {/* On the assistant page the button is withheld: that page already has
           the composer for the thread you are looking at, and a second input
           onto the same conversation would only be ambiguous. */}
-      {!onAssistantPage && <ChatInput />}
+      {!onAssistantPage && <AssistantShortcut onOpen={() => setWin((w) => ({ open: true, prompt: null, key: w.open ? w.key : w.key + 1 }))} />}
+      {!onAssistantPage && (
+        <AssistantWindow open={win.open} prompt={win.prompt} promptKey={win.key} record={win.record ?? null} onOpenPage={setPageReference} onClose={() => setWin((w) => ({ ...w, open: false }))} />
+      )}
     </AssistantDockContext.Provider>
   );
+}
+
+/** "/" anywhere outside a text field opens the assistant window. */
+function AssistantShortcut({ onOpen }: { onOpen: () => void }) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      onOpen();
+    }
+    function onEvent() { onOpen(); }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("assistant:open", onEvent);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("assistant:open", onEvent); };
+  }, [onOpen]);
+  return null;
 }

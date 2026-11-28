@@ -3,7 +3,7 @@
 import { Toaster } from "sonner";
 import { useTheme } from "next-themes";
 
-const DARK_THEMES = new Set(["dark", "notion-dark", "chatgpt", "helix", "midnight", "oled"]);
+const DARK_THEMES = new Set(["dark", "notion-dark", "chatgpt", "helix", "forest", "rose", "midnight", "oled"]);
 
 export function AppToaster() {
   const { resolvedTheme } = useTheme();

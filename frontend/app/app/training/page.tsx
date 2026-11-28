@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, Button, Spinner } from "@/components/ui";
+import { Alert, Button, Select, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type { ClientAssignment, TrainerSessionLog } from "@/lib/types";
 import { toast } from "sonner";
 import { TrainerMatchingPanel } from "@/components/TrainerMatchingPanel";
+import { DateTimePicker } from "@/components/DateTimePicker";
 
 type TrainerPackage = { id: string; member_id: string; member_name: string; trainer_member_id: string; trainer_name: string; name: string; total_sessions: number; used_sessions: number; remaining_sessions: number; expires_at: string | null; status: string };
 type MemberOption = { member_id: string; full_name: string | null; email: string; member_status: string; role: string };
@@ -137,55 +138,55 @@ export default function TrainingPage() {
     {error && <div className="mb-4"><Alert>{error}</Alert></div>}
     {currentUser && ["owner", "manager"].includes(currentUser.role) && <TrainerMatchingPanel members={members} />}
     {currentUser && ["owner", "manager"].includes(currentUser.role) && <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
-      <section className="border border-border bg-background p-5">
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-sm font-semibold">Grant session credits</h2>
         <p className="mt-1 text-xs text-muted-foreground">Grant a credit bundle and assign a trainer. Record any payment separately in Payments.</p>
         <form onSubmit={grantPackage} className="mt-5 grid gap-4">
-          <label className="grid gap-1.5 text-xs text-muted-foreground">Member<select required value={packageMember} onChange={(event) => setPackageMember(event.target.value)} className="h-9 border border-border bg-background px-2 text-sm text-foreground"><option value="">Choose a member…</option>{members.map((member) => <option key={member.member_id} value={member.member_id}>{member.full_name || member.email}</option>)}</select></label>
-          <label className="grid gap-1.5 text-xs text-muted-foreground">Trainer<select required value={packageTrainer} onChange={(event) => setPackageTrainer(event.target.value)} className="h-9 border border-border bg-background px-2 text-sm text-foreground"><option value="">Choose a trainer…</option>{trainers.map((trainer) => <option key={trainer.member_id} value={trainer.member_id}>{trainer.name}</option>)}</select></label>
-          <label className="grid gap-1.5 text-xs text-muted-foreground">Package name<input required minLength={2} maxLength={100} value={packageName} onChange={(event) => setPackageName(event.target.value)} className="h-9 border border-border bg-background px-3 text-sm text-foreground" /></label>
-          <div className="grid grid-cols-2 gap-3"><label className="grid gap-1.5 text-xs text-muted-foreground">Sessions<input required type="number" min="1" max="100" value={packageSessions} onChange={(event) => setPackageSessions(event.target.value)} className="h-9 border border-border bg-background px-3 text-sm text-foreground" /></label><label className="grid gap-1.5 text-xs text-muted-foreground">Expires (optional)<input type="datetime-local" value={packageExpiry} onChange={(event) => setPackageExpiry(event.target.value)} className="h-9 border border-border bg-background px-3 text-sm text-foreground" /></label></div>
+          <label className="grid gap-1.5 text-xs text-muted-foreground">Member<Select required value={packageMember} onChange={(event) => setPackageMember(event.target.value)} className="field"><option value="">Choose a member…</option>{members.map((member) => <option key={member.member_id} value={member.member_id}>{member.full_name || member.email}</option>)}</Select></label>
+          <label className="grid gap-1.5 text-xs text-muted-foreground">Trainer<Select required value={packageTrainer} onChange={(event) => setPackageTrainer(event.target.value)} className="field"><option value="">Choose a trainer…</option>{trainers.map((trainer) => <option key={trainer.member_id} value={trainer.member_id}>{trainer.name}</option>)}</Select></label>
+          <label className="grid gap-1.5 text-xs text-muted-foreground">Package name<input required minLength={2} maxLength={100} value={packageName} onChange={(event) => setPackageName(event.target.value)} className="field" /></label>
+          <div className="grid grid-cols-2 gap-3"><label className="grid gap-1.5 text-xs text-muted-foreground">Sessions<input required type="number" min="1" max="100" value={packageSessions} onChange={(event) => setPackageSessions(event.target.value)} className="field" /></label><label className="grid gap-1.5 text-xs text-muted-foreground">Expires (optional)<DateTimePicker mode="datetime-local" placeholder="No expiry" value={packageExpiry} onValueChange={setPackageExpiry} /></label></div>
           <Button type="submit" disabled={saving || !packageMember || !packageTrainer} loading={saving}>Grant credits</Button>
         </form>
       </section>
-      <section className="border border-border bg-background">
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="border-b border-border px-5 py-4"><h2 className="text-sm font-semibold">Session credit packages</h2><p className="mt-1 text-xs text-muted-foreground">Latest 500 credit bundles across assigned trainers.</p></div>
         {packages.length ? <ul className="divide-y divide-border">{packages.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="text-sm font-medium">{item.member_name} <span className="font-normal text-muted-foreground">· {item.name}</span></p><p className="mt-1 text-xs text-muted-foreground">{item.trainer_name} · {item.status}{item.expires_at ? ` · Expires ${new Date(/Z$|[+-]\d{2}:\d{2}$/.test(item.expires_at) ? item.expires_at : `${item.expires_at}Z`).toLocaleString()}` : ""}</p></div><div className="flex items-center gap-3"><span className="text-sm tabular-nums">{item.remaining_sessions} / {item.total_sessions} left</span>{item.status === "active" && <Button variant="secondary" disabled={saving} onClick={() => void cancelPackage(item)}>Cancel unused</Button>}</div></li>)}</ul> : <p className="p-5 text-sm text-muted-foreground">No packages granted yet.</p>}
       </section>
     </div>}
     <div className={currentUser?.role === "trainer" ? "grid gap-6 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]" : "grid gap-6"}>
-      {currentUser?.role === "trainer" && <section className="border border-border bg-background p-5">
+      {currentUser?.role === "trainer" && <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-sm font-semibold">Log a session</h2>
         <p className="mt-1 text-xs text-muted-foreground">Only you and authorized gym managers can view these notes.</p>
         {clients === null ? <div className="mt-5"><Spinner label="Loading assigned clients…" /></div> : clients.length === 0 ? (
           <p className="mt-5 text-sm text-muted-foreground">No active clients are assigned to you yet.</p>
         ) : <form onSubmit={submit} className="mt-5 grid gap-4">
           <label className="grid gap-1.5 text-xs text-muted-foreground">Client
-            <select required value={clientId} onChange={(event) => { setClientId(event.target.value); setPackageId(""); }} className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">
+            <Select required value={clientId} onChange={(event) => { setClientId(event.target.value); setPackageId(""); }} className="field">
               <option value="">Choose an assigned client…</option>
               {clients.map((client) => <option key={client.member_id} value={client.member_id}>{client.member_name || client.member_email}</option>)}
-            </select>
+            </Select>
           </label>
-          <label className="grid gap-1.5 text-xs text-muted-foreground">Session credit (optional)<select value={packageId} onChange={(event) => setPackageId(event.target.value)} className="h-9 border border-border bg-background px-2 text-sm text-foreground"><option value="">No package credit (notes only)</option>{packages.filter((item) => item.member_id === clientId && item.status === "active" && item.remaining_sessions > 0).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.remaining_sessions} remaining</option>)}</select></label>
+          <label className="grid gap-1.5 text-xs text-muted-foreground">Session credit (optional)<Select value={packageId} onChange={(event) => setPackageId(event.target.value)} className="field"><option value="">No package credit (notes only)</option>{packages.filter((item) => item.member_id === clientId && item.status === "active" && item.remaining_sessions > 0).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.remaining_sessions} remaining</option>)}</Select></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="grid gap-1.5 text-xs text-muted-foreground">Session time
-              <input required type="datetime-local" max={localDateTime()} value={performedAt} onChange={(event) => setPerformedAt(event.target.value)} className="h-9 min-w-0 rounded-md border border-border bg-background px-2 text-sm text-foreground" />
+              <DateTimePicker mode="datetime-local" required max={localDateTime()} value={performedAt} onValueChange={setPerformedAt} />
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">Minutes
-              <input required type="number" min="1" max="300" value={duration} onChange={(event) => setDuration(event.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground" />
+              <input required type="number" min="1" max="300" value={duration} onChange={(event) => setDuration(event.target.value)} className="field" />
             </label>
           </div>
           <label className="grid gap-1.5 text-xs text-muted-foreground">Workout focus
-            <input required minLength={2} maxLength={160} value={focus} onChange={(event) => setFocus(event.target.value)} placeholder="Strength, mobility, conditioning…" className="h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground" />
+            <input required minLength={2} maxLength={160} value={focus} onChange={(event) => setFocus(event.target.value)} placeholder="Strength, mobility, conditioning…" className="field" />
           </label>
           <label className="grid gap-1.5 text-xs text-muted-foreground">Session notes
-            <textarea maxLength={4000} rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Exercises, progress, next session…" className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" />
+            <textarea maxLength={4000} rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Exercises, progress, next session…" className="field min-h-24 py-2" />
           </label>
           <Button type="submit" disabled={!clientId || saving} loading={saving}>Save session</Button>
         </form>}
       </section>}
 
-      <section className="border border-border bg-background">
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div><h2 className="text-sm font-semibold">Recent sessions</h2><p className="mt-1 text-xs text-muted-foreground">Your latest 100 training records.</p></div>
           <span className="text-xs tabular-nums text-muted-foreground">{logs?.length ?? 0}</span>

@@ -14,6 +14,8 @@ import {
   getIndustry,
 } from "@/lib/industries";
 import { BETA_HREFS } from "@/lib/beta";
+import { LogoMark } from "@/components/public/Logo";
+import { BRAND } from "@/lib/site";
 
 function cx(...parts: (string | false | undefined | null)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -68,7 +70,7 @@ const ROLE_PAGES: Record<string, Set<string>> = {
 };
 const MY_PAY: NavItem = { href: "/app/my-pay", label: "My pay", icon: "M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75" };
 
-function navForRole(industry: string | undefined, role: string | undefined): NavItem[] {
+export function navForRole(industry: string | undefined, role: string | undefined): NavItem[] {
   if (!role || !ROLE_PAGES[role]) return navFor(industry);
   const allowed = ROLE_PAGES[role];
   // Staff tools that owners reach through Settings are top-level for staff.
@@ -117,6 +119,7 @@ const NAV_GROUP_BY_HREF: Record<string, NavGroup> = {
   "/app/expenses": "Money",
   "/app/receipts": "Workspace",
   "/app/payroll": "Workspace",
+  "/app/my-pay": "Workspace",
   "/app/forms": "Workspace",
   "/app/invoices": "Money",
   "/app/staff": "Workspace",
@@ -161,7 +164,7 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
     [items],
   );
   const isActive = (item: NavItem) =>
-    item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
+    item.href === "/app" ? pathname === "/app" : (pathname === item.href || pathname.startsWith(item.href + "/"));
 
   // ── Sliding selection pill (Overview tabs) ──────────────────────────────
   // One shared indicator instead of each link painting its own active
@@ -180,7 +183,7 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
     const pill = pillRef.current;
     if (!row || !pill) return;
     const active = quickItems.find((item) =>
-      item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href),
+      item.href === "/app" ? pathname === "/app" : (pathname === item.href || pathname.startsWith(item.href + "/")),
     );
     const target = active ? quickLinkRefs.current.get(active.href) : undefined;
     if (!target) {
@@ -232,14 +235,10 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
           // LATER in the DOM and therefore paints over it — cards would cover
           // the open menu. Sits under the assistant bar (z-40) and the
           // settings modal (z-[70]); page popovers (z-50) still win.
-          "hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:shrink-0 lg:flex-col border-r border-foreground/10 bg-surface transition-[width] duration-150",
-          collapsed ? "lg:w-[52px]" : "lg:w-64",
+          "hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-dvh lg:shrink-0 lg:flex-col glass-bar border-r border-foreground/10 transition-[width] duration-150 motion-reduce:transition-none",
+          collapsed ? "lg:w-[68px]" : "lg:w-64",
         )}
       >
-        {/* Expanded: one header row — workspace switcher + collapse. Collapsed:
-            the 52px rail has no room for both side by side, so the header is
-            the expand button alone and the workspace tile drops to its own row
-            below (which also keeps it centred over the nav icons). */}
         <div
           className={cx(
             "flex h-11 shrink-0 items-center px-2",
@@ -259,9 +258,9 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+            className={cx("flex shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground", collapsed ? "size-11" : "size-7")}
           >
-            <svg className={cx("h-4 w-4 transition-transform", collapsed && "rotate-180")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <svg className={cx("transition-transform", collapsed ? "size-5 rotate-180" : "size-4")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18.75 19.5l-7.5-7.5 7.5-7.5M12.75 19.5l-7.5-7.5 7.5-7.5" />
             </svg>
           </button>
@@ -279,6 +278,21 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
           </div>
         )}
 
+        {/* Search: opens the ⌘K command palette. */}
+        {!collapsed && (
+          <div className="px-2 pb-1 pt-1">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("command-palette:open"))}
+              className="flex h-8 w-full items-center gap-2 rounded-lg border border-foreground/10 bg-foreground/[0.03] pl-2.5 pr-1.5 text-[13px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+            >
+              <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <span className="flex-1 text-left">Search</span>
+              <kbd className="cmdk-key">Ctrl K</kbd>
+            </button>
+          </div>
+        )}
+
         {/* Quick-icon row (Overview). The pill is the shared selection
             highlight sitting behind the links: links are `relative` so their
             labels/icons paint above it, and `pointer-events-none` keeps hover
@@ -286,13 +300,13 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
             group during a tab view transition (same curve in globals.css). */}
         <div
           ref={quickRowRef}
-          className={cx("relative flex items-center gap-0.5 px-2 pt-1", collapsed && "flex-col")}
+          className={cx("relative flex items-center px-2 pt-1", collapsed ? "flex-col gap-1" : "gap-0.5")}
         >
           <span
             ref={pillRef}
             aria-hidden="true"
             style={{ viewTransitionName: "sidebar-tab" }}
-            className="pointer-events-none absolute left-0 top-0 rounded-md bg-violet-soft opacity-0"
+            className="pointer-events-none absolute left-0 top-0 rounded-md bg-foreground/[0.07] opacity-0"
           />
           {quickItems.map((item) => {
             const active = isActive(item);
@@ -310,13 +324,14 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
                 // content crossfade in the app layout.
                 transitionTypes={["tab"]}
                 className={cx(
-                  "relative flex h-8 items-center rounded-md text-sm transition-colors",
+                  "relative flex items-center rounded-md text-sm transition-colors",
+                  collapsed ? "size-11 justify-center" : "h-8",
                   active
-                    ? cx("gap-2 font-medium text-foreground", collapsed ? "w-8 justify-center px-0" : "px-2.5")
-                    : "w-8 justify-center text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                    ? cx("font-medium text-foreground", !collapsed && "gap-2 px-2.5")
+                    : cx("justify-center text-muted-foreground hover:bg-foreground/5 hover:text-foreground", !collapsed && "w-8"),
                 )}
               >
-                <Icon d={item.icon} className={cx("h-[18px] w-[18px] shrink-0", active && "text-violet")} />
+                <Icon d={item.icon} className={cx("shrink-0", collapsed ? "size-5" : "size-[18px]", active ? "text-foreground dark:text-white" : "text-muted-foreground")} />
                 {active && !collapsed && <span className="animate-fade-in">{item.label}</span>}
               </Link>
             );
@@ -324,7 +339,13 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
         </div>
 
         {/* Labelled sections */}
-        <nav className="mt-3 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2">
+        <nav
+          aria-label="Workspace navigation"
+          className={cx(
+            "mt-3 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain pb-2",
+            collapsed ? "[scrollbar-gutter:stable_both-edges]" : "px-2",
+          )}
+        >
           {NAV_GROUP_ORDER.map((group) => {
             const groupItems = items.filter((item) => NAV_GROUP_BY_HREF[item.href] === group);
             if (groupItems.length === 0) return null;
@@ -339,35 +360,21 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
                   {groupItems.map((item) => {
                     const active = isActive(item);
                     const rowClass = cx(
-                      "flex h-8 items-center rounded-md text-sm transition-colors",
-                      collapsed ? "justify-center px-0" : "gap-2.5 px-2.5",
+                      "flex items-center rounded-md text-sm transition-colors",
+                      collapsed ? "mx-auto size-11 justify-center" : "h-8 gap-2.5 px-2.5",
                       active
-                        ? "bg-violet-soft font-medium text-foreground"
+                        ? "bg-foreground/[0.07] font-medium text-foreground"
                         : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                     );
                     const inner = (
                       <>
                         <Icon
                           d={item.icon}
-                          className={cx("h-4 w-4 shrink-0", active ? "text-violet" : "text-foreground/50")}
+                          className={cx("shrink-0", collapsed ? "size-5" : "size-4", active ? "text-foreground dark:text-white" : "text-muted-foreground")}
                         />
                         {!collapsed && item.label}
                       </>
                     );
-                    // Settings opens the modal, not a route (Notion-style).
-                    if (item.href === "/app/settings") {
-                      return (
-                        <button
-                          key={item.href}
-                          type="button"
-                          title={item.label}
-                          onClick={() => settings?.open()}
-                          className={cx(rowClass, "w-full text-left")}
-                        >
-                          {inner}
-                        </button>
-                      );
-                    }
                     return (
                       <Link
                         key={item.href}
@@ -402,13 +409,13 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
               // route you are on, so it would otherwise reopen the same one.
               onClick={() => chats?.setActiveId(null)}
               className={cx(
-                "flex h-9 items-center rounded-full border border-foreground/15 bg-secondary text-sm text-foreground/70 transition-colors hover:bg-foreground/10 hover:text-foreground",
-                collapsed ? "w-9 justify-center" : "flex-1 gap-2 px-3",
+                "flex items-center rounded-full border border-foreground/15 bg-secondary text-sm text-foreground/70 transition-colors hover:bg-foreground/10 hover:text-foreground",
+                collapsed ? "size-11 justify-center" : "h-9 flex-1 gap-2 px-3",
               )}
             >
               <Icon
                 d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"
-                className="h-[18px] w-[18px] shrink-0"
+                className={cx("shrink-0", collapsed ? "size-5" : "size-[18px]")}
               />
               {!collapsed && "New chat"}
             </Link>
@@ -430,12 +437,12 @@ export function Sidebar({ orgName, orgCode, orgId, industry, tier, role }: Sideb
             title="Sign out"
             className={cx(
               "mt-0.5 flex items-center rounded-md text-[12px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground",
-              collapsed ? "h-9 w-full justify-center px-0" : "w-full gap-2.5 px-2.5 py-2",
+              collapsed ? "mx-auto size-11 justify-center" : "w-full gap-2.5 px-2.5 py-2",
             )}
           >
             <Icon
               d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"
-              className="h-4 w-4 shrink-0"
+              className={cx("shrink-0", collapsed ? "size-5" : "size-4")}
             />
             {!collapsed && "Sign out"}
           </button>
@@ -474,46 +481,53 @@ function MobileNavigation({
 }) {
   const pathname = usePathname();
   const activeRef = useRef<HTMLAnchorElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
   const logout = useLogout();
   const settings = useSettingsDialog();
 
   // Keep the current page's chip centered in the strip after navigation,
   // the way native top tab bars behave.
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
+    const nav = navRef.current;
+    const active = activeRef.current;
+    if (!nav || !active) return;
+    const strip = nav.getBoundingClientRect();
+    const chip = active.getBoundingClientRect();
+    nav.scrollBy({ left: chip.left - strip.left + (chip.width - strip.width) / 2 });
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-foreground/10 bg-background/80 backdrop-blur lg:hidden">
-      <div className="flex h-14 items-center gap-3 px-4">
+    <header className="app-mobile-header glass-bar sticky top-0 z-20 flex flex-col border-b border-border lg:hidden">
+      <div className="flex h-14 shrink-0 items-center gap-3 px-4">
         <Link href="/app" className="flex shrink-0 items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
-          <span className="font-display text-lg leading-none tracking-tight text-foreground">Acron</span>
+          <LogoMark className="h-5 w-5 text-brand" />
+          <span className="text-[15px] font-semibold uppercase tracking-[0.08em] text-foreground">{BRAND}</span>
         </Link>
-        <p className="min-w-0 flex-1 truncate text-right font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-          {orgName} · {orgCode}
+        <p title={orgCode} className="min-w-0 flex-1 truncate text-sm font-medium text-muted-foreground">
+          {orgName}
         </p>
         <ThemeToggle />
         <button
           type="button"
           onClick={logout}
-          className="shrink-0 cursor-pointer list-none font-mono text-[10px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-accent)]/50 rounded px-1 py-0.5"
+          className="min-h-11 shrink-0 cursor-pointer rounded px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
         >
           Sign out
         </button>
       </div>
 
-      {/* Horizontally-scrollable page chips — active state is a solid brand pill (§10.3) */}
+      {/* Horizontally-scrollable page chips — the active chip is a raised surface step */}
       <nav
+        ref={navRef}
         aria-label="Mobile navigation"
-        className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2.5"
+        className="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto px-4"
       >
         {items.map((item) => {
-          const active = item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
+          const active = item.href === "/app" ? pathname === "/app" : (pathname === item.href || pathname.startsWith(item.href + "/"));
           const chipClass = cx(
-            "flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[12px] transition-colors duration-150",
+            "flex h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
             active
-              ? "bg-brand font-medium text-brand-foreground"
+              ? "bg-foreground/[0.08] font-medium text-foreground"
               : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
           );
           if (item.href === "/app/settings") {

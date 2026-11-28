@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Dark utilities follow every dark palette chosen through next-themes. */
-@custom-variant dark (&:where(.dark *, .midnight *, .oled *, .helix *, .notion-dark *, .chatgpt *));
+@custom-variant dark (&:where(.studio-dark *, .dark *, .midnight *, .oled *, .helix *, .notion-dark *, .chatgpt *, .forest *, .rose *));
 
 /* ─────────────────────────────────────────────────────────────────────────
    Radius + typography scale — theme-independent.
@@ -169,7 +169,7 @@
 /* ─────────────────────────────────────────────────────────────────────────
    DARK — warm charcoal (hue 90)
    ───────────────────────────────────────────────────────────────────────── */
-.dark {
+.dark, .forest, .rose {
   color-scheme: dark;
   --background: oklch(0.17 0.006 90);
   --foreground: oklch(0.96 0.004 90);
@@ -222,6 +222,40 @@
   --chart-3: oklch(0.84 0.07 152);
   --chart-4: oklch(0.52 0.1 152);
   --chart-5: var(--foreground);
+}
+
+/* Additional dark palettes reuse the shared dark semantic states. */
+.forest {
+  --background: #0c1612;
+  --foreground: #edf5ef;
+  --card: #12201a;
+  --surface: #101c16;
+  --popover: #192a21;
+  --secondary: #1c3025;
+  --muted-foreground: #a5baad;
+  --border: #2c4034;
+  --brand: #78d6a3;
+  --brand-foreground: #0c2014;
+  --primary-hover: #9be5bb;
+  --chart-2: #b1d994;
+  --chart-3: #66b8a8;
+  --chart-4: #cfbd7b;
+}
+.rose {
+  --background: #191116;
+  --foreground: #f7edf1;
+  --card: #23191f;
+  --surface: #21171d;
+  --popover: #2e2028;
+  --secondary: #35252e;
+  --muted-foreground: #c2a8b4;
+  --border: #49323e;
+  --brand: #f0a3b9;
+  --brand-foreground: #2a101a;
+  --primary-hover: #f8bfd0;
+  --chart-2: #c6a4e8;
+  --chart-3: #e4b993;
+  --chart-4: #99c9bc;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -543,7 +577,7 @@
   color: #17121f;
 }
 
-/* Helix primary controls start as muted orange buttons. Hover reveals four
+/* Helix primary controls retain dark labels on orange. Hover reveals four
    L-shaped corners outside the button without moving it.
    Static cards keep a quiet brass border; interactive cards acquire an orange
    hairline. Keyboard focus retains its separate outline. */
@@ -552,7 +586,7 @@
   --helix-action: #d97627;
   position: relative;
   border: 1px solid var(--helix-action);
-  border-radius: 0;
+  border-radius: 8px;
   background: var(--helix-action);
   color: var(--brand-foreground);
   box-shadow: none;
@@ -582,16 +616,16 @@
 }
 .helix button[data-variant="primary"]:hover,
 .helix .workspace-action-primary:hover {
-  border-color: var(--border);
-  background: color-mix(in srgb, var(--helix-action) 8%, var(--background));
-  color: var(--helix-action);
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-foreground);
 }
 .helix button[data-variant="primary"]:hover::after,
 .helix .workspace-action-primary:hover::after {
   opacity: 1;
 }
 .helix button[data-variant="secondary"] {
-  border-radius: 0;
+  border-radius: 8px;
   background: var(--card);
   border-color: var(--border);
   box-shadow: none;
@@ -606,9 +640,10 @@
   outline-offset: -1px;
 }
 .helix aside a[aria-current="page"] {
-  background: var(--primary-light);
-  box-shadow: inset 2px 0 0 var(--brand);
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  box-shadow: none;
 }
+.helix button, .helix .workspace-action, .helix .dashboard .dash-button { border-radius: 8px; }
 .helix aside :is(a, button):hover,
 .helix .theme-choice:hover,
 .helix .theme-choice[aria-pressed="true"] {
@@ -982,285 +1017,31 @@ body {
 .hover-lift { transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .hover-lift:hover { transform: translateY(-4px); }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Auth shell — midnight brand panel + form panel. Product identity stays
-   "Gym Ops"; the panel follows the theme tokens.
-   ───────────────────────────────────────────────────────────────────────── */
-.auth-shell {
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 0;
-  background: var(--background);
+/* Auth forms use comfortable tap targets and text that stays readable on phones. */
+.auth-card :is(input:not([type="checkbox"], [type="radio"]), select) {
+  min-height: 2.75rem;
+  font-size: 1rem;
 }
 
-.auth-frame {
-  position: relative;
-  display: grid;
-  width: 100%;
-  min-height: 100dvh;
-  overflow: hidden;
-  background: var(--background);
-}
-
-/* Brand panel (desktop left side) — always the green-tinted near-black
-   regardless of theme, so it reads as a consistent midnight entry. */
-.auth-brand-panel {
-  display: none;
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(120% 90% at 85% -10%, oklch(0.28 0.05 165) 0%, transparent 55%),
-    linear-gradient(180deg, oklch(0.18 0.02 165) 0%, oklch(0.13 0.012 165) 100%);
-  color: oklch(0.95 0.008 160);
-  overflow: hidden;
-}
-
-.auth-brand-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 35%, rgba(0, 0, 0, 0.6) 84%);
-  pointer-events: none;
-}
-
-.auth-ribbon {
-  position: absolute;
-  z-index: -1;
-  width: 145%;
-  height: 24%;
-  border-radius: 48% 52% 43% 57% / 64% 43% 57% 36%;
-  filter: saturate(1.15) blur(0.2px);
-  opacity: 0.9;
-  transform: rotate(-10deg);
-}
-.auth-ribbon-one {
-  top: 8%;
-  left: -35%;
-  border: 11px solid rgba(255, 255, 255, 0.1);
-  border-right-color: rgba(255, 255, 255, 0.04);
-  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.5);
-}
-.auth-ribbon-two {
-  top: 34%;
-  left: -16%;
-  border: 15px solid rgba(163, 230, 53, 0.12);
-  border-top-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.45);
-}
-.auth-ribbon-three {
-  top: 68%;
-  left: -43%;
-  border: 12px solid rgba(255, 255, 255, 0.07);
-  border-bottom-color: rgba(255, 255, 255, 0.03);
-  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.5);
-}
-
-.auth-brand-panel-inner {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 100%;
-  padding: clamp(32px, 4vw, 56px);
-}
-
-.auth-brand-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  color: #fff;
-}
-.auth-brand-header .auth-brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: oklch(0.72 0.16 155);
-}
-.auth-brand-name { color: #fff; }
-
-.auth-brand-quote {
-  margin: 0;
-  align-self: center;
-  max-width: 380px;
-}
-.auth-brand-quote p {
-  margin: 0;
-  font-family: var(--font-instrument-serif), "Instrument Serif", Georgia, serif;
-  font-size: clamp(44px, 5vw, 66px);
-  font-weight: 400;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  color: #fff;
-}
-.auth-brand-quote footer {
-  margin-top: 22px;
-  max-width: 280px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: rgba(255, 255, 255, 0.66);
-  font-style: normal;
-}
-
-.auth-brand-features {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.auth-brand-feature {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  font-family: var(--font-jetbrains), monospace;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.66);
-  line-height: 1.4;
-}
-.auth-brand-feature svg {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  color: oklch(0.72 0.16 155);
-}
-
-/* Form panel (right side) */
-.auth-form-panel {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  padding: 32px 20px 38px;
-  background: var(--background);
-  border-left: 1px solid var(--border);
-}
-
-.auth-form-panel-inner {
-  width: 100%;
-  max-width: 390px;
-  margin: auto;
-}
-.auth-frame-wide .auth-form-panel-inner { max-width: 560px; }
-
-.auth-mobile-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  letter-spacing: 0.02em;
+.auth-card label > .font-mono.uppercase {
   color: var(--foreground);
-  margin-bottom: 6px;
-}
-.auth-mobile-brand .auth-brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--brand);
-}
-.auth-mobile-brand svg { color: var(--primary); }
-
-.auth-heading { margin: 42px 0 28px; }
-.auth-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 14px;
-  font-family: var(--font-jetbrains), monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.auth-eyebrow::before {
-  content: "";
-  width: 20px;
-  height: 1px;
-  background: var(--border-strong);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-.auth-heading h1 {
-  margin: 0;
-  color: var(--foreground);
-  font-family: var(--font-instrument-serif), "Instrument Serif", Georgia, serif;
-  font-size: clamp(32px, 4vw, 40px);
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: -0.02em;
+.auth-card button[type="submit"] {
+  min-height: 2.75rem;
 }
 
-.auth-login-form .password-toggle { font-family: inherit; }
-
-
-.auth-heading-desc {
-  max-width: 340px;
-  margin: 14px auto 0;
-  color: var(--foreground-muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.auth-form-card {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-  box-shadow: none;
-}
-
-/* Inputs inside the auth panel follow the shared hairline + brand-focus recipe. */
-.auth-form-panel input,
-.auth-form-panel select,
-.auth-form-panel textarea {
-  border-color: var(--border-strong);
-  background: var(--background);
-  box-shadow: none;
-}
-.auth-form-panel input:focus,
-.auth-form-panel select:focus,
-.auth-form-panel textarea:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--brand) 22%, transparent);
-}
-
-.auth-form-panel button[type="submit"] {
-  box-shadow: none;
-}
-
-.auth-footer {
-  margin-top: 30px;
-  color: var(--foreground-muted);
-  font-size: 13px;
-  text-align: center;
-}
 .auth-link {
   color: var(--primary);
   font-weight: 600;
   text-decoration: none;
 }
 .auth-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-
-/* Divider */
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.auth-divider::before,
-.auth-divider::after {
-  height: 1px;
-  flex: 1;
-  background: var(--border);
-  content: "";
-}
-.auth-divider-wrap { margin-top: 28px; }
-.auth-divider-wrap .auth-divider + * { margin-top: 16px; }
 
 /* Password field */
 /* Show/Hide sits in the field's `trailing` slot, which anchors it to the input
@@ -1336,31 +1117,8 @@ body {
   font-size: 12px;
 }
 
-/* Section divider in forms */
-.auth-section-title {
-  margin: 0 0 16px;
-  font-family: var(--font-jetbrains), monospace;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--foreground-muted);
-}
-
-@media (min-width: 1024px) {
-  .auth-frame { grid-template-columns: minmax(0, 1fr) minmax(440px, 1fr); }
-  .auth-brand-panel { display: flex; }
-  .auth-form-panel { padding: 48px clamp(48px, 7vw, 96px); }
-  .auth-mobile-brand { display: none; }
-  .auth-heading { margin-top: 0; }
-}
-
-@media (max-width: 1023px) {
-  .auth-frame { min-height: 100dvh; }
-  .auth-form-panel { border-left: 0; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .auth-form-card:not(.auth-login-form) { animation: auth-enter 380ms ease-out both; }
+  .auth-form-card { animation: auth-enter 380ms ease-out both; }
   .auth-step-panel { animation: auth-step-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   @keyframes auth-enter {
     from { opacity: 0; transform: translateY(10px); }
@@ -1373,152 +1131,16 @@ body {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   AUTH — split layout: textured brand panel left, centred form right.
-   (Overrides the earlier ribbon panel rules above.)
+   PUBLIC SITE — follows the same theme tokens as the workspace.
    ───────────────────────────────────────────────────────────────────────── */
-.auth-brand-panel {
-  background: #050505;
-  color: #f4f4f5;
-  border-right: 1px solid rgb(255 255 255 / 0.08);
+.public-site {
+  --landing-accent: var(--brand);
 }
-.auth-brand-panel::after { display: none; }
-.auth-mesh,
-.auth-mesh-tint {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-size: 7px 7px;
+.public-site :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
 }
-/* Fine dot grids: green fading in from the top-left, amber from the bottom-right. */
-.auth-mesh {
-  background-image: radial-gradient(circle at 1.5px 1.5px, #10b981 1.3px, transparent 1.8px);
-  -webkit-mask-image: radial-gradient(80% 65% at 0% 0%, #000 10%, transparent 75%);
-          mask-image: radial-gradient(80% 65% at 0% 0%, #000 10%, transparent 75%);
-}
-.auth-mesh-tint {
-  background-image: radial-gradient(circle at 1.5px 1.5px, #f97316 1.3px, transparent 1.8px);
-  -webkit-mask-image: radial-gradient(85% 70% at 100% 100%, #000 10%, transparent 75%);
-          mask-image: radial-gradient(85% 70% at 100% 100%, #000 10%, transparent 75%);
-}
-.auth-brand-center {
-  margin: auto;
-  display: flex;
-  max-width: 340px;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  text-align: center;
-}
-.auth-brand-center .auth-brand-mark { width: 52px; height: 52px; color: #34d399; }
-.auth-brand-center p {
-  margin: 0;
-  font-size: clamp(26px, 2.4vw, 32px);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: #fafafa;
-}
-.auth-brand-panel-inner { justify-content: center; }
-
-.auth-home {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 40px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--foreground);
-  text-decoration: none;
-}
-.auth-home:hover { opacity: 0.75; }
-.auth-form-panel-inner > .auth-home { align-self: flex-start; }
-.auth-form-panel { justify-content: flex-start; }
-.auth-form-panel-inner { margin: 0 auto; padding-top: 4px; }
-@media (min-width: 1024px) {
-  .auth-form-panel { padding-top: 44px; }
-  .auth-form-panel-inner { margin: 0 auto auto; }
-  .auth-form-panel-inner .auth-heading { margin-top: 6vh; }
-}
-
-.auth-heading { text-align: center; }
-.auth-heading h1 {
-  font-family: var(--font-sans);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-.auth-eyebrow { justify-content: center; }
-.auth-heading-desc { margin-top: 10px; font-size: 14px; }
-.auth-mobile-brand { justify-content: center; margin-bottom: 0; }
-.auth-mobile-brand .auth-brand-mark { width: 30px; height: 30px; color: var(--brand); }
-
-/* Neon-style fields: square-ish hairline inputs, label above. */
-.auth-form-panel input,
-.auth-form-panel select,
-.auth-form-panel textarea { border-radius: 6px; }
-
-/* ─────────────────────────────────────────────────────────────────────────
-   LANDING — always dark (see PublicShell `dark`), pure black canvas.
-   ───────────────────────────────────────────────────────────────────────── */
-html:has(.landing), body:has(.landing) { background: #000; }
-.landing {
-  --background: #000;
-  --border: rgb(255 255 255 / 0.12);
-  --landing-accent: #34d399;
-  --landing-accent-soft: #c7f2dd;
-  --landing-panel: #0a0a0a;
-}
-.landing-announce {
-  background:
-    linear-gradient(90deg, rgb(52 211 153 / 0.18), rgb(56 189 248 / 0.12) 45%, rgb(251 146 60 / 0.16)),
-    #050505;
-  border-bottom: 1px solid var(--border);
-}
-.landing-bars {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%),
-    linear-gradient(to right, transparent 0%, #000 35%);
-  -webkit-mask-composite: source-in;
-          mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%),
-    linear-gradient(to right, transparent 0%, #000 35%);
-          mask-composite: intersect;
-}
-.landing-bar {
-  position: absolute;
-  opacity: var(--bar-opacity, 0.6);
-  border-radius: 1px;
-  filter: drop-shadow(0 0 6px rgb(52 211 153 / 0.35));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .landing-bar { animation: landing-flicker 5s ease-in-out infinite; }
-  @keyframes landing-flicker {
-    0%, 100% { opacity: calc(var(--bar-opacity, 0.6) * 0.25); transform: translateY(0); }
-    50% { opacity: var(--bar-opacity, 0.6); transform: translateY(-14px); }
-  }
-}
-.landing-columns::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-  background-size: 56px 100%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
-          mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
-}
-.landing-columns { isolation: isolate; }
-.landing-band {
-  display: inline;
-  padding: 0.04em 0.3em;
-  background: rgb(16 185 129 / 0.16);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-.landing-glow {
-  background:
-    radial-gradient(50% 80% at 85% 100%, rgb(52 211 153 / 0.16), transparent 70%),
-    radial-gradient(40% 60% at 10% 120%, rgb(251 146 60 / 0.12), transparent 70%);
-}
+.public-site .font-display { font-family: var(--font-sans); font-weight: 500; }
 
 /* Let the inbox use the available workspace without changing other pages. */
 html:has(.inbox-workspace) { overflow: hidden; }
@@ -1535,3 +1157,6 @@ main:has(.inbox-workspace) { max-width: none; padding-bottom: 0; }
 .legal-prose li { margin: 0.25rem 0; }
 .legal-prose strong { color: var(--foreground); font-weight: 600; }
 .legal-prose a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Composer actions keep their pill geometry in every theme. */
+.helix .assistant-composer button { border-radius: 9999px; }

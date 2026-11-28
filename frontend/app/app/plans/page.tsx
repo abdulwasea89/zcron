@@ -411,7 +411,7 @@ export default function PlansPage() {
         open={!!viewing}
         onOpenChange={(open) => { if (!open) setViewing(null); }}
       >
-        <SheetContent className="[--sheet-max-w:520px]">
+        <SheetContent className="record-sheet">
           {viewing && (
             <PlanView
               key={viewing.id}
@@ -570,7 +570,7 @@ export default function PlansPage() {
                   </td>
 
                   <td className={`${TD} ${CELL_LAST} py-2.5 text-right`} onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
+                    <div className="flex justify-end">
                       <RowMenu
                         actions={[
                           ...(p.status !== "archived"
@@ -976,73 +976,68 @@ function PlanView({
 
   const statusLabel = planStatusLabel(plan.status);
 
+  const price = `${money(plan.price, plan.currency)}`;
   return (
     <>
-      <SheetHeader className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <SheetTitle className="text-[17px]">{plan.name}</SheetTitle>
-          <SheetDescription>
-            {titleCase(plan.offer_kind ?? "membership")} offer · {statusLabel}
-          </SheetDescription>
-          {plan.featured && (
-            <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-warning">
-              <StarIcon /> Featured
-            </span>
-          )}
-        </div>
-        <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            aria-label="Ask the assistant about this plan"
-            title="Ask AI about this plan"
-            onClick={onAskAi}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-brand focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
-          >
-            <SparkleIcon className="h-4 w-4" />
+      {/* Record header: close, breadcrumb, actions. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-3">
+        <SheetClose asChild>
+          <button type="button" aria-label="Close" className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+            <CloseIcon />
           </button>
-          <SheetClose asChild>
-            <button
-              type="button"
-              aria-label="Close"
-              className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
-            >
-              <CloseIcon />
-            </button>
-          </SheetClose>
-        </div>
-      </SheetHeader>
+        </SheetClose>
+        <SheetTitle className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-normal">
+          <span className="text-muted-foreground">Plans</span>
+          <span className="text-muted-foreground/60">/</span>
+          <span className="truncate font-medium text-foreground">{plan.name}</span>
+        </SheetTitle>
+        <SheetDescription className="sr-only">{titleCase(plan.offer_kind ?? "membership")} offer · {statusLabel}</SheetDescription>
+      </div>
 
-      <SheetBody className="space-y-6">
-        <PlanFields plan={plan} />
-
-        <div className="border-t border-foreground/[0.08] pt-5">
-          <div className="mb-2 flex items-center gap-1.5 text-muted-foreground">
-            <SparkleIcon />
-            <span className="text-[12px] font-medium">Plan summary</span>
+      <div className="grid min-h-0 flex-1 md:grid-cols-[340px_minmax(0,1fr)]">
+        {/* Left: the plan itself. */}
+        <aside className="min-h-0 overflow-y-auto overscroll-contain border-[var(--border)] md:border-r">
+          <div className="px-6 pb-5 pt-6">
+            <div className="sheet-modal-tile size-14 text-xl" aria-hidden="true">{plan.name.slice(0, 1).toUpperCase()}</div>
+            <h2 className="mt-4 truncate text-[18px] font-medium text-foreground">{plan.name}</h2>
+            <p className="mt-0.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+              {titleCase(plan.offer_kind ?? "membership")} · {statusLabel}
+              {plan.featured && <span className="inline-flex items-center gap-1 text-[12px] font-medium text-warning"><StarIcon /> Featured</span>}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={onEdit}>Edit plan</Button>
+              <Button type="button" variant="secondary" onClick={onAskAi}><SparkleIcon className="h-4 w-4" />Ask AI</Button>
+            </div>
           </div>
-          {loadingSummary ? (
-            <div>
+          <div className="border-t border-[var(--border)] px-6 py-4">
+            <p className="mb-1 text-[13px] font-medium text-foreground">Details</p>
+            <PlanFields plan={plan} />
+          </div>
+        </aside>
+
+        {/* Right: overview and summary. */}
+        <section className="min-h-0 overflow-y-auto overscroll-contain p-5">
+          <p className="mb-3 text-[13px] font-medium text-foreground">Overview</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="record-card"><p>Price</p><strong>{price}</strong><span>{planCadence(plan.billing_type, plan.cycle_length, plan.cycle_unit) || titleCase(plan.billing_type)}</span></div>
+            <div className="record-card"><p>Status</p><strong>{statusLabel}</strong><span>{titleCase(plan.visibility)} · {plan.featured ? "Featured" : "Not featured"}</span></div>
+          </div>
+          <div className="record-card mt-3">
+            <div className="mb-2 flex items-center gap-1.5"><SparkleIcon /><p>Plan summary</p></div>
+            {loadingSummary ? (
               <div className="space-y-2" aria-hidden>
                 <span className="block h-3 w-full animate-pulse rounded bg-foreground/[0.06]" />
                 <span className="block h-3 w-[92%] animate-pulse rounded bg-foreground/[0.06]" />
                 <span className="block h-3 w-[68%] animate-pulse rounded bg-foreground/[0.06]" />
               </div>
-              <p className="mt-2 text-[11px] text-muted-foreground">Writing summary…</p>
-            </div>
-          ) : summaryError ? (
-            <p className="text-[13px] text-muted-foreground">{summaryError}</p>
-          ) : (
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">{summary}</p>
-          )}
-        </div>
-      </SheetBody>
-
-      <SheetFooter>
-        <SheetClose asChild>
-          <Button type="button" variant="secondary">Close</Button>
-        </SheetClose>
-        <Button type="button" onClick={onEdit}>Edit plan</Button>
-      </SheetFooter>
+            ) : summaryError ? (
+              <span>{summaryError}</span>
+            ) : (
+              <p className="whitespace-pre-wrap text-[13px] leading-relaxed !text-foreground/90">{summary}</p>
+            )}
+          </div>
+        </section>
+      </div>
     </>
   );
 }

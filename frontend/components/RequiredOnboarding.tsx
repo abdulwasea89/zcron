@@ -13,6 +13,7 @@ type OnboardingDefaults = {
   education?: string | null; address?: string | null; city?: string | null;
   date_of_birth?: string | null; gender?: string | null; emergency_contact?: string | null;
   venue?: string; industry?: string; country?: string; timezone?: string; currency?: string;
+  tier?: string | null;
 };
 
 const tiers = [
@@ -68,7 +69,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
   const [country, setCountry] = useState(initial.country ?? "US");
   const [timezone, setTimezone] = useState(initial.timezone ?? "UTC");
   const [currency, setCurrency] = useState(initial.currency ?? "USD");
-  const [tier, setTier] = useState<(typeof tiers)[number]["id"]>("pro");
+  const [tier, setTier] = useState<(typeof tiers)[number]["id"]>(initial.tier === "starter" ? "starter" : "pro");
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -298,7 +299,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
                     </button>)}
                   </div>
                   <div className="mt-5 border-t border-border pt-4">
-                    <p className="text-xs leading-5 text-muted-foreground">Stripe collects and stores card details. Acron never receives your full card number. You’ll review the recurring amount on Stripe’s secure checkout page.</p>
+                    <p className="text-xs leading-5 text-muted-foreground">Stripe collects and stores card details. Zcron never receives your full card number. You’ll review the recurring amount on Stripe’s secure checkout page.</p>
                   </div>
                 </div>
               )}

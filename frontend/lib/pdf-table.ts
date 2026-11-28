@@ -21,7 +21,15 @@ export type PdfTableOptions = {
   /** Summary lines printed under the table on the last page. */
   footnotes?: string[];
   filename: string;
+  /** Gym name for the letterhead; defaults to the workspace on screen. */
+  organization?: string;
 };
+
+/** The workspace name the app layout publishes on its frame. */
+function currentOrganization(): string {
+  if (typeof document === "undefined") return "";
+  return document.querySelector<HTMLElement>("[data-org-name]")?.dataset.orgName ?? "";
+}
 
 const PAGE_W = 842;
 const PAGE_H = 595;
@@ -84,7 +92,8 @@ function fit(text: string, max: number, size: number, bold = false): string {
   return `${cut}…`;
 }
 
-export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [], filename }: PdfTableOptions): void {
+export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [], filename, organization }: PdfTableOptions): void {
+  const org = normalise(organization ?? currentOrganization());
   const usable = PAGE_W - MARGIN * 2;
   const pad = 6;
   const totalWeight = columns.reduce((sum, c) => sum + (c.weight ?? 1), 0);
@@ -93,7 +102,8 @@ export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [
   const cells = rows.map((row) => columns.map((_, i) => normalise(row[i])));
 
   const headerTop = PAGE_H - MARGIN;
-  const firstTableTop = headerTop - (subtitle ? 58 : 44);
+  // Letterhead band (brand + gym), then the title block, then the table.
+  const firstTableTop = headerTop - 34 - (subtitle ? 62 : 48);
   const otherTableTop = headerTop - 20;
   const bottom = MARGIN + 24;
   const rowsOnFirst = Math.max(1, Math.floor((firstTableTop - ROW_H - bottom) / ROW_H));
@@ -104,7 +114,8 @@ export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [
   const lastUsed = (pages.length === 1 ? firstTableTop : otherTableTop) - ROW_H * (pages[pages.length - 1].length + 1);
   if (footRows && lastUsed - footRows * 13 - 10 < bottom) pages.push([]);
 
-  const generated = new Date().toLocaleString();
+  const now = new Date();
+  const generated = `${now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} at ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
   const streams = pages.map((pageRows, p) => {
     const ops: string[] = [];
     const text = (x: number, y: number, s: string, size: number, bold = false, gray = 0.1) =>
@@ -112,19 +123,35 @@ export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [
     const line = (x1: number, y1: number, x2: number, y2: number, gray: number, width = 0.5) =>
       ops.push(`${gray} G ${width} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
 
+    const fill = (x: number, y: number, w: number, h: number, gray: number) =>
+      ops.push(`${gray} g ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
+
     let top: number;
     if (p === 0) {
-      text(MARGIN, headerTop - 14, fit(normalise(title), usable, 16, true), 16, true);
-      if (subtitle) text(MARGIN, headerTop - 30, fit(normalise(subtitle), usable, 9), 9, false, 0.45);
-      // Violet accent rule under the title block.
-      ops.push(`0.545 0.361 0.965 RG 1.5 w ${MARGIN} ${firstTableTop + 10} m ${MARGIN + 48} ${firstTableTop + 10} l S`);
+      // Letterhead: the Z mark and wordmark on the left, the gym on the right.
+      const markY = headerTop - 18;
+      fill(MARGIN, markY, 18, 18, 0.07);
+      ops.push(`1 G 1.6 w ${MARGIN + 4.5} ${markY + 11} m ${MARGIN + 4.5} ${markY + 13.5} l ${MARGIN + 13.5} ${markY + 13.5} l ${MARGIN + 4.5} ${markY + 4.5} l ${MARGIN + 13.5} ${markY + 4.5} l ${MARGIN + 13.5} ${markY + 7} l S`);
+      text(MARGIN + 25, markY + 5, "ZCRON", 10, true, 0.07);
+      if (org) {
+        const o = fit(org, usable / 2, 10, true);
+        text(PAGE_W - MARGIN - textWidth(o, 10, true), markY + 5, o, 10, true, 0.07);
+      }
+      line(MARGIN, headerTop - 28, PAGE_W - MARGIN, headerTop - 28, 0.85, 0.5);
+
+      const t0 = headerTop - 34;
+      text(MARGIN, t0 - 20, fit(normalise(title), usable, 18, true), 18, true, 0.07);
+      if (subtitle) text(MARGIN, t0 - 36, fit(normalise(subtitle), usable, 9.5), 9.5, false, 0.4);
+      const meta = `Generated ${generated}  ·  ${cells.length} ${cells.length === 1 ? "row" : "rows"}`;
+      text(MARGIN, t0 - (subtitle ? 50 : 36), meta, 8, false, 0.5);
       top = firstTableTop;
     } else {
       text(MARGIN, headerTop - 8, fit(normalise(title), usable / 2, 9, true), 9, true, 0.45);
       top = otherTableTop;
     }
 
-    // Column header.
+    // Column header on a light band.
+    fill(MARGIN, top - ROW_H, usable, ROW_H, 0.95);
     columns.forEach((c, i) => {
       const label = fit(c.label.toUpperCase(), widths[i] - pad * 2, HEAD_SIZE, true);
       const x = c.align === "right" ? xs[i] + widths[i] - pad - textWidth(label, HEAD_SIZE, true) : xs[i] + pad;
@@ -133,6 +160,7 @@ export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [
     line(MARGIN, top - ROW_H, PAGE_W - MARGIN, top - ROW_H, 0.6, 0.75);
 
     pageRows.forEach((row, r) => {
+      if (r % 2 === 1) fill(MARGIN, top - ROW_H * (r + 2), usable, ROW_H, 0.985);
       const baseline = top - ROW_H * (r + 1) - 12;
       row.forEach((value, i) => {
         const s = fit(value, widths[i] - pad * 2, BODY_SIZE);
@@ -152,7 +180,7 @@ export function downloadTablePdf({ title, subtitle, columns, rows, footnotes = [
       }
     }
 
-    text(MARGIN, MARGIN, `Generated ${generated} · Acron`, 7, false, 0.55);
+    text(MARGIN, MARGIN, `${org ? `${org} · ` : ""}Exported from Zcron · ${generated}`, 7, false, 0.55);
     const pageLabel = `Page ${p + 1} of ${pages.length}`;
     text(PAGE_W - MARGIN - textWidth(pageLabel, 7), MARGIN, pageLabel, 7, false, 0.55);
     return ops.join("\n");

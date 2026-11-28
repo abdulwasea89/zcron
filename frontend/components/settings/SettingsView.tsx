@@ -29,6 +29,9 @@ interface Baseline {
   invoice: InvoiceSettings | null;
   account: AccountFieldsValue;
   dailyBriefEmail: boolean;
+  dailyBriefTime: number;
+  dailyBriefDays: number;
+  dailyBriefInterval: number;
 }
 
 /** Row labels per section, so the rail search can match the things inside. */
@@ -39,6 +42,7 @@ const SECTION_KEYWORDS: Record<string, string[]> = {
     "subscription", "member", "mfa", "created",
   ],
   preferences: ["theme", "connection", "enrollment", "daily brief", "email"],
+  reports: ["report", "schedule", "email", "pdf", "interval"],
   beta: ["beta", "inbox", "onboarding", "retention", "campaigns", "channels", "webhook", "lead", "follow", "sms", "whatsapp", "email", "communications"],
   invoice: ["legal", "tax", "vat", "address", "payment terms"],
   payments: ["stripe", "connect", "payments"],
@@ -97,6 +101,9 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
   const [invoice, setInvoice] = useState<InvoiceSettings | null>(null);
   const [account, setAccount] = useState<AccountFieldsValue>(emptyAccountFields);
   const [dailyBriefEmail, setDailyBriefEmail] = useState(false);
+  const [dailyBriefTime, setDailyBriefTime] = useState(540);
+  const [dailyBriefDays, setDailyBriefDays] = useState(127);
+  const [dailyBriefInterval, setDailyBriefInterval] = useState(0);
   // The values as last loaded, to detect unsaved changes and to discard.
   const [baseline, setBaseline] = useState<Baseline | null>(null);
 
@@ -115,7 +122,12 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
         .get<HeadlineMetrics>("/analytics/headline")
         .catch(() => null);
       setMetrics(m);
-      const p = await api.get<ProfileOut>("/auth/me/profile").catch(() => null);
+      const p = await api.get<ProfileOut>("/auth/me/profile");
+      if ((identity.role === "owner" || identity.role === "manager") &&
+          (typeof p.daily_brief_email !== "boolean" || typeof p.daily_brief_time !== "number" ||
+           typeof p.daily_brief_days !== "number" || typeof p.daily_brief_interval !== "number")) {
+        throw new Error("The backend does not support report schedules yet. Update and restart the backend, then apply the database migrations.");
+      }
       setProfile(p);
       const briefEmail = p?.daily_brief_email ?? false;
       const inv = o.industry === "office"
@@ -138,6 +150,9 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
       setInvoice(inv);
       setAccount(acc);
       setDailyBriefEmail(briefEmail);
+      setDailyBriefTime(p?.daily_brief_time ?? 540);
+      setDailyBriefDays(p?.daily_brief_days ?? 127);
+      setDailyBriefInterval(p?.daily_brief_interval ?? 0);
       setBaseline({
         name: o.name,
         enrollment: o.enrollment_mode,
@@ -145,9 +160,14 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
         invoice: inv,
         account: acc,
         dailyBriefEmail: briefEmail,
+        dailyBriefTime: p?.daily_brief_time ?? 540,
+        dailyBriefDays: p?.daily_brief_days ?? 127,
+        dailyBriefInterval: p?.daily_brief_interval ?? 0,
       });
+      return true;
     } catch (e) {
       setError((e as ApiError).message);
+      return false;
     }
   }
 
@@ -161,6 +181,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
     if (!org) return;
     const valid = [
       "account", "organization", "preferences", "beta", "billing", "sessions", "security", "audit",
+      ...(role === "owner" || role === "manager" ? ["reports"] : []),
       ...(role === "owner" || role === "manager" ? ["privacy"] : []),
       ...(invoice ? ["invoice"] : []),
       ...(org.industry !== "office" ? ["payments"] : []),
@@ -177,8 +198,11 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
       JSON.stringify(invoice) !== JSON.stringify(baseline.invoice) ||
       JSON.stringify(account) !== JSON.stringify(baseline.account)
       || dailyBriefEmail !== baseline.dailyBriefEmail
+      || dailyBriefTime !== baseline.dailyBriefTime
+      || dailyBriefDays !== baseline.dailyBriefDays
+      || dailyBriefInterval !== baseline.dailyBriefInterval
     );
-  }, [baseline, name, enrollment, gymStatus, invoice, account, dailyBriefEmail]);
+  }, [baseline, name, enrollment, gymStatus, invoice, account, dailyBriefEmail, dailyBriefTime, dailyBriefDays, dailyBriefInterval]);
 
   async function saveAll() {
     if (!org || !baseline) return;
@@ -233,16 +257,23 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
         }),
       );
     }
-    if (dailyBriefEmail !== baseline.dailyBriefEmail) {
-      await attempt("Daily brief email", () =>
-        api.patch("/auth/me/profile", { daily_brief_email: dailyBriefEmail }),
-      );
+    if (dailyBriefEmail !== baseline.dailyBriefEmail || dailyBriefTime !== baseline.dailyBriefTime || dailyBriefDays !== baseline.dailyBriefDays || dailyBriefInterval !== baseline.dailyBriefInterval) {
+      await attempt("AI report schedule", async () => {
+        const saved = await api.patch<ProfileOut>("/auth/me/profile", { daily_brief_email: dailyBriefEmail, daily_brief_time: dailyBriefTime, daily_brief_days: dailyBriefDays, daily_brief_interval: dailyBriefInterval });
+        if (saved.daily_brief_email !== dailyBriefEmail || saved.daily_brief_time !== dailyBriefTime || saved.daily_brief_days !== dailyBriefDays || saved.daily_brief_interval !== dailyBriefInterval) {
+          throw new Error("The server did not save the report schedule. Make sure the backend is updated and its database migrations have run.");
+        }
+      });
     }
 
-    await load();
+    if (failures.length) {
+      setSaving(false);
+      setError(failures.join(" · "));
+      return;
+    }
+    const loaded = await load();
     setSaving(false);
-    if (failures.length) setError(failures.join(" · "));
-    else setNotice("Settings saved.");
+    if (loaded) setNotice("Settings saved.");
   }
 
   function discard() {
@@ -253,6 +284,9 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
     setInvoice(baseline.invoice);
     setAccount(baseline.account);
     setDailyBriefEmail(baseline.dailyBriefEmail);
+    setDailyBriefTime(baseline.dailyBriefTime);
+    setDailyBriefDays(baseline.dailyBriefDays);
+    setDailyBriefInterval(baseline.dailyBriefInterval);
     setError("");
     setNotice("");
   }
@@ -299,7 +333,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
             { id: "organization", label: "Organization", icon: NAV_ICON.building },
           ],
         },
-        { label: "Preferences", items: [{ id: "preferences", label: "Preferences", icon: NAV_ICON.sliders }] },
+        { label: "Preferences", items: [{ id: "preferences", label: "Preferences", icon: NAV_ICON.sliders }, ...(role === "owner" || role === "manager" ? [{ id: "reports", label: "AI reports", icon: NAV_ICON.doc }] : [])] },
         { label: "Beta", items: [{ id: "beta", label: "Beta tools", icon: NAV_ICON.flask }] },
         {
           label: "Billing",
@@ -359,7 +393,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
             )}
             {visibleGroups.map((g) => (
               <div key={g.label} className="mb-3">
-                <p className="px-2 pb-1 text-[10px] font-medium text-muted-foreground">{g.label}</p>
+                <p className="px-2 pb-1 pt-2 text-[12px] font-medium text-muted-foreground">{g.label}</p>
                 <div className="space-y-0.5">
                   {g.items.map((item) => {
                     const isActive = active === item.id;
@@ -369,13 +403,13 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
                         type="button"
                         onClick={() => selectTab(item.id)}
                         aria-current={isActive ? "page" : undefined}
-                        className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors ${
+                        className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors ${
                           isActive
-                            ? "bg-violet-soft font-medium text-foreground"
+                            ? "bg-foreground/[0.07] font-medium text-foreground"
                             : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                         }`}
                       >
-                        <svg className={`h-4 w-4 shrink-0 ${isActive ? "text-violet" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className={`h-4 w-4 shrink-0 ${isActive ? "text-foreground" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d={item.icon} />
                         </svg>
                         <span className="flex-1 truncate">{item.label}</span>
@@ -389,8 +423,8 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
           </nav>
 
           {/* The active page. */}
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="settings-content min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2">
             <Section id="organization" title="Organization" description="Manage your workspace's identity and billing" hidden={active !== "organization"}>
               <Row label="Name" description="Your organization's display name">
                 <Input size="sm" value={name} onChange={(e) => setName(e.target.value)} placeholder={org.name} />
@@ -450,26 +484,13 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
               </Row>
             </Section>
 
-            <Section id="preferences" title="Preferences" description="Choose how Acron looks and behaves on this device" hidden={active !== "preferences"}>
-              <Row label="Theme" description="How Acron looks on this device">
+            <Section id="preferences" title="Preferences" description="Choose how Zcron looks and behaves on this device" hidden={active !== "preferences"}>
+              <Row label="Theme" description="How Zcron looks on this device">
                 <ThemePicker />
               </Row>
               <Row label="Connection" description="Live data sync status">
                 <ReadValue><LiveIndicator /></ReadValue>
               </Row>
-              {(role === "owner" || role === "manager") && (
-                <Row label="Daily owner brief" description="Email me a copy of the daily brief alongside the in-app notification">
-                  <div className="sm:text-right">
-                    <input
-                      aria-label="Email me the daily owner brief"
-                      type="checkbox"
-                      checked={dailyBriefEmail}
-                      onChange={(event) => setDailyBriefEmail(event.target.checked)}
-                      className="size-4 accent-brand"
-                    />
-                  </div>
-                </Row>
-              )}
               <Row
                 label="Enrollment mode"
                 description="Controls how new members can join your organization"
@@ -481,6 +502,40 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
                 </Select>
               </Row>
             </Section>
+
+            {(role === "owner" || role === "manager") && <Section id="reports" title="AI reports" description="Schedule a PDF briefing for your workspace" hidden={active !== "reports"}>
+              <Row label="Email reports" description={`Send to ${profile?.email ?? "your verified account email"}`}>
+                  <div className="sm:text-right">
+                    <input
+                      aria-label="Email me the daily owner brief"
+                      type="checkbox"
+                      checked={dailyBriefEmail}
+                      onChange={(event) => setDailyBriefEmail(event.target.checked)}
+                      className="size-4 accent-brand"
+                    />
+                  </div>
+                </Row>
+              <Row label="Included in the report" description={`AI summary of headline metrics, revenue and pending receipts${role === "owner" ? ", plus recent payroll runs" : ""}`}>
+                <ReadValue>PDF attachment</ReadValue>
+              </Row>
+              {dailyBriefEmail && <>
+                <Row label="Start time" description={`Workspace timezone: ${org.timezone}`}>
+                  <input type="time" aria-label="Report start time" className="field" value={`${String(Math.floor(dailyBriefTime / 60)).padStart(2, "0")}:${String(dailyBriefTime % 60).padStart(2, "0")}`} onChange={(event) => { const [hours, minutes] = event.target.value.split(":").map(Number); if (event.target.value) setDailyBriefTime(hours * 60 + minutes); }} />
+                </Row>
+                <Row label="Repeat" description="Repeats from the start time until the end of each selected day. Each report uses AI and email delivery.">
+                  <div><div className="flex items-center gap-2">
+                    <Select aria-label="Report frequency" size="sm" value={dailyBriefInterval === 0 ? "daily" : "repeat"} onChange={(event) => setDailyBriefInterval(event.target.value === "daily" ? 0 : 40)}><option value="daily">Once per selected day</option><option value="repeat">Every</option></Select>
+                    {dailyBriefInterval > 0 && <input aria-label="Repeat interval in minutes" type="number" min={1} max={1440} value={dailyBriefInterval} onFocus={(event) => event.target.select()} onChange={(event) => { if (event.target.value) setDailyBriefInterval(Number(event.target.value)); }} className="field w-24" />}
+                    {dailyBriefInterval > 0 && <span className="text-xs text-muted-foreground">minutes</span>}
+                  </div>{dailyBriefInterval > 0 && (dailyBriefInterval > 1440 || !Number.isInteger(dailyBriefInterval)) && <p role="alert" className="mt-2 text-xs text-danger">Enter a whole number from 1 to 1440 minutes.</p>}</div>
+                </Row>
+                <Row label="Report days" description="Choose at least one day">
+                  <div className="flex flex-wrap gap-2">
+                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => <label key={day} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!(dailyBriefDays & (1 << i))} disabled={dailyBriefDays === 1 << i} onChange={() => setDailyBriefDays((days) => days ^ (1 << i))} />{day}</label>)}
+                  </div>
+                </Row>
+              </>}
+            </Section>}
 
             <Section id="beta" title="Beta tools" description="Built, but not published yet. These switch on for workspaces when they ship." hidden={active !== "beta"}>
               {[...BETA_FEATURES.map((f) => ({ key: f.href, label: f.label, description: f.description })),
@@ -568,7 +623,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
             </div>
 
             {/* One global Save for every staged edit. */}
-            <div className="mt-6 flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+            <div className="mt-4 flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] py-4 pr-2">
               <p className="text-[12px] text-muted-foreground">
                 {dirty ? "You have unsaved changes." : "All changes saved."}
               </p>
@@ -576,7 +631,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
                 <Button variant="secondary" onClick={discard} disabled={!dirty || saving}>
                   Discard
                 </Button>
-                <Button onClick={saveAll} loading={saving} disabled={!dirty}>
+                <Button onClick={saveAll} loading={saving} disabled={!dirty || (dailyBriefInterval > 0 && (dailyBriefInterval > 1440 || !Number.isInteger(dailyBriefInterval)))}>
                   Save changes
                 </Button>
               </div>
@@ -672,16 +727,16 @@ function SessionsSection() {
   }
 
   if (sessions === null) {
-    return <p className="py-3 text-sm text-muted-foreground">Loading…</p>;
+    return <p className="px-4 py-4 text-sm text-muted-foreground">Loading…</p>;
   }
   if (sessions.length === 0) {
-    return <p className="py-3 text-sm text-muted-foreground">No active sessions.</p>;
+    return <p className="px-4 py-4 text-sm text-muted-foreground">No active sessions.</p>;
   }
   return (
-    <div>
+    <div className="px-4">
       {error && <p className="py-2 text-[12px] text-[var(--danger)]">{error}</p>}
       {sessions.map((s) => (
-        <div key={s.id} className="flex items-center justify-between gap-4 py-3">
+        <div key={s.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] py-4 last:border-b-0">
           <div className="min-w-0">
             <p className="truncate text-sm text-foreground">
               {s.device_type || s.os || "Unknown device"}

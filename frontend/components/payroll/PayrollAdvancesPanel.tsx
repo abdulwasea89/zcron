@@ -54,7 +54,7 @@ export function PayrollAdvancesPanel({
           <h2 id="advances-pending" className="text-sm font-semibold">Waiting for review</h2>
           <span className={`rounded-full px-2 py-px text-[11px] font-medium ${pending.length ? "bg-warning-bg text-warning" : "bg-foreground/[0.06] text-muted-foreground"}`}>{pending.length}</span>
         </div>
-        <p className="-mt-1 mb-3 text-xs text-muted-foreground">Approving sets the repayment per payroll run. Pay the advance outside Acron; later payroll drafts deduct it automatically.</p>
+        <p className="-mt-1 mb-3 text-xs text-muted-foreground">Approving sets the repayment per payroll run. Pay the advance outside Zcron; later payroll drafts deduct it automatically.</p>
         {pending.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">No requests are waiting.</p>
         ) : (

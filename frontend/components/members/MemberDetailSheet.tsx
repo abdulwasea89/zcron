@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { CalendarDays, CreditCard, Layers, Phone, QrCode, Repeat, Tag, Ticket, UserCog, Users, Wallet, CircleDot, Mail, X } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -49,7 +50,7 @@ function roleBadge(role: string) {
     case "trainer":
       return <Badge tone="info">Trainer</Badge>;
     case "front_desk":
-      return <Badge tone="neutral">Front Desk</Badge>;
+      return <Badge tone="neutral">Front desk</Badge>;
     default:
       return null;
   }
@@ -93,32 +94,7 @@ function PendingList({ items }: { items: PendingPaymentItem[] }) {
   );
 }
 
-function SheetInfoRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[minmax(110px,0.8fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-foreground/[0.07] py-3 last:border-0">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-[13px] text-foreground">{children}</dd>
-    </div>
-  );
-}
 
-function MemberDetailLink({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-[60px] min-w-0 items-center justify-between gap-3 border border-foreground/[0.1] px-3.5 py-2.5 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.025] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
-    >
-      <span className="min-w-0">
-        <span className="block truncate text-[12px] font-medium text-foreground">{title}</span>
-        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{detail}</span>
-      </span>
-      <svg className="h-4 w-4 shrink-0 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m9 18 6-6-6-6" />
-      </svg>
-    </button>
-  );
-}
 
 const METHOD_PATHS: Record<string, string> = {
   card:
@@ -177,6 +153,7 @@ export function MemberDetailSheet({
   const [visits, setVisits] = useState<AttendanceOut[] | null>(null);
   const [activity, setActivity] = useState<MemberActivityItem[] | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [tab, setTab] = useState<"overview" | "visits" | "payments" | "pending" | "activity">("overview");
   const [detailSheet, setDetailSheet] = useState<"profile" | "visits" | "pending" | "payments" | "credits" | "activity" | null>(null);
   const [credits, setCredits] = useState<MemberCreditAccount[] | null>(null);
   const [creditsError, setCreditsError] = useState("");
@@ -219,6 +196,7 @@ export function MemberDetailSheet({
       setVisits(null);
       setActivity(null);
       setDetailSheet(null);
+      setTab("overview");
       setQrOpen(false);
       setAssignOpen(false);
     });
@@ -298,6 +276,47 @@ export function MemberDetailSheet({
   ).length;
   const currency = sub?.currency ?? data?.payments?.[0]?.currency ?? "USD";
   const recentActivity = (activity ?? []).slice(0, 6);
+  const fmtDay = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+
+  const visitsTable = visits === null ? <div className="p-6"><Spinner label="Loading visits…" /></div> : visits.length === 0 ? <EmptyState title="No visits yet" hint="Member check-ins will appear here." /> : (
+    <div className="overflow-x-auto">
+      <table className={TABLE}>
+        <thead><tr className={THEAD_ROW}>
+          <th className={TH + " " + CELL_FIRST}>Date</th>
+          <th className={TH + " " + CELL}>Time</th>
+          <th className={TH + " " + CELL}>Method</th>
+          <th className={TH + " " + CELL_LAST + " text-right"}>Ago</th>
+        </tr></thead>
+        <tbody>{visits.map((visit) => <tr key={visit.id} className={TR}>
+          <td className={TD + " " + CELL_FIRST + " py-2.5 whitespace-nowrap"}>{new Date(visit.checked_in_at + "Z").toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</td>
+          <td className={TD + " " + CELL + " py-2.5 whitespace-nowrap"}>{new Date(visit.checked_in_at + "Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td>
+          <td className={TD + " " + CELL + " py-2.5"}><Badge tone="neutral" size="sm">{titleCase(visit.method)}</Badge></td>
+          <td className={TD + " " + CELL_LAST + " py-2.5 text-right text-xs text-muted-foreground"}>{ago(visit.checked_in_at)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  );
+
+  const paymentsTable = !data ? <div className="p-6"><Spinner label="Loading payments…" /></div> : data.payments.length === 0 ? <EmptyState title="No payments yet" hint="Payments will appear here once they are recorded." /> : (
+    <div className="overflow-x-auto">
+      <table className={TABLE}>
+        <thead><tr className={THEAD_ROW}>
+          <th className={TH + " " + CELL_FIRST}>Date</th>
+          <th className={TH + " " + CELL}>Method</th>
+          <th className={TH + " " + CELL + " text-right"}>Amount</th>
+          <th className={TH + " " + CELL + " text-right"}>Refunded</th>
+          <th className={TH + " " + CELL_LAST}>Status</th>
+        </tr></thead>
+        <tbody>{data.payments.map((payment) => <tr key={payment.id} className={TR}>
+          <td className={TD + " " + CELL_FIRST + " py-2.5 whitespace-nowrap"}>{fmtDay(payment.paid_at || payment.created_at)}</td>
+          <td className={TD + " " + CELL + " py-2.5"}><MethodCell method={payment.method} /></td>
+          <td className={TD + " " + CELL + " py-2.5 text-right tabular-nums"}>{money(payment.amount, payment.currency)}</td>
+          <td className={TD + " " + CELL + " py-2.5 text-right tabular-nums"}>{payment.refunded_amount > 0 ? money(payment.refunded_amount, payment.currency) : "—"}</td>
+          <td className={TD + " " + CELL_LAST + " py-2.5"}><Badge tone={statusTone(payment.status)} size="sm">{titleCase(payment.status)}</Badge></td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  );
 
   return (
     <>
@@ -312,100 +331,117 @@ export function MemberDetailSheet({
           }
         }}
       >
-        <SheetContent style={{ "--sheet-max-w": "540px" } as React.CSSProperties}>
-          <SheetHeader className="flex items-center gap-4 py-4">
-            <div className="min-w-0 flex-1">
-              <SheetTitle className="truncate text-[17px]">{name || "Member"}</SheetTitle>
-              {m && (
-                <SheetDescription className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="truncate">{m.email}</span>
-                  <span aria-hidden className="text-foreground/20">·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    {roleBadge(m.role)}
-                    <Badge tone={statusTone(m.member_status)} size="sm">{titleCase(m.member_status)}</Badge>
-                  </span>
-                </SheetDescription>
-              )}
-            </div>
+        <SheetContent className="record-sheet" style={{ "--sheet-max-w": "1080px" } as React.CSSProperties}>
+          {/* Record header: close, breadcrumb, quick actions. */}
+          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-3">
             <SheetClose asChild>
-              <button
-                type="button"
-                aria-label="Close"
-                className="shrink-0 cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 18L18 6M6 6l12 12" />
-                </svg>
+              <button type="button" aria-label="Close" className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </SheetClose>
-          </SheetHeader>
+            <SheetTitle className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal">
+              <Users className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="text-muted-foreground">Members</span>
+              <span className="text-muted-foreground/60">/</span>
+              <span className="truncate font-medium text-foreground">{name || "Member"}</span>
+            </SheetTitle>
+            <SheetDescription className="sr-only">Member record</SheetDescription>
+          </div>
 
-          <SheetBody className="space-y-5">
-            {error && <Alert>{error}</Alert>}
-            {!data && !error && <Spinner label="Loading member…" />}
+          {error && <div className="p-4"><Alert>{error}</Alert></div>}
+          {!data && !error && <div className="p-6"><Spinner label="Loading member…" /></div>}
 
-            {data && m && (
-              <>
-                {/* Key facts first, followed by a brief account summary. */}
-                <section className="border-y border-foreground/[0.08]">
-                  <dl>
-                    <SheetInfoRow label="Joined">{new Date(m.created_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</SheetInfoRow>
-                    {m.phone && <SheetInfoRow label="Phone">{m.phone}</SheetInfoRow>}
-                    {sub ? <>
-                      <SheetInfoRow label="Membership plan">{sub.plan_name}</SheetInfoRow>
-                      <SheetInfoRow label="Plan price">{money(sub.price_snapshot, sub.currency)} <span className="text-muted-foreground">/ {sub.billing_type === "one_time_pack" ? "pack" : "cycle"}</span></SheetInfoRow>
-                      <SheetInfoRow label="Plan status"><Badge tone={statusTone(sub.status)} size="sm">{titleCase(sub.status)}</Badge></SheetInfoRow>
-                      <SheetInfoRow label="Started">{new Date(sub.started_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</SheetInfoRow>
-                      {sub.current_period_end && <SheetInfoRow label="Renews / ends">{new Date(sub.current_period_end).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</SheetInfoRow>}
-                      {sub.classes_remaining != null && <SheetInfoRow label="Visit credits">{sub.classes_remaining}{sub.credits_allowance ? ` of ${sub.credits_allowance}` : " remaining"}</SheetInfoRow>}
-                      {data.family_owner && <SheetInfoRow label={data.family_owner.billing_mode === "independent" ? "Household contact" : "Family plan payer"}>{data.family_owner.name}</SheetInfoRow>}
-                    </> : <SheetInfoRow label="Membership plan"><span className="text-muted-foreground">No current plan</span></SheetInfoRow>}
-                  </dl>
-                </section>
-
-                <section className="border-b border-foreground/[0.08] pb-5">
-                  <h2 className="mb-2 text-[12px] font-medium text-muted-foreground">Account summary</h2>
-                  <p className="text-[13px] leading-relaxed text-foreground/90">
-                    {name} joined on {new Date(m.created_at).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })} and is {m.member_status.replaceAll("_", " ").toLowerCase()}
-                    {sub ? ` on the ${sub.plan_name} plan` : " without a current plan"}. The account has {visits === null ? "a visit history that is still loading" : `${visitCount} recorded ${visitCount === 1 ? "visit" : "visits"}`} and {money(collected, currency)} collected across {successfulPaymentCount} successful {successfulPaymentCount === 1 ? "payment" : "payments"}{unsettledPaymentCount > 0 ? `, with ${unsettledPaymentCount} pending or failed attempts` : ""}.
-                  </p>
-                </section>
-
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <MemberDetailLink title="Visits" detail={visits === null ? "Loading activity…" : `${visitCount} recorded`} onClick={() => setDetailSheet("visits")} />
-                  <MemberDetailLink title="Pending payments" detail={`${data.pending_payments.length} to review`} onClick={() => setDetailSheet("pending")} />
-                  <MemberDetailLink title="Payment history" detail={`${data.payments.length} recorded · ${money(collected, currency)} collected`} onClick={() => setDetailSheet("payments")} />
-                  {canManage && <MemberDetailLink title="Member credits" detail="Balance and recent credit entries" onClick={() => void openCredits(m.member_id)} />}
-                  <MemberDetailLink title="Member profile" detail="Goals, contact and private notes" onClick={() => setDetailSheet("profile")} />
-                </div>
-
-                <section aria-labelledby="member-recent-activity" className="border-t border-foreground/[0.08] pt-4">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <h2 id="member-recent-activity" className="text-[12px] font-medium text-muted-foreground">Recent activity</h2>
-                    <button type="button" onClick={() => setDetailSheet("activity")} className="text-[11px] font-medium text-brand hover:underline">View activity</button>
+          {data && m && (
+            <div className="grid min-h-0 flex-1 md:grid-cols-[340px_minmax(0,1fr)]">
+              {/* Left: who they are. */}
+              <aside className="min-h-0 overflow-y-auto overscroll-contain border-[var(--border)] md:border-r">
+                <div className="px-6 pb-5 pt-6">
+                  <div className="flex size-14 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-lg font-medium text-foreground" aria-hidden="true">
+                    {(name || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
                   </div>
-                  {activity === null ? <p className="text-[12px] text-muted-foreground">Loading activity…</p> : recentActivity.length === 0 ? (
-                    <p className="text-[12px] text-muted-foreground">No member activity recorded yet.</p>
-                  ) : (
-                    <ul className="m-0 list-none divide-y divide-foreground/[0.07] p-0">
-                      {recentActivity.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-[12px]">
-                          <span className="min-w-0">
-                            <span className="block font-medium">{item.title}</span>
-                            <span className="line-clamp-2 block text-muted-foreground">{item.detail}{item.actor_name ? ` · ${item.actor_name}` : ""}</span>
-                          </span>
-                          <time className="shrink-0 text-muted-foreground" dateTime={item.at}>{activityDate(item.at).toLocaleDateString([], { month: "short", day: "numeric" })}</time>
-                        </li>
-                      ))}
-                    </ul>
+                  <h2 className="mt-4 truncate text-[18px] font-medium text-foreground">{name}</h2>
+                  <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{m.email}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">{roleBadge(m.role)}<Badge tone={statusTone(m.member_status)} size="sm">{titleCase(m.member_status)}</Badge></div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => setDetailSheet("profile")}><UserCog className="h-4 w-4" aria-hidden="true" />Profile</Button>
+                    <a href={`mailto:${m.email}`} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-foreground/15 bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]"><Mail className="h-4 w-4" aria-hidden="true" />Email</a>
+                    {m.role === "member" && <Button variant="secondary" onClick={() => setQrOpen(true)}><QrCode className="h-4 w-4" aria-hidden="true" />QR</Button>}
+                    {canManage && <Button variant="secondary" onClick={() => void openCredits(m.member_id)}><Wallet className="h-4 w-4" aria-hidden="true" />Credits</Button>}
+                  </div>
+                </div>
+                <div className="border-t border-[var(--border)] px-6 py-4">
+                  <p className="mb-2 text-[13px] font-medium text-foreground">Details</p>
+                  <dl className="record-props">
+                    <div><dt><CalendarDays aria-hidden="true" />Joined</dt><dd>{fmtDay(m.created_at)}</dd></div>
+                    {m.phone && <div><dt><Phone aria-hidden="true" />Phone</dt><dd>{m.phone}</dd></div>}
+                    {sub ? <>
+                      <div><dt><Layers aria-hidden="true" />Plan</dt><dd>{sub.plan_name}</dd></div>
+                      <div><dt><Tag aria-hidden="true" />Price</dt><dd>{money(sub.price_snapshot, sub.currency)} <span className="text-muted-foreground">/ {sub.billing_type === "one_time_pack" ? "pack" : "cycle"}</span></dd></div>
+                      <div><dt><CircleDot aria-hidden="true" />Plan status</dt><dd><Badge tone={statusTone(sub.status)} size="sm">{titleCase(sub.status)}</Badge></dd></div>
+                      <div><dt><CalendarDays aria-hidden="true" />Started</dt><dd>{fmtDay(sub.started_at)}</dd></div>
+                      {sub.current_period_end && <div><dt><Repeat aria-hidden="true" />Renews</dt><dd>{fmtDay(sub.current_period_end)}</dd></div>}
+                      {sub.classes_remaining != null && <div><dt><Ticket aria-hidden="true" />Credits</dt><dd>{sub.classes_remaining}{sub.credits_allowance ? ` of ${sub.credits_allowance}` : " left"}</dd></div>}
+                      {data.family_owner && <div><dt><Users aria-hidden="true" />{data.family_owner.billing_mode === "independent" ? "Household" : "Paid by"}</dt><dd>{data.family_owner.name}</dd></div>}
+                    </> : <div><dt><Layers aria-hidden="true" />Plan</dt><dd className="text-muted-foreground">No current plan</dd></div>}
+                    <div><dt><CreditCard aria-hidden="true" />Collected</dt><dd>{money(collected, currency)}</dd></div>
+                  </dl>
+                </div>
+              </aside>
+
+              {/* Right: what happened, in tabs. */}
+              <section className="flex min-h-0 flex-col">
+                <div role="tablist" aria-label="Member record" className="record-tabs flex h-12 shrink-0 items-end gap-1 overflow-x-auto border-b border-[var(--border)] px-4">
+                  {([
+                    ["overview", "Overview", null],
+                    ["visits", "Visits", visits?.length ?? null],
+                    ["payments", "Payments", data.payments.length],
+                    ["pending", "Pending", data.pending_payments.length],
+                    ["activity", "Activity", null],
+                  ] as const).map(([key, label, count]) => (
+                    <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+                      {label}{count !== null && <span className="ml-1.5 text-muted-foreground">{count}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+                  {tab === "overview" && (
+                    <div className="space-y-4">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="record-card"><p>Collected to date</p><strong>{money(collected, currency)}</strong><span>{successfulPaymentCount} successful {successfulPaymentCount === 1 ? "payment" : "payments"}</span></div>
+                        <div className="record-card"><p>Visits</p><strong>{visits === null ? "…" : visitCount}</strong><span>{visitCount === 1 ? "Check-in recorded" : "Check-ins recorded"}</span></div>
+                        <div className="record-card"><p>Pending payments</p><strong className={data.pending_payments.length ? "text-warning" : ""}>{data.pending_payments.length}</strong><span>{unsettledPaymentCount ? `${unsettledPaymentCount} pending or failed attempts` : "Nothing waiting"}</span></div>
+                        <div className="record-card"><p>Plan</p><strong className="truncate">{sub ? sub.plan_name : "None"}</strong><span>{sub?.current_period_end ? `Renews ${fmtDay(sub.current_period_end)}` : sub ? titleCase(sub.status) : "No current plan"}</span></div>
+                      </div>
+                      <div className="record-card">
+                        <div className="mb-1 flex items-center justify-between"><p>Recent activity</p><button type="button" onClick={() => setTab("activity")} className="text-[12px] text-muted-foreground hover:text-foreground">View all →</button></div>
+                        {activity === null ? <span>Loading activity…</span> : recentActivity.length === 0 ? <span>No member activity recorded yet.</span> : (
+                          <ul className="divide-y divide-[var(--border)]">
+                            {recentActivity.map((item) => (
+                              <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+                                <span className="min-w-0"><span className="block text-foreground">{item.title}</span><span className="line-clamp-1 block text-[12px] text-muted-foreground">{item.detail}{item.actor_name ? ` · ${item.actor_name}` : ""}</span></span>
+                                <time className="shrink-0 text-[12px] text-muted-foreground" dateTime={item.at}>{activityDate(item.at).toLocaleDateString([], { month: "short", day: "numeric" })}</time>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
                   )}
-                </section>
-              </>
-            )}
-          </SheetBody>
-          <SheetFooter>
-            <SheetClose asChild><Button type="button" variant="secondary">Close</Button></SheetClose>
-          </SheetFooter>
+                  {tab === "visits" && visitsTable}
+                  {tab === "payments" && paymentsTable}
+                  {tab === "pending" && <PendingList items={data.pending_payments} />}
+                  {tab === "activity" && memberId && (
+                    <MemberActivityTimeline
+                      memberId={memberId}
+                      canWriteNotes={canManage}
+                      onOpenSection={(section) => { if (section === "visits" || section === "payments") setTab(section); }}
+                      onChanged={() => void loadActivity(memberId)}
+                    />
+                  )}
+                </div>
+              </section>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
 
@@ -437,24 +473,7 @@ export function MemberDetailSheet({
           </SheetHeader>
           <SheetBody className="p-0">
             {m?.role === "member" && <div className="flex justify-end px-6 pt-4"><Button variant="secondary" onClick={() => setQrOpen(true)}>Show member QR</Button></div>}
-            {visits === null ? <div className="p-6"><Spinner label="Loading visits…" /></div> : visits.length === 0 ? <EmptyState title="No visits yet" hint="Member check-ins will appear here." /> : (
-              <div className="overflow-x-auto px-5 py-4">
-                <table className={TABLE}>
-                  <thead><tr className={THEAD_ROW}>
-                    <th className={TH + " " + CELL_FIRST}>Date</th>
-                    <th className={TH + " " + CELL}>Time</th>
-                    <th className={TH + " " + CELL}>Method</th>
-                    <th className={TH + " " + CELL_LAST + " text-right"}>Ago</th>
-                  </tr></thead>
-                  <tbody>{visits.map((visit) => <tr key={visit.id} className={TR}>
-                    <td className={TD + " " + CELL_FIRST + " py-2.5 whitespace-nowrap"}>{new Date(visit.checked_in_at + "Z").toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</td>
-                    <td className={TD + " " + CELL + " py-2.5 whitespace-nowrap"}>{new Date(visit.checked_in_at + "Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td>
-                    <td className={TD + " " + CELL + " py-2.5"}><Badge tone="neutral" size="sm">{titleCase(visit.method)}</Badge></td>
-                    <td className={TD + " " + CELL_LAST + " py-2.5 text-right text-xs text-muted-foreground"}>{ago(visit.checked_in_at)}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            )}
+            <div className="px-5 py-4">{visitsTable}</div>
           </SheetBody>
         </SheetContent>
       </Sheet>
@@ -478,26 +497,7 @@ export function MemberDetailSheet({
             <SheetDescription>{data ? data.payments.length + " recorded payments · " + money(collected, currency) + " net collected" : "Loading payments…"}</SheetDescription>
           </SheetHeader>
           <SheetBody className="p-0">
-            {!data ? <div className="p-6"><Spinner label="Loading payments…" /></div> : data.payments.length === 0 ? <EmptyState title="No payments yet" hint="Payments will appear here once they are recorded." /> : (
-              <div className="overflow-x-auto">
-                <table className={TABLE}>
-                  <thead><tr className={THEAD_ROW}>
-                    <th className={TH + " " + CELL_FIRST}>Date</th>
-                    <th className={TH + " " + CELL}>Method</th>
-                    <th className={TH + " " + CELL + " text-right"}>Amount</th>
-                    <th className={TH + " " + CELL + " text-right"}>Refunded</th>
-                    <th className={TH + " " + CELL_LAST}>Status</th>
-                  </tr></thead>
-                  <tbody>{data.payments.map((payment) => <tr key={payment.id} className={TR}>
-                    <td className={TD + " " + CELL_FIRST + " py-2.5 whitespace-nowrap"}>{(payment.paid_at || payment.created_at).slice(0, 10)}</td>
-                    <td className={TD + " " + CELL + " py-2.5"}><MethodCell method={payment.method} /></td>
-                    <td className={TD + " " + CELL + " py-2.5 text-right tabular-nums"}>{money(payment.amount, payment.currency)}</td>
-                    <td className={TD + " " + CELL + " py-2.5 text-right tabular-nums"}>{payment.refunded_amount > 0 ? money(payment.refunded_amount, payment.currency) : "—"}</td>
-                    <td className={TD + " " + CELL_LAST + " py-2.5"}><Badge tone={statusTone(payment.status)} size="sm">{titleCase(payment.status)}</Badge></td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            )}
+            {paymentsTable}
           </SheetBody>
         </SheetContent>
       </Sheet>

@@ -54,8 +54,6 @@ export function SidebarChats({ collapsed }: { collapsed: boolean }) {
     />
   );
 
-  // The 52px rail has no room for titles, so it collapses the section to the
-  // one control that still makes sense at that width: everything, in a modal.
   if (collapsed) {
     return (
       <>
@@ -63,9 +61,9 @@ export function SidebarChats({ collapsed }: { collapsed: boolean }) {
           type="button"
           title="Chats"
           onClick={() => setMoreOpen(true)}
-          className="mb-1 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+          className="mx-auto mb-1 flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
         >
-          <Icon d={CHAT_ICON} className="h-4 w-4" />
+          <Icon d={CHAT_ICON} className="size-5" />
         </button>
         {dialog}
       </>

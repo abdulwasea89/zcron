@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./surfaces.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppToaster } from "@/components/AppToaster";
 
@@ -23,8 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Acron — Admin",
-  description: "Gym Operations Platform admin portal",
+  title: { default: "Zcron", template: "%s · Zcron" },
+  description: "Memberships, payments, classes, staff and payroll for independent gyms.",
+  applicationName: "Zcron",
 };
 
 export default function RootLayout({

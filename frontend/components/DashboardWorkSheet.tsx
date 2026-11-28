@@ -14,6 +14,9 @@ const Tasks = dynamic(() => import("./TasksWorkspace").then((module) => module.T
 const RetentionCases = dynamic(() => import("./RetentionCasesPanel").then((module) => module.RetentionCasesPanel), { loading });
 
 export function DashboardWorkSheet({ work, onClose }: { work: DashboardWork | null; onClose: () => void }) {
+  if (work?.kind === "retention" && work.memberId) {
+    return <RetentionCases key={work.memberId} focusMemberId={work.memberId} onFocusClose={onClose} />;
+  }
   return <Sheet open={Boolean(work)} onOpenChange={(open) => { if (!open) onClose(); }}>
     <SheetContent style={{ "--sheet-max-w": "1040px" } as CSSProperties}>
       <SheetHeader><SheetTitle>{work?.title ?? "Daily priority"}</SheetTitle><SheetDescription>Complete the work here, then return to your daily priorities.</SheetDescription></SheetHeader>

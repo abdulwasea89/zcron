@@ -20,7 +20,7 @@ import { useAssistantDock } from "@/components/assistant/AssistantDock";
    z-40 keeps it *below* dialogs, selects and menus (z-50), so opening a modal
    still wins the stacking order.
 
-   Keyboard: ⌘K / Ctrl+K (or "/") opens the bar and focuses the field from
+   Keyboard: "/" opens the bar and focuses the field from
    anywhere on the page; "/" is ignored while the user is already typing in a
    field. Escape (or a click outside) collapses it. Enter sends. */
 
@@ -99,12 +99,7 @@ export function ChatInput() {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen(true);
-        setFocusSignal((n) => n + 1);
-        return;
-      }
+      // Ctrl/⌘K belongs to the command palette; the assistant opens with "/".
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTypingTarget(e.target)) {
         e.preventDefault();
         setOpen(true);

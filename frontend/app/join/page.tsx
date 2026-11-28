@@ -32,9 +32,9 @@ export default function JoinWithCodePage() {
       title="Join your gym"
       description="Enter the gym code your gym gave you. Already a member somewhere else? Use the same email and password."
       footer={
-        <div className="space-y-1 text-center text-sm">
+        <div className="space-y-2">
           <p>Already joined? <Link href="/login" className="auth-link">Sign in</Link></p>
-          <p className="text-xs text-[var(--muted)]">
+          <p>
             Got an invite email instead? <Link href="/redeem/member" className="auth-link">Member invite</Link> · <Link href="/redeem" className="auth-link">Staff invite</Link>
           </p>
         </div>

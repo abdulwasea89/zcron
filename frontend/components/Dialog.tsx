@@ -48,14 +48,14 @@ export function Dialog({ open, onClose, title, subtitle, children, className, hi
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 pb-12 pt-[12vh]"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
-      <div className="fixed inset-0 animate-fade-in bg-black/40 backdrop-blur-[2px]" />
+      <div className="dialog-scrim fixed inset-0 animate-fade-in bg-black/40 backdrop-blur-[2px]" />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title || undefined}
         className={cx(
-          "relative z-10 w-full animate-dialog-in rounded-lg border border-[var(--border)] bg-popover shadow-2xl",
+          "dialog-panel relative z-10 w-full animate-dialog-in rounded-lg border border-[var(--border)] glass",
           className || "max-w-lg",
         )}
       >

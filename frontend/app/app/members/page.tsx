@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, Avatar, Badge, Button, EmptyState, Input, Spinner } from "@/components/ui";
+import { Alert, Avatar, Badge, Button, EmptyState, Spinner } from "@/components/ui";
 import { FieldSelect, NONE } from "@/components/FieldSelect";
 import { SelectItem } from "@/components/ui/select";
 import {
@@ -33,6 +33,11 @@ import { api, ApiError } from "@/lib/api";
 import { statusTone, titleCase } from "@/lib/format";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type { MemberDirectoryItem } from "@/lib/types";
+import { InviteMembersDialog } from "@/components/members/InviteMembersDialog";
+import { useCurrentOrg } from "@/hooks/useCurrentOrg";
+import { RowCheck, SelectionBar } from "@/components/SelectionBar";
+import { Copy, Mail, Snowflake, Sparkles } from "lucide-react";
+import { useAssistantDock } from "@/components/assistant/AssistantDock";
 
 const MEMBERS_FILTER_REFERENCE_TIME = Date.now();
 
@@ -74,7 +79,7 @@ function roleBadge(role: string) {
     case "trainer":
       return <Badge tone="info">Trainer</Badge>;
     case "front_desk":
-      return <Badge tone="neutral">Front Desk</Badge>;
+      return <Badge tone="neutral">Front desk</Badge>;
     default:
       return null;
   }
@@ -85,11 +90,13 @@ export default function MembersPage() {
   const [members, setMembers] = useState<MemberDirectoryItem[] | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
   const [inviteMsg, setInviteMsg] = useState("");
   const [inviteShare, setInviteShare] = useState<{ email: string; code: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const dock = useAssistantDock();
+  const gymName = useCurrentOrg()?.name ?? "your gym";
   const [showImport, setShowImport] = useState(false);
   const [pauseRequests, setPauseRequests] = useState<FreezeRequest[]>([]);
   const [showPauseRequests, setShowPauseRequests] = useState(false);
@@ -246,21 +253,6 @@ export default function MembersPage() {
     }
   }
 
-  async function invite(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setInviteMsg("");
-    setInviteShare(null);
-    try {
-      const res = await api.post<InviteResult>("/members/invite", { email: inviteEmail });
-      handleInviteResult(res, inviteEmail, "sent");
-      setInviteEmail("");
-      setInviteOpen(false);
-      load();
-    } catch (e) {
-      setError((e as ApiError).message);
-    }
-  }
 
   async function confirmDelete() {
     if (!deletingMember) return;
@@ -494,39 +486,43 @@ export default function MembersPage() {
       {/* Inviting is a create task, so it lives in a sheet: the directory stays in
           view while you type the address. Header and footer stay put, only the
           body scrolls. */}
-      <Sheet open={showInvite} onOpenChange={setInviteOpen}>
-        <SheetContent>
-          <SheetHeader className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <SheetTitle>Invite a member</SheetTitle>
-              <SheetDescription>Sends a single-use invite tied to their email</SheetDescription>
-            </div>
-          </SheetHeader>
-          {/* `flex` + the form filling the sheet: header and footer stay put,
-              only the body scrolls. */}
-          <form onSubmit={invite} className="flex min-h-0 flex-1 flex-col">
-            <SheetBody className="space-y-5">
-              <Input
-                label="Email"
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="member@email.com"
-              />
-            </SheetBody>
-            <SheetFooter>
-              <SheetClose asChild>
-                <Button type="button" variant="secondary">Cancel</Button>
-              </SheetClose>
-              <Button type="submit">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" /></svg>
-                Send invite
-              </Button>
-            </SheetFooter>
-          </form>
-        </SheetContent>
-      </Sheet>
+      {(() => {
+        const rows = (members ?? []).filter((m) => picked.has(m.member_id));
+        const freezable = rows.filter((m) => (m.member_status === "active" || m.member_status === "grace") && m.role !== "owner" && m.member_id !== currentUser?.member_id);
+        return (
+          <SelectionBar
+            count={rows.length}
+            onClear={() => setPicked(new Set())}
+            actions={[
+              { label: "Email", icon: <Mail className="h-4 w-4" aria-hidden="true" />, onClick: () => { window.location.href = `mailto:?bcc=${rows.map((m) => m.email).join(",")}`; } },
+              { label: "Ask AI", icon: <Sparkles className="h-4 w-4" aria-hidden="true" />, onClick: () => dock?.askInWindow(`Give me a quick overview of ${rows.map((m) => m.display_name || m.full_name || m.email).join(", ")}: their plan, status, payments and visits, and anything that needs attention.`) },
+              { label: "Copy emails", icon: <Copy className="h-4 w-4" aria-hidden="true" />, onClick: () => { void navigator.clipboard.writeText(rows.map((m) => m.email).join(", ")); setInviteMsg(`${rows.length} emails copied.`); } },
+              ...(canManage ? [{
+                label: freezable.length ? `Freeze ${freezable.length}` : "Freeze",
+                icon: <Snowflake className="h-4 w-4" aria-hidden="true" />,
+                disabled: freezable.length === 0,
+                onClick: async () => { for (const m of freezable) await act(m.member_id, "freeze"); setPicked(new Set()); },
+              }] : []),
+            ]}
+          />
+        );
+      })()}
+
+      <InviteMembersDialog
+        open={showInvite}
+        onClose={() => setInviteOpen(false)}
+        gymName={gymName}
+        onSent={(results, failed) => {
+          setError(failed.length ? `Couldn't invite ${failed.map((f) => `${f.email} (${f.error})`).join(", ")}` : "");
+          if (results.length === 1) handleInviteResult(results[0], results[0].email, "sent");
+          else if (results.length > 1) {
+            const undelivered = results.filter((r) => !r.email_delivered);
+            setInviteShare(null);
+            setInviteMsg(`${results.length} invites sent${undelivered.length ? `. ${undelivered.length} couldn't be emailed: share their codes from each member's row.` : "."}`);
+          }
+          void load();
+        }}
+      />
 
       {/* Deleting a member is destructive, so it gets a centred AlertDialog: two
           answers, and it should stop you. Being a Radix AlertDialog, outside-press
@@ -753,7 +749,15 @@ export default function MembersPage() {
             <table className={TABLE}>
               <thead>
                 <tr className={THEAD_ROW}>
-                  <th className={`${TH} ${CELL_FIRST}`}>Name</th>
+                  <th className={`${TH} ${CELL_FIRST} w-12`}>
+                    <RowCheck
+                      label="Select all members"
+                      checked={filtered.length > 0 && filtered.every((m) => picked.has(m.member_id))}
+                      indeterminate={picked.size > 0 && !filtered.every((m) => picked.has(m.member_id))}
+                      onChange={() => setPicked(filtered.every((m) => picked.has(m.member_id)) ? new Set() : new Set(filtered.map((m) => m.member_id)))}
+                    />
+                  </th>
+                  <th className={`${TH} ${CELL}`}>Name</th>
                   <th className={`${TH} ${CELL}`}>Email</th>
                   <th className={`${TH} ${CELL}`}>Trainer</th>
                   <th className={`${TH} ${CELL}`}>Role</th>
@@ -766,8 +770,15 @@ export default function MembersPage() {
                   const isRowOwner = m.role === "owner";
                   const isRowSelf = m.member_id === currentUser?.member_id;
                   return (
-                    <tr key={m.member_id} className={`${TR} transition-colors hover:bg-foreground/[0.02]`}>
-                      <td className={`${TD} ${CELL_FIRST} py-2.5`}>
+                    <tr key={m.member_id} aria-selected={picked.has(m.member_id)} className={`${TR} transition-colors hover:bg-foreground/[0.02]`}>
+                      <td className={`${TD} ${CELL_FIRST} w-12 py-2.5`}>
+                        <RowCheck
+                          label={`Select ${m.display_name || m.full_name || m.email}`}
+                          checked={picked.has(m.member_id)}
+                          onChange={() => setPicked((cur) => { const n = new Set(cur); if (n.has(m.member_id)) n.delete(m.member_id); else n.add(m.member_id); return n; })}
+                        />
+                      </td>
+                      <td className={`${TD} ${CELL} py-2.5`}>
                         <div className="flex items-center gap-3">
                           <Avatar name={m.display_name || m.full_name || m.email} size="sm" photoUrl={m.photo_url} />
                           <div>

@@ -69,23 +69,10 @@ export default function ForgotPasswordPage() {
   if (done) {
     return (
       <AuthShell
-        eyebrow="Password reset"
-        title="Password reset"
-        description="Your password has been updated."
-        footer={<>Back to <Link href="/login" className="auth-link">sign in</Link></>}
-      >
-        <div className="auth-form-card">
-          <div className="flex flex-col items-center gap-4 py-4 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success-bg">
-              <svg className="h-7 w-7 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m5 13 4 4L19 7" />
-              </svg>
-            </div>
-            <p className="text-sm text-[var(--muted)]">Sign in with your new password.</p>
-            <Link href="/login" className="auth-link text-sm font-medium">Go to sign in</Link>
-          </div>
-        </div>
-      </AuthShell>
+        title="Password updated"
+        description="Sign in with your new password."
+        footer={<Link href="/login" className="auth-link">Back to sign in</Link>}
+      />
     );
   }
 

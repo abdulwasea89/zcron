@@ -1,6 +1,6 @@
 /* ── Table design ─────────────────────────────────────────────────────────
    The list-table language used across the app, taken from the plans table:
-   borderless, one hairline under each row, a quiet uppercase header, and a
+   borderless, one hairline under each row, a quiet sentence-case header, and a
    single column gutter. Import the pieces and add only per-column width or
    alignment; the shared parts must not be restyled per page or the pages drift
    apart again.
@@ -9,10 +9,10 @@
    padding, so the row's content aligns to the table's own edges. Middle columns
    are padded on both sides. */
 
-export const TABLE = "w-full text-sm";
+export const TABLE = "data-table w-full text-sm";
 
 export const THEAD_ROW =
-  "text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground";
+  "text-left text-xs font-medium text-muted-foreground";
 
 /** Header cell. Pair with FIRST_CELL / LAST_CELL / CELL for the column's gutter. */
 export const TH = "pb-3 font-medium";

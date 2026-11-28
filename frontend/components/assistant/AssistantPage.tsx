@@ -16,7 +16,7 @@ import type { AssistantConversationOut } from "@/lib/types";
 import { useAssistantChats } from "./AssistantChats";
 import { useAssistantDock } from "./AssistantDock";
 import { AssistantBot } from "./AssistantBot";
-import { AssistantRecordPanel } from "./AssistantRecordPanel";
+import { RecordSidebar, useOpenRecord } from "./RecordSidebar";
 import { ChatPanel } from "./ChatPanel";
 import { SessionList } from "./SessionList";
 
@@ -71,6 +71,11 @@ export function AssistantPage() {
   const clearPrompt = dock?.clearPrompt;
   const clearRecord = dock?.clearRecord;
   const record = dock?.record ?? null;
+  // The record beside the thread: one opened from a chip or message, or the
+  // plan the assistant was opened about.
+  const [openRef, setOpenRef] = useOpenRecord();
+  const shownRecord = openRef ?? dock?.pageReference ?? (record ? { kind: "plan" as const, label: record.plan.name } : null);
+  const setPageReference = dock?.setPageReference;
 
   const chats = useAssistantChats();
   const conversations = chats?.conversations ?? NO_CHATS;
@@ -113,7 +118,9 @@ export function AssistantPage() {
     // for a new one puts both down.
     clearPrompt?.();
     clearRecord?.();
-  }, [setActiveId, clearPrompt, clearRecord]);
+    setOpenRef(null);
+    setPageReference?.(null);
+  }, [setActiveId, clearPrompt, clearRecord, setOpenRef, setPageReference]);
 
   const pick = useCallback(
     (id: string) => {
@@ -121,8 +128,10 @@ export function AssistantPage() {
       setHistoryOpen(false);
       clearPrompt?.();
       clearRecord?.();
+      setOpenRef(null);
+      setPageReference?.(null);
     },
-    [setActiveId, clearPrompt, clearRecord],
+    [setActiveId, clearPrompt, clearRecord, setOpenRef, setPageReference],
   );
 
   const handleCreated = useCallback(
@@ -149,10 +158,9 @@ export function AssistantPage() {
   }, [activeId, setActiveId, refresh]);
 
   return (
-    <div className={`flex h-[calc(100dvh-4rem)] flex-col lg:h-[calc(100dvh-5rem)] ${record ? "md:pr-80 lg:pr-96" : ""}`}>
-      {/* Slim toolbar — the page's only chrome. Pulled up out of the shell's
-          top padding so it sits tight to the top-left corner. */}
-      <div className="relative -mt-3 mb-4 flex shrink-0 items-center justify-between gap-3 lg:-mt-5">
+    <div className="assistant-page app-viewport-panel flex min-w-0">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col pl-4 md:pl-6">
+      <div className="relative mb-4 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] pl-2 pr-2">
         <div className="flex min-w-0 items-center gap-2">
           {/* Recents: the icon alone opens the chat list. */}
           <button
@@ -161,7 +169,7 @@ export function AssistantPage() {
             aria-expanded={historyOpen}
             aria-haspopup="menu"
             aria-label="Recent chats"
-            className="-ml-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
           >
             <ChatIcon />
           </button>
@@ -180,7 +188,7 @@ export function AssistantPage() {
               <button
                 type="button"
                 aria-label="Chat options"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/60"
               >
                 <KebabIcon />
               </button>
@@ -222,7 +230,7 @@ export function AssistantPage() {
             />
             <div
               role="menu"
-              className="absolute left-0 top-full z-30 mt-2 w-80 overflow-hidden rounded-xl border border-[var(--border)] bg-card shadow-xl shadow-black/10"
+              className="absolute left-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2*var(--app-gutter))] overflow-hidden rounded-xl border border-[var(--border)] bg-card shadow-xl shadow-black/10"
             >
               <SessionList
                 conversations={conversations}
@@ -244,10 +252,10 @@ export function AssistantPage() {
           initialPrompt={dock?.prompt ?? null}
           onCreated={handleCreated}
           onRailRefresh={refresh ?? NOOP}
-          onUserMessage={() => clearRecord?.()}
         />
       </div>
-      {record && <AssistantRecordPanel record={record} />}
+    </div>
+      {shownRecord && <RecordSidebar reference={shownRecord} onClose={() => { setOpenRef(null); setPageReference?.(null); clearRecord?.(); }} />}
     </div>
   );
 }

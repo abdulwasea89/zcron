@@ -6,7 +6,7 @@ import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/com
 import { ListToolbar } from "@/components/ListToolbar";
 import { ListFilterSheet } from "@/components/ListFilterSheet";
 import { FieldSelect, NONE } from "@/components/FieldSelect";
-import { SelectItem } from "@/components/ui/select";
+import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, Button, EmptyState, Input, Spinner } from "@/components/ui";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useModuleGate } from "@/hooks/useModuleGate";
@@ -105,7 +105,7 @@ export default function ReferralsPage() {
       <form onSubmit={saveProgram} className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div><h2 className="font-semibold">Program setup</h2><p className="mt-1 text-sm text-muted-foreground">A configured wallet credit is issued automatically to both members after a paid referral. Non-cash rewards need staff confirmation.</p></div>
-          <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={program.enabled} onChange={(e) => setProgram({ ...program, enabled: e.target.checked })} />Program active</label>
+          <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="row-check" checked={program.enabled} onChange={(e) => setProgram({ ...program, enabled: e.target.checked })} />Program active</label>
         </div>
         <label className="mt-5 block max-w-xl text-sm font-medium">Reward description<Input className="mt-2" value={program.reward_description} maxLength={200} onChange={(e) => setProgram({ ...program, reward_description: e.target.value })} placeholder="A free class for both members" required minLength={3} /></label>
         <label className="mt-4 block max-w-xs text-sm font-medium">Wallet credit per member<Input className="mt-2" type="number" min="0" max="100000" step="0.01" value={program.reward_amount} onChange={(e) => setProgram({ ...program, reward_amount: e.target.value })} /></label>
@@ -114,18 +114,20 @@ export default function ReferralsPage() {
           <legend className="text-sm font-medium">Referral limit</legend>
           <p className="mt-1 text-xs text-muted-foreground">Cap how many rewards one member can earn for bringing friends. Friends who join are always rewarded.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <select
-              className="h-9 rounded-md border border-border bg-background px-2"
+            <RadixSelect
               value={program.reward_limit_period ?? "none"}
-              onChange={(e) => {
-                const period = e.target.value === "none" ? null : (e.target.value as "month" | "year");
+              onValueChange={(value) => {
+                const period = value === "none" ? null : (value as "month" | "year");
                 setProgram({ ...program, reward_limit_period: period, reward_limit: period ? program.reward_limit || 3 : null });
               }}
             >
-              <option value="none">No limit</option>
-              <option value="month">Per month</option>
-              <option value="year">Per year</option>
-            </select>
+              <SelectTrigger aria-label="Referral limit period" className="h-9 w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No limit</SelectItem>
+                <SelectItem value="month">Per month</SelectItem>
+                <SelectItem value="year">Per year</SelectItem>
+              </SelectContent>
+            </RadixSelect>
             {program.reward_limit_period ? (
               <>
                 <span className="text-muted-foreground">up to</span>
@@ -135,7 +137,10 @@ export default function ReferralsPage() {
             ) : null}
           </div>
         </fieldset>
-        <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save program"}</Button></div>
+        <div className="sticky bottom-0 -mx-6 -mb-5 flex justify-end gap-2 border-t border-[var(--border)] bg-[var(--popover)] px-6 py-4">
+          <Button type="button" variant="secondary" onClick={() => setShowProgram(false)}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save program"}</Button>
+        </div>
       </form>
           </SheetBody>
         </SheetContent>

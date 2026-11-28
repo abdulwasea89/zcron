@@ -128,14 +128,14 @@ export function MfaCard({ mfaRequired }: { mfaRequired: boolean }) {
         </div>
       </Row>
 
-      {error && <div className="py-4"><Alert tone="danger">{error}</Alert></div>}
+      {error && <div className="px-4 py-4"><Alert tone="danger">{error}</Alert></div>}
       {success && (
-        <div className="py-4">
+        <div className="px-4 py-4">
           <Alert tone="success" onDismiss={() => setSuccess("")}>{success}</Alert>
         </div>
       )}
       {mfaRequired && phase !== "enabled" && (
-        <div className="py-4">
+        <div className="px-4 py-4">
           <Alert tone="warning">
             Your organization requires multi-factor authentication. Please set it up below.
           </Alert>
@@ -143,7 +143,7 @@ export function MfaCard({ mfaRequired }: { mfaRequired: boolean }) {
       )}
 
       {phase === "disabled" && (
-        <div className="py-4">
+        <div className="px-4 py-4">
           <p className="text-[12px] leading-5 text-muted-foreground">
             Once enabled, you’ll need both your password and a 6-digit code from your authenticator
             app to sign in.
@@ -152,7 +152,7 @@ export function MfaCard({ mfaRequired }: { mfaRequired: boolean }) {
       )}
 
       {phase === "enrolling" && enrollData && (
-        <div className="space-y-5 py-4">
+        <div className="space-y-5 px-4 py-4">
           <div>
             <p className="mb-3 text-sm text-foreground">
               Scan this QR code with Google Authenticator or any TOTP app:
@@ -205,7 +205,7 @@ export function MfaCard({ mfaRequired }: { mfaRequired: boolean }) {
       )}
 
       {phase === "enabled" && confirmingDisable && (
-        <form onSubmit={disableMfa} className="space-y-3 py-4">
+        <form onSubmit={disableMfa} className="space-y-3 px-4 py-4">
           <Input
             label="Enter your password to confirm"
             type="password"

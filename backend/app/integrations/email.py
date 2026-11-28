@@ -15,6 +15,7 @@ message; ``send_email_safe`` swallows that for side-effect notifications.
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 from collections import deque
 from dataclasses import dataclass, field
@@ -35,6 +36,7 @@ class SentEmail:
     subject: str
     body: str
     attachments: list[str] = field(default_factory=list)
+    pdf_attachment: tuple[str, bytes] | None = None
 
 
 # Test/dev outbox — bounded so codes and links are not retained indefinitely.
@@ -80,7 +82,9 @@ def _html_from_text(body: str) -> str:
     )
 
 
-def _send_smtp_sync(to: str, subject: str, body: str, smtp_config: dict | None = None) -> None:
+def _send_smtp_sync(to: str, subject: str, body: str, smtp_config: dict | None = None,
+                    pdf_attachment: tuple[str, bytes] | None = None,
+                    html_body: str | None = None) -> None:
     """Send one email over SMTP (e.g. Gmail). Blocking — run in a thread.
 
     Delivers real mail to ANY recipient without a verified sending domain, which
@@ -110,7 +114,10 @@ def _send_smtp_sync(to: str, subject: str, body: str, smtp_config: dict | None =
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2])
     msg.set_content(body)
-    msg.add_alternative(_html_from_text(body), subtype="html")
+    msg.add_alternative(html_body or _html_from_text(body), subtype="html")
+    if pdf_attachment:
+        filename, content = pdf_attachment
+        msg.add_attachment(content, maintype="application", subtype="pdf", filename=filename)
 
     with smtplib.SMTP(host, port, timeout=15) as server:
         if use_tls:
@@ -136,6 +143,8 @@ class EmailSendResult:
 async def send_email_tracked(
     to: str, subject: str, body: str, attachments: list[str] | None = None,
     smtp_config: dict | None = None,
+    pdf_attachment: tuple[str, bytes] | None = None,
+    html_body: str | None = None,
 ) -> EmailSendResult:
     """Send an email and retain a provider ID when the sender supplies one.
 
@@ -151,7 +160,7 @@ async def send_email_tracked(
     # App Password), unlike Resend's shared test sender.
     if smtp_config or settings.smtp_active:
         try:
-            await asyncio.to_thread(_send_smtp_sync, to, subject, body, smtp_config)
+            await asyncio.to_thread(_send_smtp_sync, to, subject, body, smtp_config, pdf_attachment, html_body)
             logger.info("Email sent via SMTP")
             return EmailSendResult(True)
         except Exception as exc:
@@ -164,8 +173,11 @@ async def send_email_tracked(
                 "from": settings.email_from,
                 "to": [to],
                 "subject": subject,
-                "html": _html_from_text(body),
+                "html": html_body or _html_from_text(body),
             }
+            if pdf_attachment:
+                filename, content = pdf_attachment
+                params["attachments"] = [{"filename": filename, "content": base64.b64encode(content).decode("ascii")}]
             result = await asyncio.to_thread(_send_sync, params)
             provider_id = str(result.get("id") or "") or None
             logger.info("Email sent via Resend id=%s", provider_id or "?")
@@ -177,7 +189,7 @@ async def send_email_tracked(
 
     # Stub mode only captures the message locally; nothing leaves the process.
     if settings.app_env.strip().lower() in {"development", "dev", "test"}:
-        outbox.append(SentEmail(to=to, subject=subject, body=body, attachments=attachments or []))
+        outbox.append(SentEmail(to=to, subject=subject, body=body, attachments=attachments or [], pdf_attachment=pdf_attachment))
     logger.info("Email stub active; message not delivered")
     return EmailSendResult(False)
 
@@ -185,9 +197,11 @@ async def send_email_tracked(
 async def send_email(
     to: str, subject: str, body: str, attachments: list[str] | None = None,
     smtp_config: dict | None = None,
+    pdf_attachment: tuple[str, bytes] | None = None,
+    html_body: str | None = None,
 ) -> bool:
     """Send an email; preserve the boolean contract for existing callers."""
-    return (await send_email_tracked(to, subject, body, attachments, smtp_config)).accepted
+    return (await send_email_tracked(to, subject, body, attachments, smtp_config, pdf_attachment, html_body)).accepted
 
 
 async def send_email_tracked_safe(
@@ -201,13 +215,15 @@ async def send_email_tracked_safe(
 
 
 async def send_email_safe(
-    to: str, subject: str, body: str, attachments: list[str] | None = None
+    to: str, subject: str, body: str, attachments: list[str] | None = None,
+    pdf_attachment: tuple[str, bytes] | None = None,
+    html_body: str | None = None,
 ) -> bool:
     """Best-effort send for side-effect notifications (receipts, pay stubs,
     welcome notes). Never raises: a delivery failure must not roll back the
     primary action that triggered it. Returns True only if delivered."""
 
     try:
-        return await send_email(to, subject, body, attachments)
+        return await send_email(to, subject, body, attachments, pdf_attachment=pdf_attachment, html_body=html_body)
     except EmailDeliveryError:
         return False

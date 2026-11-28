@@ -1,12 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { SettingsDialog } from "./SettingsDialog";
+import { createContext, useCallback, useContext, useMemo } from "react";
+import { useRouter } from "next/navigation";
 
-/* ── Settings dialog ──────────────────────────────────────────────────────
-   Settings opens as a modal (like Notion) rather than a page, so it can be
-   reached from the workspace menu or the sidebar without losing your place.
-   The content is the shared SettingsView. */
+/* ── Settings ─────────────────────────────────────────────────────────────
+   Settings is its own page (/app/settings) with a section rail, like
+   Accordee. `open()` keeps its old name so every existing caller still works. */
 
 interface SettingsDialogValue {
   open: () => void;
@@ -20,14 +19,13 @@ export function useSettingsDialog(): SettingsDialogValue | null {
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
+  const router = useRouter();
+  const open = useCallback(() => router.push("/app/settings"), [router]);
   const value = useMemo(() => ({ open }), [open]);
 
   return (
     <SettingsDialogContext.Provider value={value}>
       {children}
-      {isOpen && <SettingsDialog onClose={() => setIsOpen(false)} />}
     </SettingsDialogContext.Provider>
   );
 }

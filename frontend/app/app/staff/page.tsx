@@ -1108,7 +1108,17 @@ export default function StaffPage() {
             {scheduleStaff.map((person) => <option key={person.member_id} value={person.member_id}>{person.display_name || person.full_name || person.email}</option>)}
           </Select>
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Starts" labelVariant="sentence" type="datetime-local" required value={scheduleStarts} onChange={(event) => setScheduleStarts(event.target.value)} />
+            <Input label="Starts" labelVariant="sentence" type="datetime-local" required value={scheduleStarts} onChange={(event) => {
+              const next = event.target.value;
+              setScheduleStarts(next);
+              // Keep the end after the start: default a shift to four hours.
+              if (next && (!scheduleEnds || scheduleEnds <= next)) {
+                const end = new Date(next);
+                end.setHours(end.getHours() + 4);
+                const pad = (n: number) => String(n).padStart(2, "0");
+                setScheduleEnds(`${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`);
+              }
+            }} />
             <Input label="Ends" labelVariant="sentence" type="datetime-local" required min={scheduleStarts || undefined} value={scheduleEnds} onChange={(event) => setScheduleEnds(event.target.value)} />
           </div>
           <Input label="Note" labelVariant="sentence" hint="Optional" value={scheduleNote} maxLength={300} onChange={(event) => setScheduleNote(event.target.value)} placeholder="Front desk, opening…" />

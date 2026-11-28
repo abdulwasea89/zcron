@@ -34,9 +34,22 @@ __all__ = [
 
 
 def get_client_ip(request: Request) -> str:
+    """The caller's IP, for rate limits and audit logs.
+
+    X-Forwarded-For is a list each proxy appends to, and its first entries come
+    from the client, who can write anything there to dodge per-IP limits or
+    forge audit records. Only the entries added by our own proxies are trusted:
+    read the one ``trusted_proxy_hops`` from the right.
+    """
+
+    from app.core.config import settings
+
     fwd = request.headers.get("x-forwarded-for")
+    hops = max(1, settings.trusted_proxy_hops)
     if fwd:
-        return fwd.split(",")[0].strip()
+        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        if parts:
+            return parts[-hops] if len(parts) >= hops else parts[0]
     return request.client.host if request.client else "unknown"
 
 
@@ -74,18 +87,45 @@ async def get_current_user(
     return user
 
 
+_ALLOWED_DURING_SETUP = {
+    "/api/v1/organizations/me",
+    "/api/v1/auth/me/profile",
+    "/api/v1/organizations/onboarding/checkout",
+    "/api/v1/organizations/onboarding/confirm",
+}
+
+_ALLOWED_FOR_MFA_SETUP = {
+    "/api/v1/auth/me",
+    "/api/v1/auth/me/profile",
+    "/api/v1/auth/mfa",
+    "/api/v1/organizations/me",
+}
+
+
+def _check_path_rules(request: Request, org: Organization, mfa_enabled: bool) -> None:
+    """Check onboarding and MFA requirements for the current path."""
+    if org is not None and not org.onboarding_complete:
+        if request.url.path not in _ALLOWED_DURING_SETUP:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Complete workspace setup before using this workspace.",
+            )
+
+    if org is not None and org.mfa_required and not mfa_enabled:
+        if request.url.path not in _ALLOWED_FOR_MFA_SETUP:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Enable multi-factor authentication to access this organization.",
+            )
+
+
 async def get_tenant(
     request: Request,
     authorization: str | None = Header(default=None),
     x_organization_id: str | None = Header(default=None, alias=ORG_HEADER),
     session: AsyncSession = Depends(get_session),
 ) -> TenantContext:
-    """Resolve + enforce tenant scope.
-
-    1. Decode access token -> user_id, org_id, role.
-    2. Require X-Organization-Id header to match the JWT org (Security Rule #1).
-    3. Verify the membership row still exists and is not banned.
-    """
+    """Resolve and enforce tenant scope: JWT org == header org, live membership."""
 
     token = _bearer_token(authorization)
     payload = safe_decode(token)
@@ -97,9 +137,6 @@ async def get_tenant(
     role = payload.get("role")
     if not user_id or not org_id or not role:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token missing scope")
-    user = await session.get(User, user_id)
-    if user is None or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
     # Header must match JWT org. Missing header is allowed only if it equals JWT.
     if x_organization_id is not None and x_organization_id != org_id:
@@ -108,50 +145,42 @@ async def get_tenant(
             detail="Organization mismatch",
         )
 
-    membership = (
-        await session.execute(
-            select(OrganizationMember).where(
-                OrganizationMember.user_id == user_id,
-                OrganizationMember.organization_id == org_id,
-            )
+    # One round trip loads everything the check needs: the user, their
+    # membership in this org, the org and (when the token has one) the login
+    # session. It is never cached, so a revoked session, a ban, a deactivated
+    # account or a role change applies on the very next request.
+    session_id = payload.get("session_id")
+    stmt = (
+        select(User, OrganizationMember, Organization)
+        .join(
+            OrganizationMember,
+            (OrganizationMember.user_id == User.id) & (OrganizationMember.organization_id == org_id),
         )
-    ).scalar_one_or_none()
-    if membership is None or membership.banned or membership.member_status == MemberStatus.BANNED:
+        .join(Organization, Organization.id == OrganizationMember.organization_id)
+        .where(User.id == user_id)
+    )
+    if session_id:
+        stmt = stmt.add_columns(AuthSession).outerjoin(AuthSession, AuthSession.id == session_id)
+    row = (await session.execute(stmt)).first()
+    if row is None:
+        # Either the user is gone or has no membership here; both are a 403
+        # once the token itself is valid, but a missing user is a 401.
+        if await session.get(User, user_id) is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No access to organization")
 
-    org = await session.get(Organization, org_id)
-    if org is not None and not org.onboarding_complete:
-        allowed_during_setup = {
-            "/api/v1/organizations/me",
-            "/api/v1/auth/me/profile",
-            "/api/v1/organizations/onboarding/checkout",
-            "/api/v1/organizations/onboarding/confirm",
-        }
-        if request.url.path not in allowed_during_setup:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Complete workspace setup before using this workspace.",
-            )
-
-    if org is not None and org.mfa_required and not user.mfa_enabled:
-        allowed_for_mfa_setup = {
-            "/api/v1/auth/me",
-            "/api/v1/auth/me/profile",
-            "/api/v1/auth/mfa",
-            "/api/v1/organizations/me",
-        }
-        if request.url.path not in allowed_for_mfa_setup:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Enable multi-factor authentication to access this organization.",
-            )
-
-    session_id = payload.get("session_id")
+    user, membership, org = row[0], row[1], row[2]
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    if membership.banned or membership.member_status == MemberStatus.BANNED:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No access to organization")
     if session_id:
-        auth_session = await session.get(AuthSession, session_id)
+        auth_session = row[3]
         if (auth_session is None or auth_session.revoked or auth_session.user_id != user_id
                 or auth_session.organization_id != org_id):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session revoked")
+
+    _check_path_rules(request, org, user.mfa_enabled)
 
     try:
         Role(role)

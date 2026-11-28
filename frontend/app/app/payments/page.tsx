@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { useRealtimeEvent } from "@/components/Realtime";
 import { PageHeader } from "@/components/PageHeader";
+import { StatStrip } from "@/components/StatStrip";
 import { Alert, Badge, Button, EmptyState, Input, Spinner } from "@/components/ui";
 import {
   Sheet,
@@ -23,7 +24,7 @@ import { FieldSelect, NONE } from "@/components/FieldSelect";
 import { SelectItem } from "@/components/ui/select";
 import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/components/Table";
 import { api, ApiError } from "@/lib/api";
-import { money, statusTone, titleCase } from "@/lib/format";
+import { fmtDate, money, statusTone, titleCase } from "@/lib/format";
 import type { PaymentOut } from "@/lib/types";
 
 type StripeDispute = {
@@ -43,6 +44,8 @@ type StripeDispute = {
 
 export default function PaymentsPage() {
   const [payments, setPayments] = useState<PaymentOut[] | null>(null);
+  // Fixed when the page opens: the "last 30 days" window for the stat strip.
+  const [monthAgo] = useState(() => Date.now() - 30 * 86_400_000);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [method, setMethod] = useState("all");
@@ -54,7 +57,7 @@ export default function PaymentsPage() {
   const [refundFor, setRefundFor] = useState<PaymentOut | null>(null);
   const [showAccounting, setShowAccounting] = useState(false);
   const [disputes, setDisputes] = useState<StripeDispute[]>([]);
-  const [disputesError, setDisputesError] = useState("");
+  const [, setDisputesError] = useState("");
   const [disputeFor, setDisputeFor] = useState<StripeDispute | null>(null);
   const [checkingPayment, setCheckingPayment] = useState<string | null>(null);
 
@@ -213,16 +216,28 @@ export default function PaymentsPage() {
 
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
-      {disputes.length === 0 ? (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-2.5" aria-label="Card disputes">
-          <div className="flex min-w-0 items-center gap-2.5 text-[13px]">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${disputesError ? "bg-warning" : "bg-success"}`} aria-hidden="true" />
-            <span className="font-medium text-foreground">Card disputes</span>
-            <span className="truncate text-muted-foreground">{disputesError || "No open disputes from Stripe."}</span>
-          </div>
-          <Button variant="ghost" onClick={() => void loadDisputes()}>Refresh</Button>
-        </div>
-      ) : (
+      {payments && payments.length > 0 && (() => {
+        // Figures from the payments already loaded; the main currency leads.
+        const cur = payments[0].currency;
+        const inCur = payments.filter((p) => p.currency === cur);
+        const since = monthAgo;
+        const recent = inCur.filter((p) => new Date(p.paid_at ?? p.created_at).getTime() >= since);
+        const ok = (p: PaymentOut) => ["succeeded", "partially_refunded", "refunded"].includes(p.status);
+        const collected = recent.filter(ok).reduce((n, p) => n + p.amount, 0);
+        const refunded = recent.reduce((n, p) => n + p.refunded_amount, 0);
+        const pending = inCur.filter((p) => p.status === "pending" || p.status === "processing");
+        const net = inCur.filter(ok).reduce((n, p) => n + p.amount - p.refunded_amount, 0);
+        return (
+          <StatStrip items={[
+            { label: "Collected, last 30 days", value: money(collected, cur), hint: `${recent.filter(ok).length} payments` },
+            { label: "Refunded, last 30 days", value: money(refunded, cur), hint: `${recent.filter((p) => p.refunded_amount > 0).length} refunds` },
+            { label: "Pending", value: money(pending.reduce((n, p) => n + p.amount, 0), cur), hint: pending.length ? `${pending.length} still clearing` : "Nothing waiting" },
+            { label: "Net collected", value: money(net, cur), hint: `${inCur.filter(ok).length} payments, net of refunds` },
+          ]} />
+        );
+      })()}
+
+      {disputes.length === 0 ? null : (
       <section className="mb-5 rounded-lg border border-warning-border" aria-label="Card disputes">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
@@ -373,7 +388,7 @@ export default function PaymentsPage() {
               <tbody>
                 {filtered.map((p) => (
                   <tr key={p.id} className={`${TR} transition-colors hover:bg-[var(--background)]`}>
-                    <td className={`${TD} ${CELL_FIRST} py-2.5 whitespace-nowrap tabular-nums`}>{(p.paid_at || p.created_at).slice(0, 10)}</td>
+                    <td className={`${TD} ${CELL_FIRST} py-2.5 whitespace-nowrap tabular-nums`}>{fmtDate(p.paid_at || p.created_at)}</td>
                     <td className={`${TD} ${CELL} py-2.5 text-[var(--foreground-muted)]`}>{titleCase(p.kind)}</td>
                     <td className={`${TD} ${CELL} py-2.5`}>
                       <span className="inline-flex items-center gap-1.5">

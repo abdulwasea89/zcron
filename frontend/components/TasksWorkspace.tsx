@@ -51,6 +51,7 @@ export function TasksWorkspace({ initialEditId }: { initialEditId?: string }) {
   const [editing, setEditing] = useState<TaskOut | null>(null);
   const [deleting, setDeleting] = useState<TaskOut | null>(null);
   const [viewing, setViewing] = useState<TaskOut | null>(null);
+  const [layout, setLayout] = useState<"cards" | "table">("cards");
   const [menuTask, setMenuTask] = useState<TaskOut | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const editDeepLinkHandled = useRef(false);
@@ -402,6 +403,12 @@ export function TasksWorkspace({ initialEditId }: { initialEditId?: string }) {
       </ListToolbar>
 
       {/* Flat workspace, not a card: rows are held by hairlines. */}
+      <div className="mt-3 flex justify-end">
+        <div role="radiogroup" aria-label="Layout" className="segmented">
+          <button type="button" role="radio" aria-checked={layout === "cards"} aria-pressed={layout === "cards"} onClick={() => setLayout("cards")}>Cards</button>
+          <button type="button" role="radio" aria-checked={layout === "table"} aria-pressed={layout === "table"} onClick={() => setLayout("table")}>Table</button>
+        </div>
+      </div>
       <div className="mt-3">
         {tasks === null ? (
           <Spinner label="Loading tasks..." />
@@ -411,6 +418,59 @@ export function TasksWorkspace({ initialEditId }: { initialEditId?: string }) {
             hint={search || activeTaskFilterCount ? "Adjust your search or filters and try again." : filter !== "all" ? "Try a different status tab." : "Create your first task to get started."}
             action={canEditTasks && filter === "all" && !search && !activeTaskFilterCount ? <Button onClick={() => { resetForm(); setShowForm(true); }}>+ New task</Button> : undefined}
           />
+        ) : layout === "cards" ? (
+          <div className="space-y-6">
+            {([
+              ["Overdue", filtered.filter((t) => !t.done && t.deadline && t.deadline.slice(0, 10) < todayKey), true],
+              ["Today", filtered.filter((t) => !t.done && t.deadline?.slice(0, 10) === todayKey), false],
+              ["Upcoming", filtered.filter((t) => !t.done && t.deadline && t.deadline.slice(0, 10) > todayKey), false],
+              ["No deadline", filtered.filter((t) => !t.done && !t.deadline), false],
+              ["Done", filtered.filter((t) => t.done), false],
+            ] as const).filter(([, list]) => list.length > 0).map(([label, list, late]) => (
+              <section key={label} aria-label={label}>
+                <h3 className={`mb-2 text-[13px] font-medium ${late ? "text-danger" : "text-foreground"}`}>{label} <span className="ml-1 font-normal text-muted-foreground">{list.length}</span></h3>
+                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {list.map((task) => {
+                    const overdue = task.deadline && !task.done && task.deadline.slice(0, 10) < todayKey;
+                    return (
+                      <li key={task.id} className={`task-card ${task.done ? "opacity-55" : ""}`}>
+                        <div className="flex items-start gap-2.5">
+                          <button
+                            type="button"
+                            disabled={task.done}
+                            onClick={() => markDone(task)}
+                            aria-label={task.done ? "Completed" : `Mark ${task.title} as done`}
+                            className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${task.done ? "border-success bg-success text-white" : "border-foreground/30 hover:border-foreground"}`}
+                          >
+                            {task.done && <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4"><path d="M4.5 12.75l6 6 9-13.5" /></svg>}
+                          </button>
+                          <button type="button" onClick={() => setViewing(task)} className={`min-w-0 flex-1 text-left text-[14px] font-medium leading-5 ${task.done ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                            <span className="line-clamp-2">{task.title}</span>
+                          </button>
+                          <button type="button" aria-label="Task actions" onClick={(e) => openMenu(task, e)} className="-mr-1 -mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground">
+                            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" /></svg>
+                          </button>
+                        </div>
+                        {task.description && <p className="mt-2 line-clamp-2 pl-[26px] text-[13px] text-muted-foreground">{task.description}</p>}
+                        <div className="mt-auto flex items-center justify-between gap-2 pl-[26px] pt-3 text-[12px]">
+                          <span className={`flex items-center gap-1.5 tabular-nums ${overdue ? "text-danger" : "text-muted-foreground"}`}>
+                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                            {task.deadline ? formatDate(task.deadline, timeZone) : "No deadline"}
+                          </span>
+                          {task.assignee_member_id ? (
+                            <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                              <Avatar name={memberById[task.assignee_member_id] || "?"} size="sm" />
+                              <span className="truncate">{memberById[task.assignee_member_id] || "—"}</span>
+                            </span>
+                          ) : <span className="text-muted-foreground">Unassigned</span>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className={TABLE}>

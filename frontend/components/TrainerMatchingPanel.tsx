@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Alert, Button, Input } from "@/components/ui";
+import { Alert, Button, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 type Match = { trainer_member_id: string; name: string; assigned_clients: number; already_assigned: boolean };
@@ -40,12 +40,12 @@ export function TrainerMatchingPanel({ members }: { members: Member[] }) {
     finally { setBusy(false); }
   }
 
-  return <section className="mb-6 border border-border bg-background p-5">
+  return <section className="mb-6 rounded-xl border border-border bg-card p-5">
     <h2 className="text-sm font-semibold">Match a member with a trainer</h2>
     <p className="mt-1 text-xs leading-5 text-muted-foreground">Find weekly availability in gym local time, ranked by fewer assigned clients. Assignment does not reserve an appointment. <Link href="/app/staff" className="underline underline-offset-4">Manage availability</Link></p>
     <form onSubmit={find} className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <label className="grid gap-1.5 text-xs text-muted-foreground">Member<select required disabled={busy} value={memberId} onChange={(event) => { setMemberId(event.target.value); setMatches(null); }} className="h-9 min-w-0 border border-border bg-background px-2 text-sm text-foreground"><option value="">Choose a member…</option>{members.map((member) => <option key={member.member_id} value={member.member_id}>{member.full_name || member.email}</option>)}</select></label>
-      <label className="grid gap-1.5 text-xs text-muted-foreground">Weekday<select disabled={busy} value={weekday} onChange={(event) => { setWeekday(event.target.value); setMatches(null); }} className="h-9 border border-border bg-background px-2 text-sm text-foreground">{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
+      <label className="grid gap-1.5 text-xs text-muted-foreground">Member<Select required disabled={busy} value={memberId} onChange={(event) => { setMemberId(event.target.value); setMatches(null); }} className="field"><option value="">Choose a member…</option>{members.map((member) => <option key={member.member_id} value={member.member_id}>{member.full_name || member.email}</option>)}</Select></label>
+      <label className="grid gap-1.5 text-xs text-muted-foreground">Weekday<Select disabled={busy} value={weekday} onChange={(event) => { setWeekday(event.target.value); setMatches(null); }} className="field">{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</Select></label>
       <Input label="From" type="time" required disabled={busy} value={start} onChange={(event) => { setStart(event.target.value); setMatches(null); }} />
       <Input label="Until" type="time" required disabled={busy} value={end} onChange={(event) => { setEnd(event.target.value); setMatches(null); }} />
       <Button type="submit" disabled={busy || !memberId} loading={busy}>Find trainers</Button>

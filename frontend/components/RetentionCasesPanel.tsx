@@ -19,7 +19,8 @@ function localDue(value: string | null) {
   return date.toISOString().slice(0, 16);
 }
 
-export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: string }) {
+export function RetentionCasesPanel({ focusMemberId = "", onFocusClose }: { focusMemberId?: string; onFocusClose?: () => void }) {
+  const focusedOnly = Boolean(onFocusClose);
   const [rows, setRows] = useState<Case[]>([]);
   const [members, setMembers] = useState<Person[]>([]);
   const [staff, setStaff] = useState<Person[]>([]);
@@ -38,7 +39,7 @@ export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: st
   const load = useCallback(() => api.get<Case[]>(`/retention/cases?include_closed=${includeClosed}`), [includeClosed]);
   useEffect(() => {
     let active = true;
-    void Promise.all([load(), focusMemberId ? api.get<Case | null>(`/retention/cases/${focusMemberId}`) : Promise.resolve(null)])
+    void Promise.all([focusedOnly ? Promise.resolve([]) : load(), focusMemberId ? api.get<Case | null>(`/retention/cases/${focusMemberId}`) : Promise.resolve(null)])
       .then(([items, focused]) => {
         if (!active) return;
         setRows(items);
@@ -50,7 +51,7 @@ export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: st
       })
       .catch((cause) => { if (active) setError((cause as ApiError).message || "Could not load retention cases."); });
     return () => { active = false; };
-  }, [load, focusMemberId]);
+  }, [load, focusMemberId, focusedOnly]);
   useEffect(() => {
     Promise.all([api.get<Person[]>("/cash/members"), api.get<Person[]>("/staff/directory")])
       .then(([people, team]) => { setMembers(people.filter((person) => person.role === "member")); setStaff(team); })
@@ -65,6 +66,10 @@ export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: st
     setDue(localDue(row?.due_at ?? null));
     setOutcome(""); setError(""); setOpen(true);
   }
+  function closeEditor() {
+    setOpen(false);
+    onFocusClose?.();
+  }
   async function save(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
@@ -73,11 +78,14 @@ export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: st
       if (requestKey.current?.body !== body) requestKey.current = { body, key: crypto.randomUUID() };
       await api.put(`/retention/cases/${memberId}`, payload, { "Idempotency-Key": requestKey.current.key });
       requestKey.current = null;
-      setOpen(false); setRows(await load()); toast.success(outcome ? "Retention outcome recorded." : "Retention case saved to the task queue.");
+      toast.success(outcome ? "Retention outcome recorded." : "Retention case saved to the task queue.");
+      if (onFocusClose) { closeEditor(); return; }
+      setRows(await load()); setOpen(false);
     } catch (cause) { setError((cause as ApiError).message || "Could not save this case."); }
     finally { setBusy(false); }
   }
-  return <section className="border border-border bg-card">
+  return <>
+    {!onFocusClose && <section className="border border-border bg-card">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
       <div><h2 className="text-sm font-semibold">Retention cases</h2><p className="mt-1 text-xs text-muted-foreground">One open case per member · assigned follow-ups appear in staff tasks · latest 500 records</p></div>
       <div className="flex items-center gap-3"><label className="text-xs"><input type="checkbox" checked={includeClosed} onChange={(event) => setIncludeClosed(event.target.checked)} /> Include closed</label><Button variant="secondary" onClick={() => edit()}>Open case</Button></div>
@@ -87,7 +95,8 @@ export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: st
       <div className="min-w-0"><p className="text-sm font-medium">{row.member_name}</p><p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{row.next_action}</p><p className="mt-1 text-xs text-muted-foreground">{staff.find((person) => person.member_id === row.assignee_member_id)?.name ?? "Unassigned"}{row.due_at ? ` · Due ${new Date(/Z$|[+-]\d{2}:\d{2}$/.test(row.due_at) ? row.due_at : `${row.due_at}Z`).toLocaleString()}` : ""}</p></div>
       <div className="flex items-center gap-2"><Badge tone={row.done ? "neutral" : "warning"}>{row.done ? titleCase(row.outcome ?? "completed") : "Open"}</Badge><Button variant="secondary" onClick={() => edit(row)}>{row.done ? "Start another case" : "Manage"}</Button></div>
     </li>)}</ul> : <p className="p-5 text-sm text-muted-foreground">No cases in this view.</p>}
-    <Sheet open={open} onOpenChange={setOpen}><SheetContent><SheetHeader><SheetTitle>Retention case</SheetTitle><SheetDescription>Assign the next action or close an existing case with an outcome.</SheetDescription></SheetHeader>
+    </section>}
+    <Sheet open={open} onOpenChange={(nextOpen) => { if (nextOpen) setOpen(true); else closeEditor(); }}><SheetContent><SheetHeader><SheetTitle>{focusedOnly ? "Member follow-up" : "Retention case"}</SheetTitle><SheetDescription>Assign a next step, or record the outcome of an existing follow-up.</SheetDescription></SheetHeader>
       <form onSubmit={save} className="flex min-h-0 flex-1 flex-col"><SheetBody className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <label className="block text-xs text-muted-foreground">Member<select required value={memberId} onChange={(event) => { setMemberId(event.target.value); setCaseId(null); }} className="mt-1.5 h-10 w-full border border-input bg-background px-2 text-sm text-foreground"><option value="">Choose member</option>{members.map((person) => <option key={person.member_id} value={person.member_id}>{person.full_name || person.email}</option>)}</select></label>
@@ -96,7 +105,7 @@ export function RetentionCasesPanel({ focusMemberId = "" }: { focusMemberId?: st
         <Input label="Follow-up due (optional, defaults to tomorrow)" type="datetime-local" value={due} onChange={(event) => setDue(event.target.value)} />
         <label className="block text-xs text-muted-foreground">Outcome<select value={outcome} onChange={(event) => setOutcome(event.target.value)} className="mt-1.5 h-10 w-full border border-input bg-background px-2 text-sm text-foreground"><option value="">Keep case open</option>{OUTCOMES.map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
         <p className="text-xs leading-5 text-muted-foreground">A recorded membership payment automatically closes the open case as “Payment received”. Other outcomes are recorded by staff. Closed cases remain in the history.</p>
-      </SheetBody><SheetFooter><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" disabled={busy || !memberId || !focusLoaded}>Save case</Button></SheetFooter></form>
+      </SheetBody><SheetFooter><Button type="button" variant="secondary" onClick={closeEditor}>Cancel</Button><Button type="submit" disabled={busy || !memberId || !focusLoaded}>Save case</Button></SheetFooter></form>
     </SheetContent></Sheet>
-  </section>;
+  </>;
 }

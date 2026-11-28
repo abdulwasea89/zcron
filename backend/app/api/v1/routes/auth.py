@@ -101,6 +101,9 @@ def _profile_out(user: User, member: OrganizationMember | None) -> ProfileOut:
         id_document_last4=member.id_document_last4 if member else None,
         summary=members_service.profile_summary(member, None, include_private=True) if member else None,
         daily_brief_email=bool(member and member.role in {Role.OWNER, Role.MANAGER} and member.daily_brief_email),
+        daily_brief_time=member.daily_brief_time if member else 540,
+        daily_brief_days=member.daily_brief_days if member else 127,
+        daily_brief_interval=member.daily_brief_interval if member else 0,
     )
 
 
@@ -119,19 +122,21 @@ async def update_profile(
             OrganizationMember.organization_id == ctx.org_id,
         ))
     ).scalar_one_or_none()
-    if "daily_brief_email" in data.model_fields_set:
+    if data.model_fields_set & {"daily_brief_email", "daily_brief_time", "daily_brief_days", "daily_brief_interval"}:
         if ctx.role not in {Role.OWNER, Role.MANAGER} or member is None:
             raise HTTPException(status_code=403, detail="Daily owner brief preferences require owner or manager access.")
-        value = bool(data.daily_brief_email)
-        if member.daily_brief_email != value:
-            old = member.daily_brief_email
-            member.daily_brief_email = value
+        changes = {field: getattr(data, field) for field in ("daily_brief_email", "daily_brief_time", "daily_brief_days", "daily_brief_interval")
+                   if field in data.model_fields_set and getattr(data, field) is not None}
+        old = {field: getattr(member, field) for field in changes}
+        if old != changes:
+            for field, value in changes.items():
+                setattr(member, field, value)
             session.add(member)
             await record_audit(
                 session, action="profile.daily_brief_email_updated",
                 organization_id=ctx.org_id, actor_user_id=ctx.user_id,
                 entity_type="organization_member", entity_id=member.id,
-                old_values={"daily_brief_email": old}, new_values={"daily_brief_email": value},
+                old_values=old, new_values=changes,
             )
     for field in ("full_name", "phone", "address", "city", "occupation", "education", "emergency_contact"):
         if field in data.model_fields_set:

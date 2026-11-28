@@ -144,6 +144,23 @@ class Settings(BaseSettings):
     # Public base URL of the Next.js portal. Used to build links that land in
     # invite emails, so the recipient can complete the flow in a browser.
     frontend_url: str = os.getenv("FRONTEND_URL", "http://localhost:3000")
+    # Browser origins allowed to call the API directly, comma separated. The
+    # frontend's own origin is always included. Never "*": with credentials
+    # allowed, a wildcard lets any website make logged-in requests.
+    cors_origins: str = os.getenv("CORS_ORIGINS", "")
+    # How many reverse proxies we control sit in front of the API. The client
+    # IP is read from that many hops from the right of X-Forwarded-For, never
+    # the first value, which the client can set to anything.
+    trusted_proxy_hops: int = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        origins = {self.frontend_url.rstrip("/")}
+        origins.update(o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip())
+        if self.app_env.strip().lower() not in {"prod", "production"}:
+            origins.update({"http://localhost:3000", "http://127.0.0.1:3000"})
+        origins.discard("*")
+        return sorted(origins)
 
     # ------------------------------------------------------ email / push / ai
     email_from: str = "no-reply@example.com"

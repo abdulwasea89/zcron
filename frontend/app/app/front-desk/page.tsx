@@ -6,6 +6,8 @@ import { z } from "zod";
 import { Select as RadixSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { RowMenu } from "@/components/RowMenu";
+import { LogOut } from "lucide-react";
 import { ListToolbar } from "@/components/ListToolbar";
 import { TABLE, THEAD_ROW, TH, TR, TD, CELL, CELL_FIRST, CELL_LAST } from "@/components/Table";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -247,12 +249,6 @@ export default function FrontDeskPage() {
         </div>
       )}
 
-      <section className="mb-6 grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4" aria-label="Front desk today">
-        <DeskStat label="Visitors today" value={summary ? String(summary.visitors_today) : "—"} />
-        <DeskStat label="Inside now" value={summary ? String(summary.inside_now) : "—"} />
-        <DeskStat label="Lockers free" value={summary ? String(Math.max(0, summary.lockers_total - summary.lockers_occupied)) : "—"} />
-        <DeskStat label="Lockers occupied" value={summary ? `${summary.lockers_occupied}/${summary.lockers_total}` : "—"} />
-      </section>
 
       <Sheet open={showVisitorForm} onOpenChange={setShowVisitorForm}>
         <SheetContent><SheetHeader><SheetTitle>Log a visitor</SheetTitle><SheetDescription>Record a walk-in, guest or day pass.</SheetDescription></SheetHeader><SheetBody>
@@ -324,7 +320,7 @@ export default function FrontDeskPage() {
             <EmptyState title={search ? "No matching visitors" : "No visitors yet"} hint={search ? "Try another name or type." : "Log a walk-in or day pass to see them here."} /> :
             <div className="overflow-x-auto"><table className={`${TABLE} min-w-[720px]`}>
               <thead><tr className={THEAD_ROW}>
-                <th className={`${TH} ${CELL_FIRST}`}>Name</th><th className={`${TH} ${CELL}`}>Type</th><th className={`${TH} ${CELL}`}>Arrival</th><th className={`${TH} ${CELL}`}>Amount</th><th className={`${TH} ${CELL}`}>Status</th><th className={`${TH} ${CELL_LAST}`}>Action</th>
+                <th className={`${TH} ${CELL_FIRST}`}>Name</th><th className={`${TH} ${CELL}`}>Type</th><th className={`${TH} ${CELL}`}>Arrival</th><th className={`${TH} ${CELL}`}>Amount</th><th className={`${TH} ${CELL}`}>Status</th><th className={`${TH} ${CELL_LAST} w-12`}><span className="sr-only">Actions</span></th>
               </tr></thead>
               <tbody>{filteredVisitors?.map((v) => <tr key={v.id} className={TR}>
                 <td className={`${TD} ${CELL_FIRST} py-3`}><p className="text-[13px] font-medium">{v.name}</p><p className="text-[11px] text-muted-foreground">{v.host_name ? `Guest of ${v.host_name}` : v.phone || ""}</p></td>
@@ -332,7 +328,7 @@ export default function FrontDeskPage() {
                 <td className={`${TD} ${CELL} py-3 text-[12px]`}>{clock(v.checked_in_at)}</td>
                 <td className={`${TD} ${CELL} py-3 text-[12px] tabular-nums`}>{v.paid && v.amount > 0 ? money(v.amount) : "—"}</td>
                 <td className={`${TD} ${CELL} py-3`}><Badge tone={v.checked_out_at ? "neutral" : "success"} size="sm">{v.checked_out_at ? "Out" : "Inside"}</Badge></td>
-                <td className={`${TD} ${CELL_LAST} py-3`}>{!v.checked_out_at && <Button variant="secondary" disabled={busy === v.id} onClick={() => checkOut(v.id)}>Check out</Button>}</td>
+                <td className={`${TD} ${CELL_LAST} py-3 text-right`}>{!v.checked_out_at && busy !== v.id && <RowMenu actions={[{ label: "Check out", icon: <LogOut className="size-4" aria-hidden="true" />, onSelect: () => checkOut(v.id) }]} />}</td>
               </tr>)}</tbody>
             </table></div>
         ) : (
@@ -357,11 +353,4 @@ export default function FrontDeskPage() {
       </div>
     </>
   );
-}
-
-function DeskStat({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 bg-background px-4 py-3">
-    <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
-    <span className="mt-1 block truncate text-lg font-semibold tabular-nums">{value}</span>
-  </div>;
 }

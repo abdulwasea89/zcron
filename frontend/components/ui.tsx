@@ -4,8 +4,10 @@ import { forwardRef, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Children, isValidElement } from "react";
+import { DateTimePicker } from "@/components/DateTimePicker";
 import type {
   ButtonHTMLAttributes,
+  ChangeEvent,
   InputHTMLAttributes,
   KeyboardEvent as ReactKeyboardEvent,
   SelectHTMLAttributes,
@@ -18,7 +20,7 @@ function cx(...parts: (string | false | undefined | null)[]): string {
 }
 
 /* Field-label voice: mono caps, letterspaced, muted (DESIGN §6.6). */
-const LABEL = "mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted-foreground";
+const LABEL = "mb-1.5 block text-xs font-medium text-muted-foreground";
 /* Softer label voice for long, narrow forms (e.g. the plan sheet), where a
    column of shouty caps reads as noise. Same slot, sentence case. */
 const LABEL_SENTENCE = "mb-1.5 block text-[13px] font-medium text-foreground";
@@ -186,9 +188,8 @@ export function CategoryTabs<T extends string>({
               <span
                 className={cx(
                   "tabular-nums",
-                  !underline &&
-                    "inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-foreground/10 px-1 text-[10px]",
-                  active ? "text-foreground" : "text-muted-foreground",
+                  "text-[12px] font-normal",
+                  active ? "text-foreground/60" : "text-muted-foreground/80",
                 )}
               >
                 {t.count}
@@ -228,6 +229,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { label, labelVariant = "caps", hint, error, className, id, prefix, suffix, trailing, size = "md", ...rest },
   ref,
 ) {
+  // Date and time fields use the app's own picker instead of the browser's.
+  if (rest.type === "date" || rest.type === "datetime-local" || rest.type === "time") {
+    return (
+      <DateField
+        mode={rest.type as "date" | "datetime-local" | "time"}
+        label={label}
+        labelVariant={labelVariant}
+        hint={hint}
+        error={error}
+        className={className}
+        id={id}
+        size={size}
+        input={rest}
+      />
+    );
+  }
   return (
     <label className="block">
       {label && <span className={labelVariant === "sentence" ? LABEL_SENTENCE : LABEL}>{label}</span>}
@@ -281,6 +298,54 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     </label>
   );
 });
+
+/** `Input` for date, datetime-local and time: same props and the same
+ *  `onChange(e)` with `e.target.value`, so call sites stay unchanged. */
+function DateField({
+  mode, label, labelVariant, hint, error, className, id, size, input,
+}: {
+  mode: "date" | "datetime-local" | "time";
+  label?: string;
+  labelVariant: "caps" | "sentence";
+  hint?: string;
+  error?: string;
+  className?: string;
+  id?: string;
+  size: "md" | "sm";
+  input: Omit<InputProps, "label" | "labelVariant" | "hint" | "error" | "className" | "id" | "prefix" | "suffix" | "trailing" | "size">;
+}) {
+  const controlled = input.value !== undefined;
+  const [own, setOwn] = useState(String(input.defaultValue ?? ""));
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  const value = controlled ? String(input.value ?? "") : own;
+  return (
+    <div className="block">
+      {label && <label htmlFor={fieldId} className={labelVariant === "sentence" ? LABEL_SENTENCE : LABEL}>{label}</label>}
+      <DateTimePicker
+        mode={mode}
+        id={fieldId}
+        value={value}
+        onValueChange={(next) => {
+          if (!controlled) setOwn(next);
+          input.onChange?.({ target: { value: next, name: input.name }, currentTarget: { value: next, name: input.name } } as unknown as ChangeEvent<HTMLInputElement>);
+        }}
+        min={typeof input.min === "string" ? input.min : undefined}
+        max={typeof input.max === "string" ? input.max : undefined}
+        required={input.required}
+        disabled={input.disabled}
+        name={input.name}
+        placeholder={input.placeholder}
+        invalid={!!error}
+        size={size}
+        className={className}
+        aria-label={label ? undefined : input["aria-label"]}
+      />
+      {hint && !error && <span className="mt-1.5 block truncate text-xs text-muted-foreground">{hint}</span>}
+      {error && <span className="auth-field-error">{error}</span>}
+    </div>
+  );
+}
 
 /* ── Select ───────────────────────────────────────────────────────────────
    Custom listbox, not a native <select>: the OS menu can't be themed, so the
@@ -560,7 +625,7 @@ export function Card({ children, className, hover = false }: { children: ReactNo
   return (
     <div
       className={cx(
-        "rounded-md border border-foreground/10 bg-card",
+        "glass-card rounded-md border",
         hover && "transition-colors duration-150 hover:border-foreground/25",
         className,
       )}
@@ -621,18 +686,19 @@ export function Badge({
   size?: "sm" | "md";
 }) {
   const tones: Record<string, string> = {
-    neutral: "bg-foreground/[0.06] text-muted-foreground",
-    success: "bg-success-bg text-success",
-    danger: "bg-danger-bg text-danger",
-    warning: "bg-warning-bg text-warning",
-    info: "bg-info-bg text-info",
+    neutral: "border-foreground/10 bg-foreground/[0.04] text-muted-foreground",
+    success: "border-success-border bg-success-bg text-success",
+    danger: "border-danger-border bg-danger-bg text-danger",
+    warning: "border-warning-border bg-warning-bg text-warning",
+    info: "border-info-border bg-info-bg text-info",
   };
   const sizes: Record<string, string> = {
     sm: "px-1.5 py-0.5 text-[10px]",
     md: "px-2 py-0.5 text-[11px]",
   };
   return (
-    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-md font-medium leading-tight", sizes[size], tones[tone])}>
+    <span className={cx("badge inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border font-medium leading-tight", sizes[size], tones[tone])}>
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
       {children}
     </span>
   );
@@ -813,10 +879,10 @@ export function StatCard({
         joined
           ? accent
             ? "bg-[color-mix(in_oklab,var(--brand)_6%,var(--card))]"
-            : "bg-card"
+            : "glass-card"
           : accent
-            ? "rounded-lg border border-brand/40 bg-brand/[0.04]"
-            : "rounded-lg border border-foreground/10",
+            ? "glass-card rounded-lg border border-brand/40"
+            : "glass-card rounded-lg border",
         className,
       )}
     >

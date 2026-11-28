@@ -15,7 +15,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +25,8 @@ from app.agent.swarm.types import STATUS_DONE
 from app.api.deps import get_session, require_capability
 from app.core.permissions import Capability
 from app.core.tenancy import IDEMPOTENCY_HEADER, TenantContext
-from app.integrations import llm
+from app.integrations import llm, ocr
+from app.core.rate_limit import rate_limiter
 from app.models.conversation import Conversation
 from app.models.conversation_message import ConversationMessage
 from app.models.idempotency_key import IdempotencyKey
@@ -675,3 +676,47 @@ async def _settle_interrupt(
         body=json.dumps({"title": conversation.title, "interrupt": interrupt}),
     )
     await session.commit()
+
+
+@router.post("/attachments")
+async def extract_attachment(
+    file: UploadFile = File(...),
+    _idempotency_key: str = Header(..., alias=IDEMPOTENCY_HEADER, min_length=1),
+    ctx: TenantContext = Depends(require_capability(Capability.USE_ASSISTANT)),
+):
+    """Extract prompt context without storing an uploaded file or changing gym records."""
+    allowed, _ = await rate_limiter.hit(
+        f"assistant-attachment:{ctx.org_id}:{ctx.user_id}", limit=20, window_seconds=3600
+    )
+    if not allowed:
+        raise HTTPException(429, "Too many attachments. Try again later.")
+    content = await file.read(5 * 1024 * 1024 + 1)
+    await file.close()
+    if not content or len(content) > 5 * 1024 * 1024:
+        raise HTTPException(422, "Choose a non-empty file up to 5 MB.")
+    extension = (file.filename or "").rsplit(".", 1)[-1].lower()
+    if extension in {"txt", "csv", "md", "json"}:
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(422, "Save the file as UTF-8 text and try again.") from exc
+        if any(ord(char) < 32 and char not in "\n\r\t" for char in text):
+            raise HTTPException(422, "This file contains binary data. Choose a text file.")
+    elif extension in {"png", "jpg", "jpeg", "webp"}:
+        try:
+            result = await ocr.extract_receipt(content)
+        except ValueError as exc:
+            raise HTTPException(422, "Choose a valid PNG, JPEG, or WebP image.") from exc
+        except TimeoutError as exc:
+            raise HTTPException(503, "Image reading timed out. Try a smaller image.") from exc
+        if "image_processing_unavailable" in result.flags:
+            raise HTTPException(503, "Image text extraction is unavailable on this server.")
+        text = result.raw_text
+    else:
+        raise HTTPException(422, "Choose TXT, CSV, Markdown, JSON, PNG, JPEG, or WebP.")
+    text = text.strip()
+    if not text:
+        raise HTTPException(422, "No readable text found. Try a clearer image or a text file.")
+    if len(text) > 6000:
+        raise HTTPException(422, "This file has too much text. Attach a smaller excerpt (up to 6,000 characters).")
+    return {"text": text}

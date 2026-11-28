@@ -27,17 +27,17 @@ const INBOX_PROVIDERS = [
   { id: "whatsapp", title: "WhatsApp · Twilio", detail: "Message members using your Twilio sender.", fields: [
     ["account_sid", "Account SID", "text"], ["auth_token", "Auth Token", "password"], ["from_number", "WhatsApp sender", "text"],
   ] },
-  { id: "telegram", title: "Telegram", detail: "Create a bot with @BotFather, then paste its token. Acron checks the token and registers its own signed webhook, so there is no URL to copy.", fields: [
+  { id: "telegram", title: "Telegram", detail: "Create a bot with @BotFather, then paste its token. Zcron checks the token and registers its own signed webhook, so there is no URL to copy.", fields: [
     ["bot_token", "Bot token from @BotFather", "password"],
   ] },
   { id: "line", title: "LINE", detail: "Connect your LINE Official Account.", fields: [
     ["access_token", "Channel access token", "password"], ["channel_secret", "Channel secret", "password"],
   ] },
-  { id: "instagram", title: "Instagram Messaging", detail: "Uses the Instagram API with Instagram Login. Paste a long-lived Instagram access token with instagram_business_manage_messages; Acron detects the account and subscribes it to message webhooks. Pick any verify token and enter the same value in Meta.", fields: [
+  { id: "instagram", title: "Instagram Messaging", detail: "Uses the Instagram API with Instagram Login. Paste a long-lived Instagram access token with instagram_business_manage_messages; Zcron detects the account and subscribes it to message webhooks. Pick any verify token and enter the same value in Meta.", fields: [
     ["access_token", "Instagram access token (long-lived)", "password"], ["app_secret", "Instagram app secret", "password"], ["verify_token", "Webhook verify token (you choose)", "password"],
     ["sender_id", "Instagram account ID (optional, detected)", "text"],
   ] },
-  { id: "messenger", title: "Facebook Messenger and lead ads", detail: "Paste your Facebook Page ID and a Page access token with pages_messaging and pages_manage_metadata. Acron verifies the Page and subscribes it to messages (and lead forms, if listed). Pick any verify token and enter the same value in Meta.", fields: [
+  { id: "messenger", title: "Facebook Messenger and lead ads", detail: "Paste your Facebook Page ID and a Page access token with pages_messaging and pages_manage_metadata. Zcron verifies the Page and subscribes it to messages (and lead forms, if listed). Pick any verify token and enter the same value in Meta.", fields: [
     ["sender_id", "Facebook Page ID", "text"], ["page_access_token", "Page access token", "password"], ["app_secret", "Meta app secret", "password"], ["verify_token", "Webhook verify token (you choose)", "password"],
     ["lead_form_ids", "Lead form IDs (optional, comma-separated)", "text"],
   ] },

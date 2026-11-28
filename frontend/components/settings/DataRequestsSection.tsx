@@ -188,7 +188,7 @@ export function DataRequestsSection({ onNavigate }: { onNavigate?: () => void })
   }
 
   return (
-    <div className="space-y-6 py-5">
+    <div className="space-y-5 px-4 py-5 sm:px-5">
       <form onSubmit={(event) => void createRequest(event)} className="rounded-lg border border-border p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

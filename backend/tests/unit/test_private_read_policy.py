@@ -43,7 +43,9 @@ async def test_current_membership_overrides_old_owner_token(monkeypatch, inactiv
                 AuthSession: SimpleNamespace(revoked=False, user_id='other' if wrong_session else 'user',
                                              organization_id='org')}[model]
 
-    session = SimpleNamespace(get=get, execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: membership)))
+    # get_tenant loads user, membership, org and session in one query.
+    row = (await get(User, 'user'), membership, await get(Organization, 'org'), await get(AuthSession, 'session'))
+    session = SimpleNamespace(get=get, execute=AsyncMock(return_value=SimpleNamespace(first=lambda: row)))
     req = request()
     if expected:
         with pytest.raises(HTTPException) as exc:

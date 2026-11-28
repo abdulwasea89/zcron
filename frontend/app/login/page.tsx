@@ -3,10 +3,17 @@
 import { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Building2, Mail, UserPlus, Users } from "lucide-react";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { loginSchema } from "@/lib/validation/auth";
 import { collectErrors } from "@/lib/validation/shared";
+
+const accountOptions = [
+  { href: "/join", title: "Join a gym", detail: "I have my gym’s code", Icon: Users },
+  { href: "/redeem", title: "Accept a staff invite", detail: "I received an invite from my gym", Icon: UserPlus },
+  { href: "/register", title: "Register a gym", detail: "I want to set up a gym workspace", Icon: Building2 },
+];
 
 function LoginForm() {
   const router = useRouter();
@@ -24,10 +31,11 @@ function LoginForm() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const emailRef = useRef<HTMLInputElement>(null);
+  const mfaRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    emailRef.current?.focus();
-  }, []);
+    if (needsMfa) mfaRef.current?.focus();
+  }, [needsMfa]);
 
   function validate(): boolean {
     const { success, errors } = collectErrors(loginSchema, { email, password, orgCode });
@@ -67,56 +75,74 @@ function LoginForm() {
     }
   }
 
+  function backToSignIn() {
+    setNeedsMfa(false);
+    setPassword("");
+    setShowPassword(false);
+    setMfaCode("");
+    setError("");
+    requestAnimationFrame(() => emailRef.current?.focus());
+  }
+
   return (
     <AuthShell
-      title={needsMfa ? "One more quick check" : "Welcome back"}
-      description={needsMfa ? "Enter the code from your authenticator app to continue securely." : undefined}
-      footer={
-        <div className="space-y-2 text-left">
-          <p className="text-center text-sm text-[var(--muted)]">New here? Pick what fits you:</p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <Link href="/join" className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm transition-colors hover:bg-[var(--surface-secondary,rgba(127,127,127,0.08))]">
-              <span className="block font-medium text-[var(--foreground)]">Join a gym</span>
-              <span className="block text-xs text-[var(--muted)]">Member, with its gym code</span>
-            </Link>
-            <Link href="/redeem" className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm transition-colors hover:bg-[var(--surface-secondary,rgba(127,127,127,0.08))]">
-              <span className="block font-medium text-[var(--foreground)]">Staff invite</span>
-              <span className="block text-xs text-[var(--muted)]">Manager, trainer, front desk</span>
-            </Link>
-            <Link href="/register" className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm transition-colors hover:bg-[var(--surface-secondary,rgba(127,127,127,0.08))]">
-              <span className="block font-medium text-[var(--foreground)]">Register a gym</span>
-              <span className="block text-xs text-[var(--muted)]">Owners, start here</span>
-            </Link>
+      title={needsMfa ? "Verify your identity" : "Sign in"}
+      description={needsMfa
+        ? <>Enter the 6-digit authenticator code for <strong className="font-medium text-foreground">{email.trim()}</strong>.</>
+        : "Access your gym workspace or member account."}
+      aside={needsMfa ? undefined : (
+        <section aria-labelledby="new-to-gym" className="min-w-0 rounded-2xl border border-border bg-background p-4 sm:p-6">
+          <h2 id="new-to-gym" className="mb-3 text-lg font-semibold tracking-tight text-foreground">New here?</h2>
+          <div className="divide-y divide-border">
+            {accountOptions.map(({ href, title, detail, Icon }) => (
+              <Link key={href} href={href} className="group flex min-h-14 items-center gap-3 rounded-sm py-3 hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-muted-foreground group-hover:text-foreground">
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-medium">{title}</span>
+                  <span className="block text-sm leading-5 text-muted-foreground">{detail}</span>
+                </span>
+                <ArrowRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            ))}
           </div>
-          <p className="text-center text-xs text-[var(--muted)]">Got a member invite email? <Link href="/redeem/member" className="auth-link">Use your invite code</Link></p>
-        </div>
-      }
+          <div className="mt-3 border-t border-border pt-3 text-sm leading-5 text-muted-foreground">
+            <p>Got a member invite email?</p>
+            <Link href="/redeem/member" className="inline-flex min-h-9 items-center font-medium text-brand underline-offset-4 hover:underline">Use your invite code</Link>
+          </div>
+        </section>
+      )}
     >
-      <div className="auth-form-card auth-login-form">
-        {error && (
-          <div className="mb-5">
-            <Alert onDismiss={() => setError("")}>{error}</Alert>
-          </div>
-        )}
+      {error && (
+        <div className="mb-5">
+          <Alert onDismiss={() => setError("")}>{error}</Alert>
+        </div>
+      )}
 
-        <form onSubmit={onSubmit} className="space-y-5">
-          {!needsMfa ? (
-            <>
-              <Input
-                ref={emailRef}
-                label="Email"
-                labelVariant="sentence"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); setFieldErrors((p) => ({ ...p, email: "" })); }}
-                placeholder="you@example.com"
-                error={fieldErrors.email}
-              />
+      <form onSubmit={onSubmit} className="space-y-5">
+        {!needsMfa ? (
+          <>
+            <Input
+              ref={emailRef}
+              label="Email address"
+              name="email"
+              labelVariant="sentence"
+              type="email"
+              autoComplete="username"
+              spellCheck={false}
+              required
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); setFieldErrors((p) => ({ ...p, email: "" })); }}
+              placeholder="you@example.com"
+              error={fieldErrors.email}
+              aria-invalid={Boolean(fieldErrors.email)}
+            />
 
+            <div>
               <Input
                 label="Password"
+                name="password"
                 labelVariant="sentence"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
@@ -125,10 +151,11 @@ function LoginForm() {
                 onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: "" })); }}
                 placeholder="Enter your password"
                 error={fieldErrors.password}
+                aria-invalid={Boolean(fieldErrors.password)}
                 trailing={
                   <button
                     type="button"
-                    className="password-toggle"
+                    className="min-h-10 rounded px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
@@ -137,72 +164,73 @@ function LoginForm() {
                 }
               />
 
+              <Link href="/forgot-password" className="mt-2 block w-fit text-sm font-medium text-brand underline-offset-4 hover:underline">
+                Forgot password?
+              </Link>
+            </div>
+
+            <div>
               <Input
                 label="Gym code"
+                name="org_code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                aria-describedby="login-org-hint"
                 labelVariant="sentence"
                 value={orgCode}
                 onChange={(e) => { setOrgCode(e.target.value.toUpperCase()); setFieldErrors((p) => ({ ...p, orgCode: "" })); }}
-                placeholder="IRON-PULS-3K9"
-                hint="Members and staff: your gym's code. Owners can leave it blank."
-                autoComplete="organization"
+                placeholder="e.g. IRON-PULS-3K9"
+                autoComplete="off"
                 error={fieldErrors.orgCode}
+                aria-invalid={Boolean(fieldErrors.orgCode)}
               />
 
-              <div className="flex items-center justify-between gap-4">
-                <Link
-                  href="/recover-codes"
-                  className="text-sm font-medium text-[var(--muted)]  transition-colors"
-                >
-                  Forgot your gym code?
-                </Link>
-                <Link
-                  href="/forgot-password"
-                  className="text-sm font-medium  text-[var(--muted)]  hover:underline shrink-0"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-
-              <Button type="submit" loading={loading} className="w-full">
-                Sign in
-              </Button>
-            </>
-          ) : (
-            <>
-              <div className="rounded-xl bg-[var(--primary-light)] px-4 py-3.5 text-sm leading-relaxed text-[var(--primary)]">
-                Open your authenticator app and enter the 6-digit code for Zcron.
-              </div>
-
-              <Input
-                label="Authenticator code"
-                labelVariant="sentence"
-                inputMode="numeric"
-                maxLength={6}
-                required
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="000000"
-                autoComplete="one-time-code"
-              />
-
-              <Button type="submit" loading={loading} className="w-full">
-                Verify & sign in
-              </Button>
-            </>
-          )}
-        </form>
-
-        {!needsMfa && (
-          <div className="auth-divider-wrap">
-            <div className="auth-divider">or</div>
-            <div className="text-center">
-              <Link href="/magic-link" className="text-sm font-medium text-[var(--primary)] hover:underline">
-                Send a secure sign-in link instead
+              <p id="login-org-hint" className="mt-1.5 text-sm leading-5 text-muted-foreground">
+                Members and staff enter their gym code. Owners can leave it blank.
+              </p>
+              <Link href="/recover-codes" className="mt-2 block w-fit text-sm font-medium text-brand underline-offset-4 hover:underline">
+                Find your gym code
               </Link>
             </div>
-          </div>
+
+            <Button type="submit" loading={loading} className="min-h-11 w-full text-base">
+              Sign in
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <Input
+              ref={mfaRef}
+              label="Authenticator code"
+              name="mfa_code"
+              pattern="[0-9]{6}"
+              labelVariant="sentence"
+              inputMode="numeric"
+              maxLength={6}
+              required
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+              placeholder="000000"
+              autoComplete="one-time-code"
+            />
+
+            <Button type="submit" loading={loading} className="min-h-11 w-full text-base">
+              Verify and sign in
+            </Button>
+            <Button type="button" variant="ghost" disabled={loading} onClick={backToSignIn} className="min-h-11 w-full">
+              Use a different account
+            </Button>
+          </>
         )}
-      </div>
+      </form>
+
+      {!needsMfa && (
+        <Link href="/magic-link" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-3 text-center text-sm font-medium transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-brand">
+          <Mail size={16} aria-hidden="true" />
+          Email me a sign-in link
+        </Link>
+      )}
     </AuthShell>
   );
 }
@@ -210,8 +238,8 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <div className="flex h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--primary)]" />
+      <div role="status" className="flex min-h-dvh items-center justify-center text-muted-foreground">
+        Loading sign-in…
       </div>
     }>
       <LoginForm />

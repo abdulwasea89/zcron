@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ModalSplit } from "./ModalStage"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 
 function cn(...inputs: (string | false | null | undefined)[]) {
@@ -38,7 +39,7 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/25 data-[state=closed]:pointer-events-none data-[state=closed]:invisible",
+      "sheet-scrim fixed inset-0 z-50 bg-black/25 data-[state=closed]:pointer-events-none data-[state=closed]:invisible",
       "data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out",
       className,
     )}
@@ -48,6 +49,16 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName
 
 const SIDES = {
+  /* Create and edit forms: a centred modal (the default for right-side sheets
+     below, unless the caller asks for "drawer"). */
+  modal: {
+    placement: "sheet-modal border",
+    motion: "",
+  },
+  drawer: {
+    placement: "inset-y-0 right-0 h-full border-l",
+    motion: "data-[state=open]:animate-sheet-in-right data-[state=closed]:animate-sheet-out-right",
+  },
   right: {
     placement: "inset-y-0 right-0 h-full border-l",
     motion: "data-[state=open]:animate-sheet-in-right data-[state=closed]:animate-sheet-out-right",
@@ -64,14 +75,17 @@ const SheetContent = React.forwardRef<
     side?: keyof typeof SIDES
   }
 >(({ className, children, side = "right", ...props }, ref) => {
-  const { placement, motion } = SIDES[side]
+  // Right-side sheets open as centred modals; record views (record-sheet) and
+  // callers that ask for "drawer" keep the slide-in panel.
+  const resolved = side === "right" && !String(className ?? "").includes("record-sheet") ? "modal" : side
+  const { placement, motion } = SIDES[resolved]
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed z-50 flex w-full flex-col border-[var(--border)] bg-card shadow-2xl shadow-black/25 data-[state=closed]:pointer-events-none data-[state=closed]:invisible",
+          "sheet-panel fixed z-50 flex w-full flex-col border-[var(--border)] glass data-[state=closed]:pointer-events-none data-[state=closed]:invisible",
           placement,
           motion,
           // Callers widen the panel by setting `--sheet-max-w` (e.g. the view
@@ -81,7 +95,7 @@ const SheetContent = React.forwardRef<
         )}
         {...props}
       >
-        {children}
+        {resolved === "modal" ? <ModalSplit>{children}</ModalSplit> : children}
       </SheetPrimitive.Content>
     </SheetPortal>
   )
@@ -92,7 +106,7 @@ const SheetHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("shrink-0 border-b border-[var(--border)] px-6 py-5", className)} {...props} />
+  <div ref={ref} className={cn("sheet-header shrink-0 border-b border-[var(--border)] px-6 py-5", className)} {...props} />
 ))
 SheetHeader.displayName = "SheetHeader"
 

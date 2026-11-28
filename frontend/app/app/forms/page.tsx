@@ -230,7 +230,7 @@ export default function FormsPage() {
         <SheetContent className="[--sheet-max-w:560px]">
           <SheetHeader>
             <SheetTitle>{editing ? `New version of ${editing.title}` : "New form"}</SheetTitle>
-            <SheetDescription>Use gym-approved wording. Acron does not provide legal or medical templates.</SheetDescription>
+            <SheetDescription>Use gym-approved wording. Zcron does not provide legal or medical templates.</SheetDescription>
           </SheetHeader>
           <SheetBody className="space-y-4">
             <Input label="Form title" labelVariant="sentence" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} placeholder="e.g. Liability waiver" hint={title.length > 0 && title.trim().length < 2 ? "Title needs at least 2 characters." : undefined} />

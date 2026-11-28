@@ -324,6 +324,6 @@ celery_app.conf.beat_schedule = {
     },
     "daily-owner-briefing": {
         "task": "owner.daily_briefing",
-        "schedule": crontab(minute="*/15"),  # local 09:00 delivery window
+        "schedule": crontab(minute="*"),
     },
 }

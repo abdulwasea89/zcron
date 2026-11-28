@@ -92,7 +92,7 @@ export function AuditWorkspace({ embedded = false }: { embedded?: boolean }) {
   const verifyIntegrity = useCallback(async () => {
     setIntegrityError("");
     try { setIntegrity(await api.get<AuditIntegrity>("/audit/integrity")); }
-    catch (cause) { setIntegrityError((cause as ApiError).message || "Could not verify the audit chain."); }
+    catch (cause) { setIntegrity(null); setIntegrityError((cause as ApiError).message || "Could not verify the audit chain."); }
   }, []);
 
   useEffect(() => { queueMicrotask(() => void verifyIntegrity()); }, [verifyIntegrity]);
@@ -120,13 +120,15 @@ export function AuditWorkspace({ embedded = false }: { embedded?: boolean }) {
 
   const body = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-foreground/10 px-4 py-3" role="status">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5" role="status">
         <div><p className="text-sm font-medium">{integrity?.valid ? "Audit chain verified" : integrity ? "Audit chain integrity issue" : "Audit chain status unavailable"}</p><p className="mt-1 text-xs text-muted-foreground">{integrity ? `${integrity.checked} chained events checked · ${integrity.legacy} older events predate chain verification.` : integrityError || "Checking recorded event integrity…"}</p></div>
         <Button variant="secondary" onClick={() => void verifyIntegrity()}>Verify now</Button>
       </div>
-      {integrity && !integrity.valid && <Alert>The audit chain does not match its stored head. Review this with your platform administrator.</Alert>}
-      <p className="text-xs leading-5 text-muted-foreground">The chain detects changes or removals in recorded entries. It cannot stop someone with direct database write access from rewriting both the records and the stored chain head.</p>
-      <div className="py-4">
+      <div className="space-y-3 px-4 py-4 sm:px-5">
+        {integrity && !integrity.valid && <Alert>Audit chain verification failed. An entry or chain head may be inconsistent; review this with your platform administrator.</Alert>}
+        <p className="text-xs leading-5 text-muted-foreground">The chain detects changes or removals in recorded entries. It cannot stop someone with direct database write access from rewriting both the records and the stored chain head.</p>
+      </div>
+      <div className="px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[200px] flex-1">
             <Input
@@ -166,7 +168,7 @@ export function AuditWorkspace({ embedded = false }: { embedded?: boolean }) {
         </div>
       </div>
 
-      <div className="py-4">
+      <div className="px-4 py-5 sm:px-5">
         <div className="flex items-baseline justify-between gap-3">
           <SubHeading>Events</SubHeading>
           {logs && (
@@ -176,7 +178,7 @@ export function AuditWorkspace({ embedded = false }: { embedded?: boolean }) {
           )}
         </div>
 
-        <div className="mt-3 border border-foreground/10 bg-card">
+        <div className="mt-3 overflow-x-auto overscroll-contain rounded-lg border border-foreground/10 bg-card">
           {logs === null ? (
             <Spinner label="Loading audit log..." />
           ) : logs.length === 0 ? (
@@ -187,13 +189,13 @@ export function AuditWorkspace({ embedded = false }: { embedded?: boolean }) {
             />
           ) : (
             <>
-              <div className="flex items-center gap-4 border-b border-foreground/10 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-widest text-[var(--muted-foreground)]">
+              <div className="flex min-w-[600px] items-center gap-4 border-b border-foreground/10 px-5 py-3 text-xs font-medium text-muted-foreground">
                 <span className="w-32 shrink-0">Time</span>
                 <span className="flex-1">Action</span>
                 <span className="flex-1">Actor</span>
                 <span className="flex-1">Entity</span>
               </div>
-              <Accordion multiple key={page + actionFilter + search + entityType}>
+              <Accordion multiple className="min-w-[600px]" key={page + actionFilter + search + entityType}>
                 {logs.map((log) => (
                   <AccordionItem key={log.id} value={log.id}>
                     <AccordionTrigger>

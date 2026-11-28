@@ -1,19 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { navForRole } from "@/components/Sidebar";
 
-/**
- * Admin page header: a sans-semibold title with an optional subtitle and a
- * right-aligned action. The old route-derived eyebrow was removed — the page
- * title carries the context on its own.
- *
- * The action is aligned to the *top* of the text block, not its bottom: with a
- * subtitle present, `items-end` parked the button level with the second line
- * of prose, so it read as belonging to the subtitle rather than the heading.
- * Top-aligned it sits on the title's own line — and since every header action
- * is the default h-8 against a ~35px title line box, that also reads as
- * vertically centred on the title.
- */
+/** The nav icon for the current page, so the header bar reads like the sidebar. */
+function pageIcon(pathname: string): string | null {
+  const items = navForRole(undefined, undefined);
+  const hit = items
+    .filter((i) => i.href !== "/app" && (pathname === i.href || pathname.startsWith(i.href + "/")))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return hit?.icon ?? null;
+}
+
 export function PageHeader({
   title,
   subtitle,
@@ -23,14 +22,20 @@ export function PageHeader({
   subtitle?: string;
   action?: ReactNode;
 }) {
+  const icon = pageIcon(usePathname() ?? "");
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
+    <div className="page-header mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-foreground sm:text-[28px]">
+        {icon && (
+          <svg className="page-header-icon hidden size-4 shrink-0 self-center text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={icon} />
+          </svg>
+        )}
+        <h1 className="text-[length:var(--app-title-size,1.75rem)] font-medium leading-tight tracking-tight text-balance wrap-anywhere text-foreground">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{subtitle}</p>
+          <p className="mt-2 max-w-2xl text-base leading-6 wrap-anywhere text-muted-foreground">{subtitle}</p>
         )}
       </div>
       {action}

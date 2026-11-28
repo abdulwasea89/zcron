@@ -8,9 +8,9 @@ import { api, ApiError } from "@/lib/api";
 import type { TaskOut } from "@/lib/types";
 import { DashboardWorkSheet } from "@/components/DashboardWorkSheet";
 import { dashboardWork, type DashboardWork } from "@/lib/dashboard-work";
-import { Check, ChevronRight, CircleCheck, EyeOff, ListPlus, LoaderCircle, MoreHorizontal, Phone, Pencil } from "lucide-react";
+import { Check, EyeOff, ListPlus, LoaderCircle, MoreHorizontal, Phone, Pencil } from "lucide-react";
 import { Button } from "@/components/ui";
-import { DashboardEmptyState, DashboardRetry } from "@/components/DashboardUI";
+import { DashboardRetry } from "@/components/DashboardUI";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
@@ -134,41 +134,122 @@ export function DashboardTaskList({
   ].sort((a, b) => a.priority - b.priority || a.label.localeCompare(b.label));
   const visibleItems = showAll ? items : items.slice(0, 3);
 
-  return <>
-    <div className="dash-section-heading"><h2>Priorities</h2><span className="dash-badge" data-tone={items.length ? "warning" : "success"}>{items.length} open</span></div>
-    {unavailable && <DashboardRetry>Tasks couldn’t load. Alerts below are still available.</DashboardRetry>}
-    {items.length ? <ul className="dash-priorities">
-      {visibleItems.map(item => {
-        const action = dashboardWork(item);
-        const busy = item.task ? completing === item.task.id : addingTaskFor === item.key || hidingKey === item.key;
-        return <li key={item.id} className="dash-priority">
-          <span className="dash-status-dot" data-tone={item.tone} aria-hidden="true" />
-          <div className="dash-priority-copy">
-            {action ? <button type="button" onClick={() => setWork(action)}>{item.label}</button> : <Link href={item.href}>{item.label}</Link>}
-            <span className="dash-meta">{item.value}</span>
-          </div>
-          <div className="dash-row-actions">
-            <Button variant="secondary" className="dash-button dash-secondary" disabled={busy} onClick={() => action ? setWork(action) : router.push(item.href)}>Open<ChevronRight aria-hidden="true" /></Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="ghost" className="dash-button dash-ghost dash-icon-button" disabled={busy} aria-label={`More actions for ${item.label}`}>{busy ? <LoaderCircle className="animate-spin" aria-label="Saving" /> : <MoreHorizontal aria-hidden="true" />}</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="dashboard-menu">
-                {item.phone && <DropdownMenuItem asChild><a href={`tel:${item.phone}`}><Phone aria-hidden="true" />Call</a></DropdownMenuItem>}
-                {item.task && canEditTasks && <DropdownMenuItem onSelect={() => setWork(action)}><Pencil aria-hidden="true" />Edit task</DropdownMenuItem>}
-                {item.task && <DropdownMenuItem disabled={completing !== null} onSelect={() => void complete(item.task!)}><Check aria-hidden="true" />Mark complete</DropdownMenuItem>}
-                {!item.task && canEditTasks && <DropdownMenuItem disabled={addingTaskFor !== null} onSelect={() => void createFollowUpTask(item)}><ListPlus aria-hidden="true" />Add task</DropdownMenuItem>}
-                {!item.task && <DropdownMenuItem onSelect={() => void hideAttention(item.key)}><EyeOff aria-hidden="true" />Hide from dashboard</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </li>;
-      })}
-    </ul> : !unavailable && <DashboardEmptyState icon={<CircleCheck />} title="You’re all caught up" href="/app/tasks" action="View tasks">Your tasks and follow-ups will appear here when they need attention.</DashboardEmptyState>}
-    <div className="dash-task-footer">
-      {items.length > 3 && <Button variant="ghost" className="dash-button dash-ghost" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? "Show fewer" : `View all ${items.length}`}<ChevronRight aria-hidden="true" /></Button>}
-      <Link href="/app/tasks" className="dash-button dash-ghost">All tasks<ChevronRight aria-hidden="true" /></Link>
-      {attention.length > 0 && <Link href="/app/approvals" className="dash-button dash-ghost">Review queue<ChevronRight aria-hidden="true" /></Link>}
-      {hiddenKeys.length > 0 && <Button variant="ghost" className="dash-button dash-ghost" disabled={restoringHidden} loading={restoringHidden} onClick={() => void restoreHidden()}>Restore hidden ({hiddenKeys.length})</Button>}
-    </div>
-    <DashboardWorkSheet work={work} onClose={() => { setWork(null); router.refresh(); }} />
-  </>;
+  return (
+    <>
+      <div className="dash-section-heading">
+        <h2>Priorities</h2>
+        {items.length > 0 && (
+          <span className="dash-count-label" data-active="true">
+            {items.length} open
+          </span>
+        )}
+      </div>
+      {unavailable && <DashboardRetry>Tasks couldn’t load. Alerts below are still available.</DashboardRetry>}
+      {items.length ? (
+        <ul className="dash-priorities">
+          {visibleItems.map((item) => {
+            const action = dashboardWork(item);
+            const busy = item.task ? completing === item.task.id : addingTaskFor === item.key || hidingKey === item.key;
+            return (
+              <li key={item.id} className="dash-priority">
+                <span className="dash-status-dot" data-tone={item.tone} aria-hidden="true" />
+                <div className="dash-priority-copy">
+                  {action ? (
+                    <button type="button" className="dash-priority-title" onClick={() => setWork(action)}>
+                      {item.label}
+                    </button>
+                  ) : (
+                    <Link href={item.href} className="dash-priority-title">
+                      {item.label}
+                    </Link>
+                  )}
+                  <span className="dash-meta">{item.value}</span>
+                </div>
+                <div className="dash-row-actions">
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => (action ? setWork(action) : router.push(item.href))}
+                  >
+                    Open
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        className="w-8 px-0"
+                        disabled={busy}
+                        aria-label={`More actions for ${item.label}`}
+                      >
+                        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-label="Saving" /> : <MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="dashboard-menu">
+                      {item.phone && (
+                        <DropdownMenuItem asChild>
+                          <a href={`tel:${item.phone}`}>
+                            <Phone className="h-4 w-4" aria-hidden="true" />
+                            Call
+                          </a>
+                        </DropdownMenuItem>
+                      )}
+                      {item.task && canEditTasks && (
+                        <DropdownMenuItem onSelect={() => setWork(action)}>
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          Edit task
+                        </DropdownMenuItem>
+                      )}
+                      {item.task && (
+                        <DropdownMenuItem disabled={completing !== null} onSelect={() => void complete(item.task!)}>
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                          Mark complete
+                        </DropdownMenuItem>
+                      )}
+                      {!item.task && canEditTasks && (
+                        <DropdownMenuItem disabled={addingTaskFor !== null} onSelect={() => void createFollowUpTask(item)}>
+                          <ListPlus className="h-4 w-4" aria-hidden="true" />
+                          Add task
+                        </DropdownMenuItem>
+                      )}
+                      {!item.task && (
+                        <DropdownMenuItem onSelect={() => void hideAttention(item.key)}>
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          Hide from dashboard
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        !unavailable && (
+          <p className="dash-meta">No open priorities.</p>
+        )
+      )}
+      <div className="dash-task-footer">
+        {items.length > 3 && (
+          <Button variant="ghost" aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>
+            {showAll ? "Show fewer" : `View all ${items.length}`}
+          </Button>
+        )}
+        <Link href="/app/tasks" className="dash-link">
+          All tasks
+        </Link>
+        {attention.some((item) => item.href === "/app/approvals" || item.href === "/app/receipts") && (
+          <Link href="/app/approvals" className="dash-link">
+            Review queue
+          </Link>
+        )}
+        {hiddenKeys.length > 0 && (
+          <Button variant="ghost" disabled={restoringHidden} loading={restoringHidden} onClick={() => void restoreHidden()}>
+            Restore hidden ({hiddenKeys.length})
+          </Button>
+        )}
+      </div>
+      <DashboardWorkSheet work={work} onClose={() => { setWork(null); router.refresh(); }} />
+    </>
+  );
 }

@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
+import { Geist } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
+import { FrontDesk } from "@/components/home/FrontDesk";
+import { PlanPicker } from "@/components/home/PlanPicker";
+import { RoleTabs } from "@/components/home/RoleTabs";
+import { ScrollStory } from "@/components/home/ScrollStory";
+import { SmoothScroll } from "@/components/home/SmoothScroll";
 import { PublicShell } from "@/components/public/PublicShell";
 import { isAuthenticated } from "@/lib/session";
-import { BRAND } from "@/lib/site";
+import { BRAND, TIERS } from "@/lib/site";
+import "./home.css";
 
 export const metadata: Metadata = {
   title: `${BRAND} — Gym management for independent gyms`,
@@ -12,30 +19,41 @@ export const metadata: Metadata = {
     "Memberships, card and cash payments, classes, staff, and payroll for independent gyms. Members pay your gym directly through your own Stripe account.",
 };
 
+// Headings: Geist. Colors come from the theme the visitor has chosen.
+const display = Geist({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-home-display" });
+
 // Copy describes shipped capabilities only; see docs/Acron_Launch_Readiness_and_User_Flows.pdf
 // before adding a claim here.
-const FACTS = [
-  { k: "From", v: "$29 / month" },
-  { k: "Roles", v: "5, one system" },
-  { k: "Member money", v: "Straight to your Stripe" },
-  { k: "Runs on", v: "Web · iOS · Android" },
-];
-
-const FEATURES = [
-  { title: "Members and plans.", body: "Recurring, class-pack and drop-in plans. Members join with your gym code, verify their email and pay. Import your list from CSV or Excel." },
-  { title: "Payments to your account.", body: "Card payments land in your own Stripe account. Every payment carries an idempotency key, so a double tap never charges twice." },
-  { title: "Cash that reconciles.", body: "Front desk logs cash, transfers and wallet payments, even offline. End-of-day counts flag discrepancies by staff member." },
-  { title: "Payment-proof review.", body: "Receipt photos are read, checked for duplicates and matched to your plans before a staff member approves them." },
-  { title: "Classes and check-in.", body: "Sessions with capacity and waitlists, bookings, QR check-in, walk-ins and day passes." },
-  { title: "Staff and payroll.", body: "Shifts, tasks and roles. Payroll combines salary, hours, classes and commission into a reviewed, locked run." },
-  { title: "Leads and one inbox.", body: "Capture enquiries from your site and ad forms, follow up on time, answer email, SMS and WhatsApp in one place." },
-  { title: "Retention and reports.", body: "See who is training less, assign follow-ups, run win-back offers. Revenue and refunds reported per currency." },
-];
-
 const MONEY = [
-  { k: "Your subscription", v: `A flat monthly fee to ${BRAND}, based on how many members you have.` },
-  { k: "Member payments", v: `Paid into your own Stripe account. ${BRAND} never holds your members' money.` },
-  { k: "Staff pay", v: "Calculated from salary, hours, classes and commission, with every change recorded." },
+  { k: "Member payments", from: "Members", to: "Your Stripe account", v: `Card payments land in your own Stripe account. ${BRAND} never holds your members' money.` },
+  { k: "Your subscription", from: "Your gym", to: BRAND, v: "A flat monthly fee, based on how many members you have." },
+  { k: "Staff pay", from: "Your gym", to: "Your staff", v: "Salary, hours, classes and commission, with every change recorded." },
+];
+
+// One gym day, in order. Previews use example figures.
+const DAY: { time: string; title: string; body: string; preview?: [string, string, boolean?][] }[] = [
+  { time: "6:00 AM", title: "Doors open", body: "Members scan their pass at the desk. Walk-ins and day passes are sold on the spot." },
+  {
+    time: "9:40 AM", title: "A receipt photo comes in",
+    body: "A member who paid in cash uploads proof. It is read, checked against earlier uploads and matched to a plan before staff approve it.",
+    preview: [["Amount read", "$149.00"], ["Duplicate check", "No earlier match"], ["Plan match", "Monthly Unlimited"], ["Next", "Front desk approval", true]],
+  },
+  {
+    time: "12:15 PM", title: "The 6 PM class fills up",
+    body: "Sessions have a capacity and a waitlist. Members book from the app, and a freed spot goes to the next person waiting.",
+    preview: [["Boxing · 6:00 PM", "20 of 20 booked"], ["Waitlist", "3 waiting", true]],
+  },
+  { time: "5:45 PM", title: "Cash at the counter", body: "Front desk logs cash, transfers and wallet payments against the member, even when the connection drops." },
+  {
+    time: "9:00 PM", title: "Close the till",
+    body: "Count the drawer. A difference between recorded and counted cash is flagged with the staff member's name.",
+    preview: [["Recorded today", "$73.00"], ["Counted", "$73.00"], ["Difference", "None", true]],
+  },
+  {
+    time: "Month end", title: "Run payroll",
+    body: "Salary, hours, classes and commission combine into a run you review, adjust with a note, and lock.",
+    preview: [["Fixed salary", "$1,500.00"], ["Hours · 40 × $25", "$1,000.00"], ["Classes · 12 × $30", "$360.00"], ["Run status", "Locked for review", true]],
+  },
 ];
 
 const STEPS = [
@@ -47,7 +65,7 @@ const STEPS = [
 
 const ROLES = [
   { role: "Owners", body: "Run everything from the web portal. Approve requests and check today's numbers from your phone." },
-  { role: "Managers", body: "Members, plans, classes, approvals, refunds and the inbox, day to day." },
+  { role: "Managers", body: "Manage memberships, plans, classes, approvals, and refunds." },
   { role: "Front desk", body: "Check members in, log cash, review payment proof, close the till." },
   { role: "Trainers", body: "Clock in and out, see tasks, record sessions, view pay statements." },
   { role: "Members", body: "Join, pay, book classes, pause or change a plan, belong to more than one gym." },
@@ -62,264 +80,212 @@ const SECURITY = [
   "Members can request an export of their data.",
 ];
 
-// The review a receipt photo goes through, shown as a log.
-const REVIEW_LOG: [string, string][] = [
-  ["receipt.uploaded", "Sarah C. · photo, 2.1 MB"],
-  ["read", "$149.00 · Apr 03 · Iron Pulse Boxing"],
-  ["duplicate check", "no earlier match"],
-  ["plan match", "Monthly Unlimited · $149.00"],
-  ["status", "→ front desk approval"],
+const QUESTIONS = [
+  { q: "Can I bring my existing members?", a: "Yes. Import your member list from a spreadsheet in the web portal, or invite members individually." },
+  { q: "Can I manage more than one gym?", a: "Yes. Switch gyms from the workspace menu. Each gym keeps its own records, and your permissions follow the role assigned to you there." },
+  { q: "What can my team do from a phone?", a: "Owners and managers can check the dashboard and review approvals. Front-desk staff can check members in and log cash payments." },
+  { q: "What happens if a member taps Pay twice?", a: "Every payment carries a unique key, so a second tap on a bad connection is recognised as the same payment and is not charged again." },
 ];
 
-const pillLight =
-  "inline-flex h-12 items-center gap-2 rounded-full bg-foreground px-7 text-[15px] font-medium text-background transition hover:opacity-90";
-const pillOutline =
-  "inline-flex h-12 items-center rounded-full border border-foreground/30 px-7 text-[15px] font-medium transition-colors hover:border-foreground/70";
+const button = "home-button";
+const buttonPrimary = "home-button home-button-primary";
 
-/** Pseudo-random but stable (server-rendered) bar field for the hero. */
-function heroBars() {
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const tones = ["var(--landing-accent)", "#2dd4bf", "#38bdf8", "#a3e635", "#e2e8f0"];
-  return Array.from({ length: 64 }, (_, i) => ({
-    left: `${(i / 64) * 100 + rnd() * 1.2}%`,
-    top: `${rnd() * 55}%`,
-    height: `${18 + rnd() * 40}%`,
-    width: rnd() > 0.85 ? 3 : 2,
-    color: tones[Math.floor(rnd() * tones.length)],
-    delay: `${(rnd() * 6).toFixed(2)}s`,
-    duration: `${(3 + rnd() * 5).toFixed(2)}s`,
-    opacity: (0.25 + rnd() * 0.75).toFixed(2),
-  }));
-}
-
-function SectionLabel({ n, label }: { n: string; label: string }) {
+function Heading({ eyebrow, title, body }: { eyebrow: string; title: ReactNode; body?: ReactNode }) {
   return (
-    <div className="lg:sticky lg:top-28">
-      <p className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.14em] text-foreground/80">
-        <span className="text-[var(--landing-accent)]" aria-hidden="true">▸</span>
-        {label}
-      </p>
-      <p className="mt-3 font-mono text-[96px] font-light leading-none tracking-tighter text-foreground/10 lg:text-[128px]" aria-hidden="true">
-        {n}
-      </p>
-    </div>
-  );
-}
-
-function Statement({ lead, rest }: { lead: string; rest: ReactNode }) {
-  return (
-    <h2 className="text-[clamp(1.9rem,3.6vw,3.1rem)] font-normal leading-[1.12] tracking-[-0.02em]">
-      <span className="text-foreground">{lead}</span>{" "}
-      <span className="text-foreground/45">{rest}</span>
-    </h2>
+    <header className="home-heading" data-reveal>
+      <p className="home-eyebrow">{eyebrow}</p>
+      <h2>{title}</h2>
+      {body && <p className="home-lede">{body}</p>}
+    </header>
   );
 }
 
 export default async function Home() {
   const signedIn = await isAuthenticated();
-  const bars = heroBars();
+  const primary = (
+    <Link href={signedIn ? "/app" : "/register"} className={buttonPrimary}>
+      {signedIn ? "Open dashboard" : "Register your gym"} <ArrowRight size={16} aria-hidden="true" />
+    </Link>
+  );
 
   return (
-    <PublicShell dark signedIn={signedIn}>
-      {/* Hero */}
-      <section className="relative isolate overflow-hidden border-b border-border">
-        <div className="landing-bars absolute inset-0 -z-10" aria-hidden="true">
-          {bars.map((b, i) => (
-            <span
-              key={i}
-              className="landing-bar"
-              style={{
-                left: b.left, top: b.top, height: b.height, width: b.width,
-                background: `linear-gradient(to bottom, transparent, ${b.color} 30%, ${b.color} 70%, transparent)`,
-                animationDelay: b.delay, animationDuration: b.duration,
-                ["--bar-opacity" as string]: b.opacity,
-              }}
-            />
-          ))}
-        </div>
-        <div className="mx-auto flex min-h-[calc(100dvh-6.5rem)] max-w-[1280px] flex-col justify-end px-5 pb-14 pt-40 lg:px-8 lg:pb-20">
-          <p className="flex items-center gap-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-foreground/80">
-            <span className="inline-block h-2 w-2 bg-[var(--landing-accent)]" aria-hidden="true" />
-            Built for independent gyms
-          </p>
-          <h1 className="mt-6 max-w-[20ch] text-[clamp(2.6rem,6.4vw,5.4rem)] font-normal leading-[1.02] tracking-[-0.035em]">
-            The operating system for{" "}
-            <span className="underline decoration-foreground/40 decoration-dashed decoration-1 underline-offset-[0.16em]">your gym</span>.
-          </h1>
-          <p className="mt-6 max-w-[54ch] text-lg leading-8 text-foreground/60">
-            Memberships, card and cash payments, classes, staff and payroll in one place. Your team uses the web portal
-            and the app. Your members use the app.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            {signedIn ? (
-              <Link href="/app" className={pillLight}>Open dashboard <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            ) : (
-              <Link href="/register" className={pillLight}>Register your gym <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            )}
-            <Link href="/pricing" className={pillOutline}>See pricing</Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Facts strip */}
-      <section className="border-b border-border">
-        <dl className="mx-auto grid max-w-[1280px] grid-cols-2 px-5 lg:grid-cols-4 lg:px-8">
-          {FACTS.map((f, i) => (
-            <div key={f.k} className={`py-8 ${i % 2 ? "pl-5 lg:pl-8" : ""} ${i > 1 ? "border-t border-border lg:border-t-0" : ""} ${i ? "border-l border-border lg:pl-8" : ""}`}>
-              <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-foreground/50">{f.k}</dt>
-              <dd className="mt-2 text-lg text-foreground lg:text-xl">{f.v}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {/* 01 — features */}
-      <section id="features" className="landing-columns relative scroll-mt-28 border-b border-border">
-        <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-16 lg:px-8 lg:py-32">
-          <SectionLabel n="01" label="Run the gym" />
-          <div>
-            <Statement
-              lead="Not just memberships."
-              rest={<>{BRAND} is the whole gym: payments, cash, classes, staff and payroll, on the web and on your phone.</>}
-            />
-            <div className="mt-16 grid gap-x-12 gap-y-10 sm:grid-cols-2">
-              {FEATURES.map((f) => (
-                <p key={f.title} className="text-[17px] leading-7">
-                  <span className="text-foreground">{f.title}</span>{" "}
-                  <span className="text-foreground/50">{f.body}</span>
-                </p>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 02 — money */}
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-16 lg:px-8 lg:py-32">
-          <SectionLabel n="02" label="Follow the money" />
-          <div>
-            <Statement lead="Your members pay you." rest={<>Not us. Three money flows, kept apart and recorded.</>} />
-            <div className="mt-14 grid border-t border-border sm:grid-cols-3">
-              {MONEY.map((m, i) => (
-                <div key={m.k} className={`py-7 ${i ? "border-t border-border sm:border-l sm:border-t-0 sm:pl-7" : ""} sm:pr-7`}>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--landing-accent)]">{m.k}</p>
-                  <p className="mt-3 text-base leading-7 text-foreground/70">{m.v}</p>
+    <PublicShell signedIn={signedIn}>
+      <SmoothScroll />
+      <div className={`home ${display.variable}`}>
+        <ScrollStory>
+          {/* Hero */}
+          <section className="home-hero">
+            <div className="home-wrap">
+              <div className="home-hero-text">
+                <h1 data-hero-title>Memberships, cash and payroll for independent gyms</h1>
+                <div>
+                  <p className="home-lede home-hero-lede">
+                    Check members in, take card and cash payments and pay your staff from one place. Card payments go
+                    straight to your own Stripe account.
+                  </p>
+                  <div className="home-actions">
+                    {primary}
+                    <Link href="/pricing" className={button}>See pricing</Link>
+                  </div>
+                  {!signedIn && (
+                    <p className="home-small">
+                      Joining a gym? <Link href="/join">Use a gym code</Link> or <Link href="/redeem">accept a staff invite</Link>
+                    </p>
+                  )}
                 </div>
-              ))}
+              </div>
+              <FrontDesk />
             </div>
-          </div>
-        </div>
-      </section>
+          </section>
 
-      {/* Banner + example log */}
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-[1280px] items-center gap-14 px-5 py-24 lg:grid-cols-[1.1fr_1fr] lg:px-8 lg:py-32">
-          <div>
-            <p className="font-mono text-[clamp(1.9rem,4.4vw,3.6rem)] uppercase leading-[1.08] tracking-[0.02em] text-[var(--landing-accent-soft)]">
-              <span className="landing-band">From the front desk</span>
-              <br />
-              <span className="landing-band">to the back office</span>
-            </p>
-            <p className="mt-6 max-w-[40ch] font-mono text-sm uppercase leading-6 tracking-[0.06em] text-foreground/70">
-              Every payment, check-in and pay run in one record.
-            </p>
-          </div>
-          <figure className="border border-border bg-[var(--landing-panel)]">
-            <figcaption className="flex items-center justify-between border-b border-border px-5 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-foreground/50">
-              <span>Example · payment-proof review</span>
-              <span className="flex gap-1.5" aria-hidden="true">
-                <span className="h-2 w-2 rounded-full bg-foreground/20" />
-                <span className="h-2 w-2 rounded-full bg-foreground/20" />
-                <span className="h-2 w-2 rounded-full bg-[var(--landing-accent)]" />
-              </span>
-            </figcaption>
-            <dl className="space-y-3 p-5 font-mono text-[13px] leading-6">
-              {REVIEW_LOG.map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[9.5rem_1fr] gap-3">
-                  <dt className="text-foreground/45">{k}</dt>
-                  <dd className={k === "status" ? "text-[var(--landing-accent)]" : "text-foreground/90"}>{v}</dd>
+          {/* A day at the desk */}
+          <section id="features" className="home-section scroll-mt-36">
+            <div className="home-wrap home-day">
+              <div className="home-day-head">
+                <Heading
+                  eyebrow="A day at the desk"
+                  title="From the first check-in to the last cash count"
+                  body="What a day looks like when the front desk and the back office share one system."
+                />
+              </div>
+              <ol className="home-timeline">
+                {DAY.map((d) => (
+                  <li key={d.time} data-reveal>
+                    <span className="home-mono home-time">{d.time}</span>
+                    <div>
+                      <h3>{d.title}</h3>
+                      <p>{d.body}</p>
+                      {d.preview && (
+                        <div className="home-preview" aria-hidden="true">
+                          {d.preview.map(([k, v, tone]) => (
+                            <div key={k} className="home-row">
+                              <span>{k}</span>
+                              <span className={tone ? "home-tone-brand" : ""}>{v}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          {/* Money */}
+          <section className="home-section home-band">
+            <div className="home-wrap">
+              <Heading
+                eyebrow="Follow the money"
+                title="Member payments go straight to your Stripe account"
+                body="Your subscription and staff pay are recorded separately, so the three never mix."
+              />
+              <div className="home-ledger" data-reveal>
+                {MONEY.map((m) => (
+                  <div key={m.k} data-flow className="home-ledger-row">
+                    <p className="home-ledger-name">{m.k}</p>
+                    <div className="home-flow-path">
+                      <span>{m.from}</span>
+                      <span className="home-flow-track" aria-hidden="true"><span data-flow-line /></span>
+                      <span data-flow-end><span className="sr-only">to </span>{m.to}</span>
+                    </div>
+                    <p data-flow-body className="home-ledger-note">{m.v}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Setup */}
+          <section id="how-it-works" className="home-section scroll-mt-36">
+            <div className="home-wrap home-split">
+              <Heading
+                eyebrow="Get set up"
+                title="Four steps to your first member"
+                body="The setup checklist in your workspace walks you through each one. Member signup opens once a plan is live."
+              />
+              <div className="home-checklist" data-reveal>
+                <div className="home-checklist-head">
+                  <span className="font-medium">Setup checklist</span>
+                  <span className="home-mono">2 of 4 done</span>
                 </div>
-              ))}
-            </dl>
-          </figure>
-        </div>
-      </section>
+                <div className="home-meter" aria-hidden="true"><span style={{ width: "50%" }} /></div>
+                <ol>
+                  {STEPS.map((step, i) => (
+                    <li key={step.title} className={i < 2 ? "is-done" : ""}>
+                      <span className="home-check" aria-hidden="true">{i < 2 && <Check size={12} strokeWidth={2.5} />}</span>
+                      <div>
+                        <h3>{step.title}<span className="sr-only">{i < 2 ? " (done)" : ""}</span></h3>
+                        <p>{step.body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </section>
 
-      {/* 03 — setup */}
-      <section id="how-it-works" className="scroll-mt-28 border-b border-border">
-        <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-16 lg:px-8 lg:py-32">
-          <SectionLabel n="03" label="Get set up" />
-          <div>
-            <Statement lead="Ready for members in an afternoon." rest="Four steps, and the setup checklist walks you through each one." />
-            <ol className="mt-14 grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className="bg-background p-6">
-                  <span className="font-mono text-xs tabular-nums text-[var(--landing-accent)]">0{i + 1}</span>
-                  <h3 className="mt-4 text-base text-foreground">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-foreground/55">{s.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </section>
+          {/* Roles + security */}
+          <section className="home-section">
+            <div className="home-wrap home-split">
+              <div>
+                <Heading eyebrow="Everyone on it" title="Each person sees what their job needs" body="Refunds, payroll and plan edits stay on the web portal." />
+                <RoleTabs roles={ROLES} />
+              </div>
+              <div>
+                <Heading eyebrow="Safe by default" title="Built to protect members and money" />
+                <ul className="home-checks">
+                  {SECURITY.map((line) => (
+                    <li key={line} data-reveal>
+                      <Check size={16} aria-hidden="true" />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/security" className="home-link">How security works <ArrowRight size={14} aria-hidden="true" /></Link>
+              </div>
+            </div>
+          </section>
 
-      {/* 04 — roles */}
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-16 lg:px-8 lg:py-32">
-          <SectionLabel n="04" label="Everyone on it" />
-          <div>
-            <Statement
-              lead="One system, five kinds of user."
-              rest="Each person sees what their role needs. Refunds, payroll and plan edits stay on the web portal."
-            />
-            <dl className="mt-14 divide-y divide-border border-y border-border">
-              {ROLES.map((r) => (
-                <div key={r.role} className="grid gap-1 py-5 sm:grid-cols-[10rem_1fr] sm:gap-8">
-                  <dt className="font-mono text-[12px] uppercase tracking-[0.14em] text-foreground/80">{r.role}</dt>
-                  <dd className="text-base leading-7 text-foreground/55">{r.body}</dd>
+          {/* Pricing + questions */}
+          <section className="home-section">
+            <div className="home-wrap home-split">
+              <div className="home-card home-card-flat" data-reveal>
+                <h2 className="home-h3">Plans by member count</h2>
+                <PlanPicker />
+                <Link href="/pricing" className="home-link">Compare all plans <ArrowRight size={14} aria-hidden="true" /></Link>
+              </div>
+              <div data-reveal>
+                <h2 className="home-h3">Questions</h2>
+                <div className="home-faq">
+                  {QUESTIONS.map(({ q, a }) => (
+                    <details key={q}>
+                      <summary>{q}<ChevronDown size={16} aria-hidden="true" /></summary>
+                      <p>{a}</p>
+                    </details>
+                  ))}
                 </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </section>
+                <Link href="/faq" className="home-link">Read all questions <ArrowRight size={14} aria-hidden="true" /></Link>
+              </div>
+            </div>
+          </section>
 
-      {/* 05 — security */}
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-16 lg:px-8 lg:py-32">
-          <SectionLabel n="05" label="Safe by default" />
-          <div>
-            <Statement lead="Built to protect your members and your money." rest="Health and payment data, handled like it matters." />
-            <ul className="mt-14 grid gap-x-12 gap-y-5 sm:grid-cols-2">
-              {SECURITY.map((line) => (
-                <li key={line} className="flex gap-3 text-base leading-7 text-foreground/65">
-                  <span className="mt-[11px] h-1.5 w-1.5 shrink-0 bg-[var(--landing-accent)]" aria-hidden="true" />
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+          {/* Closing */}
+          <section className="home-section home-closing">
+            <div className="home-wrap home-closing-grid" data-reveal>
+              <h2>Set up your gym today</h2>
+              <div>
+                <p className="home-lede">From ${TIERS[0].price} a month, on the web, iOS and Android. Your first plan can be live the same day.</p>
+                <div className="home-actions">
+                  {primary}
+                  <Link href="/contact" className={button}>Talk to us</Link>
+                </div>
+              </div>
+            </div>
+          </section>
 
-      {/* Closing CTA */}
-      <section className="relative isolate overflow-hidden">
-        <div className="landing-glow absolute inset-0 -z-10" aria-hidden="true" />
-        <div className="mx-auto flex max-w-[1280px] flex-col items-start gap-8 px-5 py-28 lg:flex-row lg:items-end lg:justify-between lg:px-8 lg:py-36">
-          <h2 className="max-w-[16ch] text-[clamp(2.4rem,5.2vw,4.4rem)] font-normal leading-[1.03] tracking-[-0.03em]">
-            Set up your gym today.
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            <Link href={signedIn ? "/app" : "/register"} className={pillLight}>
-              {signedIn ? "Open dashboard" : "Register your gym"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link href="/contact" className={pillOutline}>Talk to us</Link>
-          </div>
-        </div>
-      </section>
+        </ScrollStory>
+      </div>
     </PublicShell>
   );
 }

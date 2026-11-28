@@ -8,8 +8,13 @@ with the default SQLite database; in production Alembic migrations manage schema
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import logging
+
+from dotenv import load_dotenv
+from jose import jwt as jose_jwt
+from traceroot import Integration, observe, using_attributes
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,6 +34,12 @@ logger = logging.getLogger("acron")
 
 @asynccontextmanager    
 async def lifespan(app: FastAPI):
+    # uvicorn imports this module, so there is no __main__ block: initialise
+    # TraceRoot at framework startup (not import) so tests stay trace-free.
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env.local")
+    if not _is_production:
+        import traceroot
+        traceroot.initialize(integrations=[Integration.LANGCHAIN])
     # Create tables for local/dev SQLite so the app is runnable immediately.
     if settings.is_sqlite:
         await init_db()
@@ -57,13 +68,36 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Organization-Id", "Idempotency-Key"],
+    max_age=600,
 )
 
 register_v1(app, settings.api_v1_prefix)
+
+
+if not _is_production:
+
+    @observe(name="http.request", type="agent")
+    async def _traced_call(request: Request, call_next):
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def trace_request(request: Request, call_next):
+        """Outermost span per request; user/org taken from the (unverified) bearer claims."""
+
+        user_id = session_id = None
+        auth = request.headers.get("authorization", "")
+        if auth.lower().startswith("bearer "):
+            try:
+                claims = jose_jwt.get_unverified_claims(auth[7:])
+                user_id, session_id = claims.get("sub"), claims.get("org_id")
+            except Exception:  # noqa: BLE001 — tracing must never break a request
+                pass
+        with using_attributes(user_id=user_id, session_id=session_id):
+            return await _traced_call(request, call_next)
 
 
 @app.get("/", include_in_schema=False)

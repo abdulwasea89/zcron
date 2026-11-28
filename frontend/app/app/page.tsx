@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PaymentTrendChart, type PaymentTrendPoint } from "@/components/PaymentTrendChart";
-import { Card } from "@/components/ui";
-import { Users, CircleDollarSign, CircleCheck, ClipboardCheck, Grid2X2, ChartPie, FileText, Plus, ChevronRight, Check, Circle, CalendarDays, CreditCard, type LucideIcon } from "lucide-react";
+import { StatusDonut } from "@/components/StatusDonut";
+import { Check, ChevronRight, Circle, CircleDollarSign, Plus } from "lucide-react";
 import { DashboardEmptyState, DashboardRetry } from "@/components/DashboardUI";
 import { dashboardName, dashboardNumber } from "@/lib/dashboard-format";
 import "./dashboard.css";
@@ -14,7 +14,6 @@ import {
   fmtDate,
   dateKeyInTimeZone,
   money,
-  statusTone,
   titleCase,
 } from "@/lib/format";
 import type {
@@ -39,7 +38,6 @@ type Tone = "neutral" | "success" | "danger" | "warning" | "info";
 type RetentionSummary = { scored: number; high: number; medium: number; revenue_at_risk: number; revenue_at_risk_by_currency?: Record<string, number> };
 type RetentionRiskAction = { member_id: string; name: string | null; phone: string | null; band: string };
 type LeadResponseSummary = { uncontacted: number };
-
 
 type ChecklistFlag = Exclude<keyof SetupChecklist, "steps">;
 
@@ -75,17 +73,13 @@ const STEP_HREF: Record<string, string> = {
   done: "/app",
 };
 
-function Icon({ d: Glyph, className }: { d: LucideIcon; className?: string }) {
-  return <Glyph className={className} aria-hidden="true" />;
-}
-
-const ICONS = { members: Users, revenue: CircleDollarSign, checkin: CircleCheck, approvals: ClipboardCheck, seats: Grid2X2, percent: ChartPie, invoice: FileText };
-
 function ProgressBar({ value, label }: { value: number; label: string }) {
   const pct = Math.max(0, Math.min(100, value));
-  return <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="dash-progress">
-    <div className="dash-progress-fill" style={{ width: `${pct}%` }} />
-  </div>;
+  return (
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="dash-progress">
+      <div className="dash-progress-fill" style={{ width: `${pct}%` }} />
+    </div>
+  );
 }
 
 function paymentTrend(payments: PaymentOut[], timeZone: string): PaymentTrendPoint[] {
@@ -103,6 +97,55 @@ function paymentTrend(payments: PaymentOut[], timeZone: string): PaymentTrendPoi
     if (day) day.count += 1;
   }
   return days;
+}
+
+/** Minimal inline SVG icons for payment methods — 16×16, currentColor */
+function PaymentMethodIcon({ method }: { method: string }) {
+  const cls = "dash-method-icon";
+  if (method === "cash") {
+    return (
+      <span className={cls} aria-label="Cash" title="Cash">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+          <rect x="1" y="4" width="13" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
+          <circle cx="7.5" cy="8" r="1.5" stroke="currentColor" strokeWidth="1.2" />
+          <line x1="4" y1="4" x2="4" y2="4" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </span>
+    );
+  }
+  if (method === "bank_transfer") {
+    return (
+      <span className={cls} aria-label="Bank transfer" title="Bank transfer">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+          <path d="M1.5 7h12M7.5 1.5L13 5H2L7.5 1.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+          <line x1="3" y1="7" x2="3" y2="11.5" stroke="currentColor" strokeWidth="1.2" />
+          <line x1="7.5" y1="7" x2="7.5" y2="11.5" stroke="currentColor" strokeWidth="1.2" />
+          <line x1="12" y1="7" x2="12" y2="11.5" stroke="currentColor" strokeWidth="1.2" />
+          <line x1="1.5" y1="12" x2="13.5" y2="12" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </span>
+    );
+  }
+  if (method === "mobile_wallet") {
+    return (
+      <span className={cls} aria-label="Mobile wallet" title="Mobile wallet">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+          <rect x="4" y="1" width="7" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
+          <line x1="6.5" y1="11.5" x2="8.5" y2="11.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+  // card (default for "card", "stripe", or anything else)
+  return (
+    <span className={cls} aria-label="Card payment" title="Card payment">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+        <rect x="1" y="3.5" width="13" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
+        <line x1="1" y1="6.5" x2="14" y2="6.5" stroke="currentColor" strokeWidth="1.5" />
+        <line x1="3.5" y1="9.5" x2="6" y2="9.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
 }
 
 export default async function DashboardPage() {
@@ -134,14 +177,26 @@ export default async function DashboardPage() {
   const isTrainer = currentUser?.role === "trainer";
   const isFrontDesk = currentUser?.role === "front_desk";
 
-  const [trainerClients, trainerClasses, mySchedule] = await Promise.all([
+  // Members by status, for the donut. Staff rows are left out.
+  const directory = canViewBusinessMetrics ? await safe(backend<{ role: string; member_status: string }[]>("/members?role=member")) : null;
+  const memberRows = (directory ?? []).filter((m) => m.role === "member");
+  const countStatus = (...st: string[]) => memberRows.filter((m) => st.includes(m.member_status)).length;
+  const memberSlices = [
+    { key: "active", label: "Active", value: countStatus("active"), color: "var(--success)" },
+    { key: "grace", label: "Due", value: countStatus("grace", "pending_payment"), color: "var(--warning)" },
+    { key: "frozen", label: "Frozen", value: countStatus("frozen"), color: "var(--chart-1, var(--info))" },
+    { key: "expired", label: "Expired", value: countStatus("expired"), color: "color-mix(in srgb, var(--foreground) 35%, transparent)" },
+    { key: "ended", label: "Ended", value: countStatus("cancelled", "banned"), color: "var(--danger)" },
+  ];
+
+  const [trainerClients, workspaceClasses, mySchedule] = await Promise.all([
     isTrainer ? safe(backend<ClientAssignment[]>("/members/assigned-to-me")) : Promise.resolve(null),
-    isTrainer ? safe(backend<ClassSessionOut[]>("/classes")) : Promise.resolve(null),
+    (isTrainer || canManageWorkspace) ? safe(backend<ClassSessionOut[]>("/classes")) : Promise.resolve(null),
     ["trainer", "front_desk", "manager"].includes(currentUser?.role ?? "")
       ? safe(backend<StaffScheduleOut[]>("/staff/schedule/mine"))
       : Promise.resolve(null),
   ]);
-  const upcomingTrainerClasses = (trainerClasses ?? [])
+  const upcomingTrainerClasses = (workspaceClasses ?? [])
     .filter((session) => !session.cancelled && session.trainer_member_id === currentUser?.member_id && new Date(session.starts_at) >= new Date())
     .slice(0, 4);
 
@@ -149,6 +204,14 @@ export default async function DashboardPage() {
   const industry = org?.industry ?? "gym";
   const isOffice = industry === "office";
   const isAcademy = industry === "academy";
+  const deskLinks = isOffice ? [
+    { href: "/app/invoices", label: "Outstanding invoices", detail: "Review open balances" },
+    { href: "/app/companies", label: "Company accounts", detail: "Find billing contacts" },
+  ] : [
+    { href: "/app/front-desk", label: "Walk-ins", detail: "Register visitors and follow up" },
+    { href: "/app/approvals", label: "Membership approvals", detail: "Review pending sign-ups" },
+    { href: "/app/receipts", label: "Payment receipts", detail: "Review submitted receipts" },
+  ];
   const [retentionSummary, leadResponseSummary] = canManageWorkspace && industry === "gym"
     ? await Promise.all([
         safe(backend<RetentionSummary>("/retention/summary")),
@@ -160,7 +223,7 @@ export default async function DashboardPage() {
     : null;
   const riskByCurrency = Object.entries(retentionSummary?.revenue_at_risk_by_currency ?? {});
   const revenueAtRiskLabel = riskByCurrency.length
-    ? riskByCurrency.map(([code, amount]) => money(amount, code)).join(" · ")
+    ? riskByCurrency.map(([code, amount]) => money(amount, code)).join(", ")
     : money(retentionSummary?.revenue_at_risk ?? 0, currency);
 
   const today = new Date().toLocaleDateString("en-US", {
@@ -174,7 +237,7 @@ export default async function DashboardPage() {
   const timeZone = org?.timezone || "UTC";
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
 
-  // Month to date vs the same days last month, for the revenue tile.
+  // Month to date vs the same days last month, for the revenue metric.
   const monthToDate = canViewBusinessMetrics && !isOffice ? await (async () => {
     const [year, month, day] = todayKey.split("-").map(Number);
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -191,10 +254,11 @@ export default async function DashboardPage() {
     const change = before === null ? null : before === 0 ? (net > 0 ? "new" : null) : ((net - before) / Math.abs(before)) * 100;
     return { net, change };
   })() : null;
-  const mtdContext = monthToDate
-    ? `Month to date ${money(monthToDate.net, currency)}${typeof monthToDate.change === "number" ? ` · ${monthToDate.change >= 0 ? "▲" : "▼"} ${Math.abs(monthToDate.change).toFixed(0)}% vs last month` : monthToDate.change === "new" ? " · up from nothing last month" : ""}`
-    : null;
+  const mtdChange = !monthToDate ? null
+    : typeof monthToDate.change === "number" ? `${monthToDate.change >= 0 ? "+" : ""}${monthToDate.change.toFixed(0)}% vs last month`
+    : monthToDate.change === "new" ? "Up from $0 last month" : null;
   const mtdTone = monthToDate && typeof monthToDate.change === "number" ? (monthToDate.change >= 0 ? "up" : "down") : undefined;
+
   const openTasks = (tasks ?? []).filter((task) => !task.done).sort((a, b) =>
     (a.deadline ? new Date(a.deadline).getTime() : Number.POSITIVE_INFINITY) -
     (b.deadline ? new Date(b.deadline).getTime() : Number.POSITIVE_INFINITY),
@@ -207,22 +271,23 @@ export default async function DashboardPage() {
       ...task,
       overdue,
       dueToday,
-      dueLabel: !task.deadline ? "No due date" : overdue ? `Overdue · ${fmtDate(task.deadline)}` : dueToday ? "Due today" : fmtDate(task.deadline),
+      dueLabel: !task.deadline ? "No due date" : overdue ? `Overdue, ${fmtDate(task.deadline)}` : dueToday ? "Due today" : fmtDate(task.deadline),
     };
   });
-  const greeting = firstName ? `Welcome back, ${firstName}` : "Welcome back";
 
-  const stats: { label: string; value: number | null; currency?: string; suffix?: string; icon: LucideIcon; href: string; context: string; empty?: string; trend?: "up" | "down"; accent?: boolean }[] =
+  const stats: { label: string; value: number | null; currency?: string; suffix?: string; href: string; context: string; empty?: string; trend?: "up" | "down" }[] =
     !canViewBusinessMetrics ? [] : isOffice ? [
-      { label: "Seats occupied", value: metrics?.occupied_seats ?? (metrics ? 0 : null), icon: ICONS.seats, href: "/app/members", context: "Current occupancy" },
-      { label: "Occupancy", value: metrics ? Math.round(metrics.occupancy_pct ?? 0) : null, suffix: "%", icon: ICONS.percent, href: "/app/space", context: "Of available seats" },
-      { label: "Monthly space revenue", value: metrics?.space_mrr ?? (metrics ? 0 : null), currency, icon: ICONS.revenue, href: "/app/payments", context: "Monthly recurring revenue" },
-      { label: "Outstanding invoices", value: metrics?.outstanding_invoices ?? (metrics ? 0 : null), currency, icon: ICONS.invoice, href: "/app/invoices", context: "Awaiting payment" },
+      { label: "Seats occupied", value: metrics?.occupied_seats ?? (metrics ? 0 : null), href: "/app/members", context: "Current occupancy" },
+      { label: "Occupancy", value: metrics ? Math.round(metrics.occupancy_pct ?? 0) : null, suffix: "%", href: "/app/space", context: "Of available seats" },
+      { label: "Monthly space revenue", value: metrics?.space_mrr ?? (metrics ? 0 : null), currency, href: "/app/payments", context: "Monthly recurring revenue" },
+      { label: "Outstanding invoices", value: metrics?.outstanding_invoices ?? (metrics ? 0 : null), currency, href: "/app/invoices", context: "Awaiting payment" },
     ] : [
-      { label: "Active members", value: metrics?.active_members ?? null, icon: ICONS.members, href: "/app/members", context: "Current memberships", empty: "Invite your first members" },
-      { label: "Today's revenue", value: metrics?.today_revenue ?? null, currency, icon: ICONS.revenue, href: "/app/analytics", context: mtdContext ?? "Payments received today", empty: mtdContext ?? "No payments yet today", trend: mtdTone, accent: true },
-      { label: "Check-ins today", value: metrics?.today_check_ins ?? null, icon: ICONS.checkin, href: "/app/attendance", context: "Visits recorded today", empty: "No visits yet today" },
-      { label: "Pending approvals", value: metrics?.pending_approvals ?? null, icon: ICONS.approvals, href: "/app/approvals", context: "Ready for review", empty: "You’re all caught up" },
+      { label: "Active members", value: metrics?.active_members ?? null, href: "/app/members", context: "Current memberships", empty: "Invite your first members" },
+      monthToDate
+        ? { label: "Revenue this month", value: monthToDate.net, currency, href: "/app/analytics", context: `${mtdChange ? `${mtdChange} · ` : ""}${money(metrics?.today_revenue ?? 0, currency)} today`, trend: mtdTone }
+        : { label: "Today's revenue", value: metrics?.today_revenue ?? null, currency, href: "/app/analytics", context: "Payments received today", empty: "No payments yet today" },
+      { label: "Check-ins today", value: metrics?.today_check_ins ?? null, href: "/app/attendance", context: "Visits recorded today", empty: "No visits yet today" },
+      { label: "Pending approvals", value: metrics?.pending_approvals ?? null, href: "/app/approvals", context: "Ready for review", empty: "Nothing waiting for review" },
     ];
 
   // ── Setup checklist ─────────────────────────────────────────────────────
@@ -243,10 +308,10 @@ export default async function DashboardPage() {
   const nextStep = checklistItems.find((i) => !i.done) ?? null;
 
   const allSetCopy = isOffice
-    ? "All set — your space is fully configured."
+    ? "Your space is fully configured."
     : isAcademy
-      ? "All set — your academy is fully configured."
-      : "All set — your gym is fully configured.";
+      ? "Your academy is fully configured."
+      : "Your gym is fully configured.";
 
   // ── Needs attention ─────────────────────────────────────────────────────
   const attention: { key: string; label: string; value: string; href: string; tone: Tone; phone?: string | null; member_id?: string; personName?: string | null; priority: number }[] = [];
@@ -254,15 +319,15 @@ export default async function DashboardPage() {
     attention.push({ key: `pending-receipts:${todayKey}:${metrics.pending_receipts}`, label: "Review payment receipts", value: `${metrics.pending_receipts} waiting`, href: "/app/receipts", tone: "warning", priority: 3 });
   }
   if (leadResponseSummary?.uncontacted) {
-    attention.push({ key: `untouched-leads:${todayKey}:${leadResponseSummary.uncontacted}`, label: "Contact untouched leads", value: `${leadResponseSummary.uncontacted} · last 30 days`, href: "/app/leads", tone: "warning", priority: 0 });
+    attention.push({ key: `untouched-leads:${todayKey}:${leadResponseSummary.uncontacted}`, label: "Contact untouched leads", value: `${leadResponseSummary.uncontacted} in the last 30 days`, href: "/app/leads", tone: "warning", priority: 0 });
   }
   if (retentionSummary && retentionSummary.high + retentionSummary.medium > 0) {
     if (retentionRisks?.length) {
       for (const member of retentionRisks) {
         attention.push({
           key: `at-risk:${todayKey}:${member.member_id}:${member.band}`,
-          label: `Follow up: ${member.name || "member"}`,
-          value: `${member.band} risk`,
+          label: `Follow up with ${member.name || "member"}`,
+          value: `${titleCase(member.band)} retention risk`,
           href: `/app/members?member=${encodeURIComponent(member.member_id)}`,
           tone: member.band === "high" ? "danger" : "warning",
           phone: member.phone,
@@ -271,19 +336,11 @@ export default async function DashboardPage() {
           priority: member.band === "high" ? 0 : 1,
         });
       }
-      attention.push({
-        key: `revenue-at-risk:${todayKey}:${revenueAtRiskLabel}`,
-        label: "Estimated revenue at risk",
-        value: revenueAtRiskLabel,
-        href: "/app/members",
-        tone: "danger",
-        priority: 8,
-      });
     } else {
       attention.push({
         key: `at-risk-members:${todayKey}:${retentionSummary.high + retentionSummary.medium}`,
         label: "Follow up on at-risk members",
-        value: `${retentionSummary.high + retentionSummary.medium} members · ${revenueAtRiskLabel} at risk`,
+        value: `${retentionSummary.high + retentionSummary.medium} members (${revenueAtRiskLabel} at risk)`,
         href: "/app/members",
         tone: "danger",
         priority: 1,
@@ -297,158 +354,461 @@ export default async function DashboardPage() {
     attention.push({ key: `outstanding-invoices:${todayKey}:${metrics!.outstanding_invoices}`, label: "Follow up on invoices", value: money(metrics!.outstanding_invoices ?? 0, currency), href: "/app/invoices", tone: "danger", priority: 3 });
   }
 
-  // ── Quick actions ───────────────────────────────────────────────────────
-  const quickActions: { label: string; href: string; icon: LucideIcon }[] = isFrontDesk
-    ? [
-        { label: "Check in a member", href: "/app/attendance", icon: ICONS.checkin },
-        { label: "Log a cash payment", href: "/app/cash", icon: ICONS.invoice },
-        { label: "Review receipts", href: "/app/receipts", icon: ICONS.approvals },
-        { label: "My pay", href: "/app/my-pay", icon: ICONS.revenue },
-      ]
+  const primaryAction = isFrontDesk
+    ? { label: "Check in a member", href: "/app/attendance" }
     : isTrainer
-      ? [
-          { label: "My tasks", href: "/app/tasks", icon: ICONS.approvals },
-          { label: "My clients", href: "/app/staff#my-clients", icon: ICONS.members },
-          { label: "Log a training session", href: "/app/training", icon: ICONS.checkin },
-          { label: "My classes", href: "/app/classes", icon: ICONS.approvals },
-          { label: "My pay", href: "/app/my-pay", icon: ICONS.revenue },
-        ]
+      ? { label: "My tasks", href: "/app/tasks" }
       : canManageWorkspace && isOffice
-        ? [
-            { label: "Add a company", href: "/app/companies", icon: ICONS.members },
-            { label: "Create a space plan", href: "/app/plans", icon: ICONS.invoice },
-            { label: "Issue an invoice", href: "/app/invoices", icon: ICONS.invoice },
-          ]
+        ? { label: "Add a company", href: "/app/companies" }
         : canManageWorkspace && isAcademy
-          ? [
-              { label: "Create a course", href: "/app/courses", icon: ICONS.invoice },
-              { label: "Publish a fee plan", href: "/app/plans", icon: ICONS.revenue },
-              { label: "Add a student", href: "/app/members", icon: ICONS.members },
-            ]
+          ? { label: "Create a course", href: "/app/courses" }
           : canManageWorkspace
-            ? [
-              { label: "Invite a member", href: "/app/members?invite=1", icon: ICONS.members },
-              { label: "Create a plan", href: "/app/plans", icon: ICONS.revenue },
-              { label: "Log a cash payment", href: "/app/cash", icon: ICONS.invoice },
-            ]
-            : [{ label: "My account", href: "/app/account", icon: ICONS.members }];
+            ? { label: "Invite a member", href: "/app/members?invite=1" }
+            : { label: "My account", href: "/app/account" };
 
-  if (currentUser?.role === "manager") {
-    quickActions.push({ label: "My pay", href: "/app/my-pay", icon: ICONS.revenue });
-  }
-
+  const todaysClasses = (workspaceClasses ?? [])
+    .filter((session) => !session.cancelled && dateKeyInTimeZone(new Date(session.starts_at), timeZone) === todayKey)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  const recentPayments = (payments ?? [])
+    .filter((payment) => payment.status === "succeeded" || payment.status === "partially_refunded")
+    .sort((a, b) => Date.parse(b.paid_at ?? b.created_at) - Date.parse(a.paid_at ?? a.created_at))
+    .slice(0, 5);
+  const formatTime = (value: string) => new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
   const trend = payments ? paymentTrend(payments, org?.timezone || "UTC") : null;
 
-  const memberCapPct =
-    saas?.member_cap && saas.member_cap > 0
-      ? Math.min(100, Math.round((saas.current_member_count / saas.member_cap) * 100))
-      : null;
-
-  const saasBadgeTone: Tone = saas?.read_only
-    ? "danger"
-    : saas?.saas_status === "past_due" || saas?.saas_status === "suspended"
-      ? "warning"
-      : statusTone(saas?.saas_status ?? "active");
+  const orgDisplayName = org?.name || "Workspace";
+  const firstName2 = firstName ? `, ${firstName}` : "";
+  const heading = `${orgDisplayName}`;
+  const subHeading = firstName ? `Good to see you${firstName2}.` : null;
+  const statusLabel = org ? titleCase(org.gym_status.replaceAll("_", " ")) : null;
+  const openAttentionCount = openTasks.length + attention.length;
+  const atRiskCount = (retentionSummary?.high ?? 0) + (retentionSummary?.medium ?? 0);
 
   const nextStepAction = nextStep?.key === "stripe" || nextStep?.key === "stripe_connected" ? "Connect payout account" : "Continue setup";
-  const actionDescriptions: Record<string, string> = {
-    "/app/plans": "Build a plan your members can join.",
-    "/app/cash": "Record a payment received in person.",
-    "/app/attendance": "Record a member’s visit.",
-    "/app/receipts": "Verify payments waiting for review.",
-    "/app/tasks": "Organize and complete your next steps.",
-    "/app/staff#my-clients": "View your assigned members.",
-    "/app/training": "Track a member’s training session.",
-    "/app/classes": "See sessions and bookings.",
-    "/app/my-pay": "Review your pay and earnings.",
-    "/app/companies": "Manage your company accounts.",
-    "/app/invoices": "Create and track an invoice.",
-    "/app/courses": "Set up your next course.",
-    "/app/members": "Add someone to your workspace.",
-  };
 
-  const setupCard = canManageWorkspace && <Card className="dash-card">
-      <div className="dash-section-heading"><div><h2>Workspace setup</h2><p className="dash-meta">Finish these so members can join and pay.</p></div>{checklist && <span className="dash-badge" data-tone={remaining === 0 ? "success" : "accent"}>{remaining === 0 ? "Complete" : `${doneSteps}/${totalSteps}`}</span>}</div>
-      {checklist === null ? <DashboardRetry>Setup status couldn’t load.</DashboardRetry> : <>
-        <div className="dash-setup-progress"><ProgressBar value={setupPct} label="Workspace setup completion" /><span className="dash-meta">{setupPct}%</span></div>
-        {nextStep ? <div className="dash-next-step"><div><span className="dash-meta">Next step</span><strong>{nextStep.label}</strong></div><WorkspaceAction href={STEP_HREF[nextStep.key] ?? "/app/settings"} className="dash-button dash-primary">{nextStepAction}<ChevronRight aria-hidden="true" /></WorkspaceAction></div> : <div className="dash-next-step"><CircleCheck aria-hidden="true" /><p>{allSetCopy}</p></div>}
-        {checklistItems.length > 0 && <details className="dash-checklist"><summary><ChevronRight aria-hidden="true" />All setup steps</summary><ul>{checklistItems.map(item => <li key={item.key}>{item.done ? <Check data-complete="true" aria-label="Complete" /> : <Circle aria-label="Incomplete" />}<span>{item.label}</span>{!item.done && <WorkspaceAction href={STEP_HREF[item.key] ?? "/app/settings"} label={`Open: ${item.label}`} className="dash-button dash-ghost">Open<ChevronRight aria-hidden="true" /></WorkspaceAction>}</li>)}</ul></details>}
-      </>}
-    </Card>;
-
-  const planCard = canManageWorkspace && <Card className="dash-card">
-      {saas === null ? <><h2>Workspace plan</h2><DashboardRetry>Plan details couldn’t load.</DashboardRetry></> : <div className="dash-plan">
-        <div className="dash-section-heading"><h2>Workspace plan</h2><span className="dash-badge" data-tone={saasBadgeTone}>{titleCase(saas.saas_status)}</span></div>
-        <div className="dash-plan-name"><span className="dash-icon-tile"><CreditCard aria-hidden="true" /></span><div><strong>{titleCase(saas.saas_tier)}</strong><p className="dash-meta">{saas.current_period_end ? `Renews ${fmtDate(saas.current_period_end)}` : "No renewal scheduled"}</p></div></div>
-        <div className="dash-plan-meter"><div className="dash-plan-meter-row"><span className="dash-meta">Members</span><span className="dash-meta"><strong>{dashboardNumber(saas.current_member_count)}</strong> / {saas.member_cap === null ? "∞" : dashboardNumber(saas.member_cap)}</span></div>{memberCapPct !== null && <ProgressBar value={memberCapPct} label="Member capacity used" />}</div>
-        <Link href="/app/billing" className="dash-button dash-secondary dash-full">Manage plan<ChevronRight aria-hidden="true" /></Link>
-      </div>}
-    </Card>;
-
-  const quickCard = <Card className="dash-card">
-      <div className="dash-section-heading"><h2>Quick actions</h2></div>
-      <nav className="dash-quick-list" aria-label="Quick actions">
-        {quickActions.slice(1).map(action => <WorkspaceAction key={action.href} href={action.href} className="dash-quick-action">
-          <span className="dash-icon-tile"><Icon d={action.icon} /></span>
-          <span className="dash-quick-copy"><strong>{action.label}</strong><span className="dash-meta">{actionDescriptions[action.href] ?? "Open your workspace tools."}</span></span><ChevronRight aria-hidden="true" />
-        </WorkspaceAction>)}
-        {canViewBusinessMetrics && <Link href="/app/analytics" className="dash-quick-action"><span className="dash-icon-tile"><ChartPie aria-hidden="true" /></span><span className="dash-quick-copy"><strong>Analytics</strong><span className="dash-meta">Explore your workspace performance.</span></span><ChevronRight aria-hidden="true" /></Link>}
-      </nav>
-    </Card>;
-
-  return <div className="dashboard">
-    <header className="dash-header">
-      <div>
-        <p className="dash-eyebrow">{today}{org && <span className="dash-status-pill" data-open={org.gym_status === "open"}><span aria-hidden="true" />{titleCase(org.gym_status.replaceAll("_", " "))}</span>}</p>
-        <h1>{greeting}</h1>
+  // Setup card — rendered inside the right rail as a flat section
+  const setupSection = canManageWorkspace && (checklist === null || remaining > 0) && (
+    <section aria-label="Workspace setup">
+      <div className="dash-section-heading">
+        <div>
+          <h2>Workspace setup</h2>
+          {checklist && (
+            <p className="dash-meta">{remaining === 0 ? "All steps complete" : `${doneSteps} of ${totalSteps} complete`}</p>
+          )}
+        </div>
+        {checklist && (
+          <span className="dash-count-label" data-active={remaining > 0}>
+            {remaining === 0 ? "Done" : `${remaining} left`}
+          </span>
+        )}
       </div>
-      <div className="dash-header-actions">
-        {canManageWorkspace && !isOffice && quickActions[0]?.href !== "/app/cash" && <WorkspaceAction href="/app/cash" className="dash-button dash-secondary"><CircleDollarSign aria-hidden="true" />Log a payment</WorkspaceAction>}
-        {quickActions.slice(0, 1).map(action => <WorkspaceAction key={action.href} href={action.href} primary className="dash-button dash-primary"><Plus aria-hidden="true" />{action.label}</WorkspaceAction>)}
+      {checklist === null ? (
+        <DashboardRetry>Setup status couldn&apos;t load.</DashboardRetry>
+      ) : (
+        <div className="dash-panel">
+          <div className="dash-setup-progress">
+            <ProgressBar value={setupPct} label="Workspace setup completion" />
+            <span className="dash-meta">{setupPct}%</span>
+          </div>
+          {nextStep ? (
+            <div className="dash-next-step">
+              <div>
+                <span className="dash-meta">Next step</span>
+                <strong>{nextStep.label}</strong>
+              </div>
+              <WorkspaceAction href={STEP_HREF[nextStep.key] ?? "/app/settings"} className="dash-action dash-action-primary">
+                {nextStepAction}
+              </WorkspaceAction>
+            </div>
+          ) : (
+            <p className="dash-meta">{allSetCopy}</p>
+          )}
+          {checklistItems.length > 0 && (
+            <details className="dash-checklist">
+              <summary>
+                <ChevronRight aria-hidden="true" />
+                All setup steps
+              </summary>
+              <ul>
+                {checklistItems.map((item) => (
+                  <li key={item.key}>
+                    {item.done ? <Check data-complete="true" aria-label="Complete" /> : <Circle aria-label="Incomplete" />}
+                    <span>{item.label}</span>
+                    {!item.done && (
+                      <WorkspaceAction
+                        href={STEP_HREF[item.key] ?? "/app/settings"}
+                        label={`Open: ${item.label}`}
+                        className="dash-link"
+                      >
+                        Open
+                      </WorkspaceAction>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
+  return (
+    <div className="dashboard">
+
+      {/* ── Page header ─────────────────────────────────────────────────── */}
+      <header className="dash-header">
+        <div className="dash-header-copy">
+          <h1>{heading}</h1>
+          <p className="dash-subtitle">
+            <span>{today}</span>
+            {statusLabel && (
+              <span className="dash-status-dot" data-open={org?.gym_status === "open"}>
+                {statusLabel}
+              </span>
+            )}
+            {canManageWorkspace && (
+              <span>
+                {openAttentionCount > 0
+                  ? `${openAttentionCount} ${openAttentionCount === 1 ? "item" : "items"} waiting`
+                  : subHeading ?? "All caught up"}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="dash-header-actions">
+          {canManageWorkspace && !isOffice && (
+            <WorkspaceAction href="/app/cash" className="dash-action dash-action-secondary">
+              <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
+              Log a payment
+            </WorkspaceAction>
+          )}
+          <WorkspaceAction href={primaryAction.href} primary className="dash-action dash-action-primary">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {primaryAction.label}
+          </WorkspaceAction>
+        </div>
+      </header>
+
+      {/* ── SaaS billing notices ─────────────────────────────────────────── */}
+      {canManageWorkspace && saas?.saas_status === "past_due" && !saas.read_only && (
+        <div className="dash-notice" role="status">
+          <strong>Payment failed.</strong>{" "}
+          {saas.retry_count > 0 ? `Stripe retry #${saas.retry_count} failed. ` : ""}
+          Update your card in <Link href="/app/billing">Billing</Link> to avoid interruption.
+        </div>
+      )}
+      {canManageWorkspace && saas?.read_only && (
+        <div className="dash-notice" role="status">
+          <strong>Account is read-only.</strong> Update <Link href="/app/billing">Billing</Link> to restore full access.
+        </div>
+      )}
+      {canManageWorkspace && saas?.saas_status === "suspended" && (
+        <div className="dash-notice" role="status">
+          <strong>Account suspended.</strong> Contact support to reactivate your workspace.
+        </div>
+      )}
+
+      {/* ── KPI strip — 4 metrics on the page, separated by thin dividers ── */}
+      {canViewBusinessMetrics && (
+        <section aria-label="Key metrics" className="dash-kpis">
+          {stats.map((stat) =>
+            stat.value === null ? (
+              <div key={stat.label} className="dash-kpi">
+                <p className="dash-stat-label">{stat.label}</p>
+                <DashboardRetry>Metric unavailable.</DashboardRetry>
+              </div>
+            ) : (
+              <Link
+                href={stat.href}
+                key={stat.label}
+                className="dash-kpi"
+                title={`${stat.label}: ${dashboardNumber(stat.value, stat.currency)}${stat.suffix ?? ""}`}
+              >
+                <span className="dash-stat-label">{stat.label}</span>
+                <span className={`dash-stat-value${stat.value === 0 ? " dash-zero" : ""}`}>
+                  {dashboardNumber(stat.value, stat.currency, true)}
+                  {stat.suffix}
+                </span>
+                <span className="dash-stat-context" data-trend={stat.trend}>
+                  {stat.value === 0 && stat.empty ? stat.empty : stat.context}
+                </span>
+              </Link>
+            ),
+          )}
+        </section>
+      )}
+
+      {/* ── Main two-column layout ───────────────────────────────────────── */}
+      <div className="dash-main">
+
+        {/* ── Left column — work sections, flat, divider-separated ─────── */}
+        <div className="dash-col">
+
+          {/* Payment activity chart */}
+          {canViewBusinessMetrics && (
+            <section aria-label="Payment activity">
+              <div className="dash-section-heading">
+                <h2>Payment activity</h2>
+                <Link href="/app/payments" className="dash-link">
+                  View payments
+                </Link>
+              </div>
+              {trend === null ? (
+                <DashboardRetry>Payment activity couldn&apos;t load.</DashboardRetry>
+              ) : (
+                <PaymentTrendChart data={trend} />
+              )}
+            </section>
+          )}
+
+          {/* Trainer: clients + upcoming classes */}
+          {isTrainer && (
+            <div className="dash-ops-grid" aria-label="Trainer workspace">
+              <section>
+                <div className="dash-section-heading">
+                  <h2>My clients</h2>
+                  <span className="dash-count-label">{trainerClients?.length ?? "—"} assigned</span>
+                </div>
+                {trainerClients === null ? (
+                  <DashboardRetry>Clients couldn&apos;t load.</DashboardRetry>
+                ) : trainerClients.length ? (
+                  <ul className="dash-record-list">
+                    {trainerClients.slice(0, 5).map((client) => (
+                      <li key={client.member_id}>
+                        <Link href={`/app/members?member=${encodeURIComponent(client.member_id)}`}>
+                          <span className="dash-record-title">{client.member_name || client.member_email}</span>
+                          <span className="dash-meta">{titleCase(client.member_status)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <DashboardEmptyState title="No clients assigned" href="/app/staff#my-clients" action="View my clients">
+                    Assigned members appear here so you can follow their progress.
+                  </DashboardEmptyState>
+                )}
+                {(trainerClients?.length ?? 0) > 5 && (
+                  <Link href="/app/staff#my-clients" className="dash-link" style={{ marginTop: 10 }}>
+                    View all {trainerClients?.length} clients
+                  </Link>
+                )}
+              </section>
+
+              <section>
+                <div className="dash-section-heading">
+                  <h2>Upcoming classes</h2>
+                  <Link href="/app/classes" className="dash-link">Schedule</Link>
+                </div>
+                {workspaceClasses === null ? (
+                  <DashboardRetry>Classes couldn&apos;t load.</DashboardRetry>
+                ) : upcomingTrainerClasses.length ? (
+                  <ul className="dash-record-list">
+                    {upcomingTrainerClasses.map((session) => (
+                      <li key={session.id}>
+                        <div className="dash-record-row">
+                          <div>
+                            <span className="dash-record-title">{session.title}</span>
+                            <span className="dash-meta">
+                              {fmtDate(session.starts_at)},{" "}
+                              {new Date(session.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}
+                            </span>
+                          </div>
+                          <span className="dash-meta">{session.booked_count} of {session.capacity}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <DashboardEmptyState title="No upcoming classes" href="/app/classes" action="View schedule">
+                    Your assigned sessions and bookings appear here.
+                  </DashboardEmptyState>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* Staff: upcoming shifts */}
+          {["trainer", "front_desk", "manager"].includes(currentUser?.role ?? "") && (
+            <section aria-label="My upcoming shifts">
+              <div className="dash-section-heading">
+                <h2>My upcoming shifts</h2>
+                <Link href="/app/my-pay" className="dash-link">My pay</Link>
+              </div>
+              {mySchedule === null ? (
+                <DashboardRetry>Shifts couldn&apos;t load.</DashboardRetry>
+              ) : mySchedule.length ? (
+                <ul className="dash-record-list">
+                  {mySchedule.slice(0, 5).map((shift) => (
+                    <li key={shift.id}>
+                      <div className="dash-record-row">
+                        <div>
+                          <span className="dash-record-title">{fmtDate(shift.starts_at)}</span>
+                          <span className="dash-meta">
+                            {new Date(shift.starts_at + (shift.starts_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], {
+                              hour: "numeric",
+                              minute: "2-digit",
+                              timeZone,
+                            })}
+                            {" to "}
+                            {new Date(shift.ends_at + (shift.ends_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], {
+                              hour: "numeric",
+                              minute: "2-digit",
+                              timeZone,
+                            })}
+                          </span>
+                        </div>
+                        {shift.note && <span className="dash-meta">{shift.note}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <DashboardEmptyState title="No upcoming shifts" href="/app/my-pay" action="View my pay">
+                  Your scheduled working hours appear here once assigned.
+                </DashboardEmptyState>
+              )}
+            </section>
+          )}
+        </div>
+
+        {/* ── Right rail — priorities, retention, setup ─────────────────── */}
+        <aside className="dash-rail" aria-label="Workspace priorities">
+
+          {/* Priority queue */}
+          <section>
+            <DashboardTaskList
+              tasks={priorityTasks}
+              attention={attention}
+              unavailable={tasks === null}
+              storageKey={`acron-dashboard:${org?.id ?? "unknown"}`}
+            />
+          </section>
+
+          {/* Members by status */}
+          {canViewBusinessMetrics && directory && memberRows.length > 0 && (
+            <section aria-label="Members by status">
+              <div className="dash-section-heading">
+                <h2>Members by status</h2>
+                <Link href="/app/members" className="dash-link">Members</Link>
+              </div>
+              <StatusDonut slices={memberSlices} totalLabel="Members" />
+            </section>
+          )}
+
+          {/* Member retention risk */}
+          {atRiskCount > 0 && (
+            <section aria-label="Member retention">
+              <div className="dash-section-heading">
+                <h2>Member retention</h2>
+                <Link href="/app/retention" className="dash-link">Review members</Link>
+              </div>
+              <p className="dash-retention-count">
+                <span className="dash-retention-num">{atRiskCount}</span>{" "}
+                <span className="dash-retention-desc">{atRiskCount === 1 ? "member at risk" : "members at risk"}</span>
+              </p>
+              <p className="dash-meta">{revenueAtRiskLabel} estimated revenue at risk</p>
+            </section>
+          )}
+
+          {canManageWorkspace && !isOffice && (
+            <section>
+              <div className="dash-section-heading">
+                <div>
+                  <h2>Today&apos;s classes</h2>
+                  {todaysClasses.length > 0 && <p className="dash-meta">{todaysClasses.length} scheduled</p>}
+                </div>
+                <Link href="/app/classes" className="dash-link">Schedule</Link>
+              </div>
+              {workspaceClasses === null ? (
+                <DashboardRetry>Class schedule couldn&apos;t load.</DashboardRetry>
+              ) : todaysClasses.length ? (
+                <ul className="dash-record-list">
+                  {todaysClasses.slice(0, 5).map((session) => (
+                    <li key={session.id}>
+                      <Link href="/app/classes">
+                        <div>
+                          <span className="dash-record-title">{session.title}</span>
+                          <span className="dash-meta">
+                            {formatTime(session.starts_at)}
+                            {session.ends_at ? ` to ${formatTime(session.ends_at)}` : ""}
+                          </span>
+                        </div>
+                        <span className="dash-meta">{session.booked_count} of {session.capacity} booked</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="dash-meta">No classes scheduled today.</p>
+              )}
+            </section>
+          )}
+
+          {/* Setup checklist */}
+          {setupSection}
+        </aside>
+
+        {canManageWorkspace && (
+          <section aria-label="Recent payments" className="dash-bottom-panel">
+            <div className="dash-section-heading">
+              <div>
+                <h2>Recent payments</h2>
+                <p className="dash-meta">Last 15 days</p>
+              </div>
+              <Link href="/app/payments" className="dash-link">View all</Link>
+            </div>
+            {payments === null ? (
+              <DashboardRetry>Recent payments couldn&apos;t load.</DashboardRetry>
+            ) : recentPayments.length ? (
+              <ul className="dash-record-list">
+                {recentPayments.map((payment) => (
+                  <li key={payment.id}>
+                    <Link href="/app/payments" className="dash-payment-row">
+                      <div className="dash-payment-left">
+                        <PaymentMethodIcon method={payment.method} />
+                        <div className="dash-payment-text">
+                          <span className="dash-record-title">{titleCase(payment.method)} payment</span>
+                          <span className="dash-meta">
+                            {fmtDate(payment.paid_at ?? payment.created_at)}, {formatTime(payment.paid_at ?? payment.created_at)}
+                            {payment.status === "partially_refunded" ? " (Partial refund)" : ""}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="dash-record-figure">{money(payment.amount, payment.currency)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <DashboardEmptyState title="No recent payments" href="/app/cash" action="Log a payment">
+                Successful card and offline payments appear here.
+              </DashboardEmptyState>
+            )}
+          </section>
+        )}
+
+        {canManageWorkspace && (
+          <section aria-labelledby="dash-desk-title" className="dash-bottom-panel">
+            <div className="dash-section-heading">
+              <h2 id="dash-desk-title">{isOffice ? "Billing follow-up" : "Front desk"}</h2>
+            </div>
+            <ul className="dash-record-list">
+              {deskLinks.map(({ href, label, detail }) => (
+                <li key={href}>
+                  <Link href={href}>
+                    <div>
+                      <span className="dash-record-title">{label}</span>
+                      <span className="dash-meta">{detail}</span>
+                    </div>
+                    <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
-    </header>
-
-    {canManageWorkspace && saas?.saas_status === "past_due" && !saas.read_only && <div className="dash-notice" role="status"><strong>Payment failed.</strong> {saas.retry_count > 0 ? `Stripe retry #${saas.retry_count} failed. ` : ""}Update your card in <Link href="/app/billing" className="dash-button dash-ghost">Billing<ChevronRight aria-hidden="true" /></Link> to avoid interruption.</div>}
-    {canManageWorkspace && saas?.read_only && <div className="dash-notice" role="status"><strong>Account is read-only.</strong> Update billing to restore full access.<Link href="/app/billing" className="dash-button dash-ghost">Billing<ChevronRight aria-hidden="true" /></Link></div>}
-    {canManageWorkspace && saas?.saas_status === "suspended" && <div className="dash-notice" role="status"><strong>Account suspended.</strong> Contact support to reactivate your workspace.</div>}
-
-    {canViewBusinessMetrics && <section aria-label="Key metrics" className="dash-kpis">
-      {stats.map(stat => stat.value === null ? <div key={stat.label} className="dash-kpi"><p className="dash-stat-label">{stat.label}</p><DashboardRetry>Metric unavailable.</DashboardRetry></div> :
-        <Link href={stat.href} key={stat.label} className="dash-kpi" title={`${stat.label}: ${dashboardNumber(stat.value, stat.currency)}${stat.suffix ?? ""}`}>
-          <span className="dash-stat-label"><span className="dash-stat-icon"><Icon d={stat.icon} /></span>{stat.label}</span>
-          <span className={`dash-stat-value${stat.value === 0 ? " dash-zero" : ""}`}>{dashboardNumber(stat.value, stat.currency, true)}{stat.suffix}</span>
-          <span className="dash-stat-context" data-trend={stat.trend}>{stat.value === 0 && stat.empty ? stat.empty : stat.context}</span>
-        </Link>)}
-    </section>}
-
-    <div className="dash-main">
-      <div className="dash-col">
-        {canViewBusinessMetrics && <Card className="dash-card">
-          <div className="dash-section-heading"><h2>Payment activity</h2><Link href="/app/payments" className="dash-button dash-ghost">View payments<ChevronRight aria-hidden="true" /></Link></div>
-          {trend === null ? <DashboardRetry>Payment activity couldn’t load.</DashboardRetry> : <PaymentTrendChart data={trend} actionHref={isOffice ? "/app/invoices" : "/app/cash"} actionLabel={isOffice ? "Create an invoice" : "Log a cash payment"} />}
-        </Card>}
-        <Card className="dash-card dash-priorities-card">
-          <DashboardTaskList tasks={priorityTasks} attention={attention} unavailable={tasks === null} storageKey={`acron-dashboard:${org?.id ?? "unknown"}`} />
-        </Card>
-        {isTrainer && <section className="dash-trainer-grid" aria-label="Trainer workspace">
-          <Card className="dash-card"><div className="dash-section-heading"><h2>My clients</h2><span className="dash-badge">{trainerClients?.length ?? "—"} assigned</span></div>
-            {trainerClients === null ? <DashboardRetry>Clients couldn’t load.</DashboardRetry> : trainerClients.length ? <ul className="dash-record-list">{trainerClients.slice(0,5).map(client => <li key={client.member_id}><Link href={`/app/members?member=${encodeURIComponent(client.member_id)}`}><span>{client.member_name || client.member_email}</span><span className="dash-badge" data-tone={client.member_status === "active" ? "success" : "neutral"}>{titleCase(client.member_status)}</span></Link></li>)}</ul> : <DashboardEmptyState icon={<Users />} title="No clients assigned" href="/app/staff#my-clients" action="View my clients">Assigned members will appear here so you can follow their progress.</DashboardEmptyState>}
-            {(trainerClients?.length ?? 0) > 5 && <Link href="/app/staff#my-clients" className="dash-button dash-ghost">View all {trainerClients?.length} clients<ChevronRight aria-hidden="true" /></Link>}
-          </Card>
-          <Card className="dash-card"><div className="dash-section-heading"><h2>Upcoming classes</h2><Link href="/app/classes" className="dash-button dash-ghost">Schedule<ChevronRight aria-hidden="true" /></Link></div>
-            {trainerClasses === null ? <DashboardRetry>Classes couldn’t load.</DashboardRetry> : upcomingTrainerClasses.length ? <ul className="dash-record-list">{upcomingTrainerClasses.map(session => <li key={session.id}><div>{session.title}<p className="dash-meta">{fmtDate(session.starts_at)} · {new Date(session.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}</p></div><span className="dash-badge">{session.booked_count}/{session.capacity}</span></li>)}</ul> : <DashboardEmptyState icon={<CalendarDays />} title="No upcoming classes" href="/app/classes" action="View schedule">Your assigned sessions and bookings will appear here.</DashboardEmptyState>}
-          </Card>
-        </section>}
-        {["trainer", "front_desk", "manager"].includes(currentUser?.role ?? "") && <Card className="dash-card"><div className="dash-section-heading"><h2>My upcoming shifts</h2><Link href="/app/my-pay" className="dash-button dash-ghost">My pay<ChevronRight aria-hidden="true" /></Link></div>
-          {mySchedule === null ? <DashboardRetry>Shifts couldn’t load.</DashboardRetry> : mySchedule.length ? <ul className="dash-record-list">{mySchedule.slice(0,5).map(shift => <li key={shift.id}><div>{fmtDate(shift.starts_at)}<p className="dash-meta">{new Date(shift.starts_at + (shift.starts_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}–{new Date(shift.ends_at + (shift.ends_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone })}</p></div>{shift.note && <span className="dash-meta">{shift.note}</span>}</li>)}</ul> : <DashboardEmptyState icon={<CalendarDays />} title="No upcoming shifts" href="/app/my-pay" action="View my pay">Your scheduled working hours will appear here once assigned.</DashboardEmptyState>}
-        </Card>}
-      </div>
-      <aside className="dash-col" aria-label="Workspace">
-        {quickCard}
-        {remaining > 0 && setupCard}
-        {planCard}
-        {remaining === 0 && setupCard}
-      </aside>
     </div>
-  </div>;
+  );
 }

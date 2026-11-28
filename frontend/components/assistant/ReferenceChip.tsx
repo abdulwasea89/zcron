@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Reference } from "./ReferencePicker";
+import { openRecord } from "./RecordSidebar";
 
 /* A referenced record travels to the model as a plain `@kind:"label"` token
    (one text protocol, resolved by the assistant's lookup tools). People never
@@ -21,24 +22,29 @@ const KIND_ICON: Record<Reference["kind"], string> = {
 };
 
 export function ReferenceChip({ reference, onRemove }: { reference: Reference; onRemove?: () => void }) {
-  return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-violet-border bg-violet-soft py-0.5 pl-1.5 pr-1.5 align-middle text-[12px] font-medium leading-5 text-violet">
-      <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  const body = (
+    <>
+      <svg className="size-3.5 shrink-0 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={KIND_ICON[reference.kind]} />
       </svg>
-      <span className="text-[10px] uppercase tracking-wide opacity-70">{reference.kind}</span>
-      <span className="truncate text-foreground">{reference.label}</span>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={`Remove ${reference.label}`}
-          className="-mr-0.5 ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded text-violet/80 transition-colors hover:bg-violet/20 hover:text-violet"
-        >
-          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+      <span className="truncate">{reference.label}</span>
+    </>
+  );
+  const shape = "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-foreground/12 bg-foreground/[0.04] pl-2.5 align-middle text-[12.5px] font-medium leading-5 text-foreground";
+  if (onRemove) {
+    return (
+      <span className={`${shape} pr-1`}>
+        {body}
+        <button type="button" onClick={onRemove} aria-label={`Remove ${reference.label}`} className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground">
+          <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
-      )}
-    </span>
+      </span>
+    );
+  }
+  return (
+    <button type="button" onClick={() => openRecord(reference)} title={`Open ${reference.label}`} className={`${shape} pr-2.5 transition-colors hover:border-foreground/25 hover:bg-foreground/[0.07]`}>
+      {body}
+    </button>
   );
 }
 

@@ -47,7 +47,7 @@ const AlertDialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         "fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2",
-        "rounded-lg border border-[var(--border)] bg-popover p-5 shadow-2xl",
+        "rounded-lg border border-[var(--border)] glass p-5",
         "data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out",
         className,
       )}
