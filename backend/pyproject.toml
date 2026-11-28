@@ -59,6 +59,9 @@ testpaths = ["tests"]
 [tool.coverage.run]
 source = ["app"]
 branch = true
+# SQLAlchemy's async layer runs queries inside greenlets (and aiosqlite in a
+# thread); without this, Python <= 3.13 counts that code as never executed.
+concurrency = ["thread", "greenlet"]
 omit = ["app/db/migrations/*"]
 
 [tool.coverage.report]
