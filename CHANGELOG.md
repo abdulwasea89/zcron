@@ -8,6 +8,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 ### Added
 - Zcron runs at its own addresses: `www.zcron.online`, `app.zcron.online` and
   `api.zcron.online`.
@@ -76,4 +78,5 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
   build-time tooling only.
 - The web app no longer sends an `X-Powered-By` header.
 
-[Unreleased]: https://github.com/abdulwasea89/zcron/commits/main
+[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/abdulwasea89/zcron/releases/tag/v0.1.0
