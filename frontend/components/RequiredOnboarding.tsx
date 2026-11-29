@@ -53,7 +53,8 @@ const workspaceSchema = z.object({
 export function RequiredOnboarding({ email, initial }: { email: string; initial: OnboardingDefaults }) {
   const dialogRef = useRef<HTMLElement>(null);
   const searchParams = useSearchParams();
-  const checkoutSession = searchParams.get("session_id");
+  // The payment provider may append its own query to the return address.
+  const checkoutSession = searchParams.get("session_id")?.split("?")[0] ?? null;
   const paymentCancelled = searchParams.get("onboarding") === "payment-cancelled";
   const [fullName, setFullName] = useState(initial.full_name ?? "");
   const [phone, setPhone] = useState(initial.phone ?? "");
