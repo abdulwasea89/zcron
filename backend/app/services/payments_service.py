@@ -18,7 +18,8 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.core.constants import PaymentKind, PaymentMethod, PaymentStatus
+from app.emails import templates as emails
+from app.core.constants import PLATFORM_PAYMENT_KINDS, PaymentKind, PaymentMethod, PaymentStatus
 from app.core.security import now_utc
 from app.integrations.email import send_email_safe as send_email
 from app.integrations.stripe_connect import connect_stripe
@@ -34,7 +35,9 @@ async def list_payments(
     session: AsyncSession, *, org_id: str, member_id: str | None = None,
     since: datetime | None = None,
 ) -> list[Payment]:
-    stmt = select(Payment).where(Payment.organization_id == org_id)
+    stmt = select(Payment).where(
+        Payment.organization_id == org_id, Payment.kind.not_in(PLATFORM_PAYMENT_KINDS),
+    )
     if member_id is not None:
         stmt = stmt.where(Payment.member_id == member_id)
     if since is not None:
@@ -130,8 +133,12 @@ async def refund(
                                        body='{"detail":"Invalid refund amount."}')
         raise HTTPException(status_code=422, detail="Invalid refund amount.")
 
-    # Card refunds go through the gym's Connect account.
-    if payment.method == PaymentMethod.CARD:
+    # Card refunds go back through whichever provider took the money.
+    if payment.provider == "safepay":
+        from app.services import safepay_service
+
+        await safepay_service.refund_at_provider(session, payment=payment, amount=refund_amount)
+    elif payment.method == PaymentMethod.CARD:
         org = await session.get(Organization, org_id)
         if not org or not org.stripe_connect_account_id or not payment.stripe_charge_id:
             await idempotency_service.fail(session, claim.record, code=409,
@@ -180,8 +187,9 @@ async def refund(
         member = await session.get(OrganizationMember, payment.member_id)
         user = await session.get(User, member.user_id) if member else None
         if user is not None:
-            await send_email(user.email, "Refund processed",
-                             f"A refund of {payment.currency} {refund_amount:.2f} was processed.")
+            gym = await session.get(Organization, org_id)
+            message = emails.refund_processed(gym=gym.name, amount=f"{payment.currency} {refund_amount:,.2f}")
+            await send_email(user.email, message.subject, message.text, html_body=message.html)
 
     await idempotency_service.complete(session, claim.record, code=200,
                                        body=f'{{"refunded_amount": {payment.refunded_amount}}}')

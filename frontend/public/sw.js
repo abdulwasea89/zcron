@@ -113,8 +113,10 @@ self.addEventListener("fetch", (event) => {
       );
     }
 
+    let live = null;
     try {
       const response = await fetch(request);
+      live = response.clone();
       const unavailable = response.headers.get("X-Acron-Offline-Unavailable") === "1" ||
         (response.ok && (await response.clone().text()).includes("data-acron-offline-unavailable"));
       if (!unavailable && response.ok) {
@@ -125,7 +127,9 @@ self.addEventListener("fetch", (event) => {
       // Serve the last workspace-scoped document or RSC payload.
     }
     const cached = await (await caches.open(cacheName)).match(key);
-    if (!cached) return Response.error();
+    // Nothing saved: show what the server said (e.g. "API unavailable") rather
+    // than the browser's "This site can't be reached".
+    if (!cached) return live || Response.error();
     const headers = new Headers(cached.headers);
     headers.set("X-Acron-Offline", "1");
     return new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers });

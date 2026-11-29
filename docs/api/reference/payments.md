@@ -94,7 +94,7 @@ A member's own payment history (self-service, member role).
 **Calls into**
 
 - `backend/app/schemas/payments.py:37` — `RefundOut`
-- `backend/app/services/payments_service.py:87` — `refund`
+- `backend/app/services/payments_service.py:89` — `refund`
 
 **Parameters**
 
@@ -139,7 +139,7 @@ Recheck a recorded card intent without guessing an unknown outcome. _(from `paym
 
 **Calls into**
 
-- `backend/app/services/payments_service.py:51` — `verify_card_payment`
+- `backend/app/services/payments_service.py:53` — `verify_card_payment`
 
 **Parameters**
 

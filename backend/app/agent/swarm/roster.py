@@ -44,7 +44,7 @@ from app.agent.swarm.types import (
     Specialist,
 )
 from app.core.constants import (
-    IdempotencyStatus,
+    PLATFORM_PAYMENT_KINDS, IdempotencyStatus,
     MemberStatus,
     PaymentStatus,
     ReceiptStatus,
@@ -88,6 +88,8 @@ _ANALYST_RULE = (
     "Three sentences maximum. If the data is too thin to support a conclusion, say "
     "that plainly instead of guessing."
 )
+
+_GYM_MONEY = Payment.kind.not_in(PLATFORM_PAYMENT_KINDS)  # never the platform's fee
 
 
 # ── findings ────────────────────────────────────────────────────────────────
@@ -372,7 +374,7 @@ async def _rev_trend(ctx: AgentContext) -> Finding:
         session,
         month,
         Payment.amount,
-        Payment.organization_id == org,
+        Payment.organization_id == org, _GYM_MONEY,
         Payment.status == PaymentStatus.SUCCEEDED,
         limit=6,
     )
@@ -387,7 +389,7 @@ async def _rev_by_plan(ctx: AgentContext) -> Finding:
         session,
         Payment.plan_id,
         Payment.amount,
-        Payment.organization_id == org,
+        Payment.organization_id == org, _GYM_MONEY,
         Payment.status == PaymentStatus.SUCCEEDED,
         limit=8,
     )
@@ -408,7 +410,7 @@ async def _rev_by_method(ctx: AgentContext) -> Finding:
         session,
         Payment.method,
         Payment.amount,
-        Payment.organization_id == org,
+        Payment.organization_id == org, _GYM_MONEY,
         Payment.status == PaymentStatus.SUCCEEDED,
     )
     if not rows:
@@ -440,9 +442,9 @@ async def _collections_evidence(ctx: AgentContext) -> tuple[str, str] | None:
 
 async def _rev_refunds(ctx: AgentContext) -> Finding:
     session, org = ctx.session, ctx.org_id
-    refunded = await _total(session, Payment.refunded_amount, Payment.organization_id == org)
+    refunded = await _total(session, Payment.refunded_amount, Payment.organization_id == org, _GYM_MONEY)
     n = await _count(
-        session, Payment, Payment.organization_id == org, Payment.refunded_amount > 0
+        session, Payment, Payment.organization_id == org, _GYM_MONEY, Payment.refunded_amount > 0
     )
     if n == 0:
         return _skip("refunds", "No refunds have been issued.")
@@ -551,7 +553,7 @@ async def _pay_ratio(ctx: AgentContext) -> Finding:
     revenue = await _total(
         session,
         Payment.amount,
-        Payment.organization_id == org,
+        Payment.organization_id == org, _GYM_MONEY,
         Payment.status == PaymentStatus.SUCCEEDED,
     )
     if revenue == 0:
@@ -918,7 +920,7 @@ async def _duplicate_payments(ctx: AgentContext) -> Finding:
     dupes = (
         await session.execute(
             select(Payment.member_id, Payment.amount, func.count())
-            .where(Payment.organization_id == org, Payment.status == PaymentStatus.SUCCEEDED)
+            .where(Payment.organization_id == org, _GYM_MONEY, Payment.status == PaymentStatus.SUCCEEDED)
             .group_by(Payment.member_id, Payment.amount)
             .having(func.count() > 1)
             .limit(10)

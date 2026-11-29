@@ -18,6 +18,7 @@ from sqlalchemy import Numeric, cast, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import (
     MemberStatus,
     NotificationKind,
@@ -202,9 +203,10 @@ async def log_cash_payment(
 
     end_str = period_end.date().isoformat() if period_end else "—"
     if user:
-        await send_email(user.email, "Payment recorded",
-                         f"Your payment of {plan.currency} {data.amount:.2f} was recorded. "
-                         f"Membership active until {end_str}.")
+        gym = await session.get(Organization, org_id)
+        message = emails.payment_recorded(gym=gym.name, amount=f"{plan.currency} {data.amount:,.2f}",
+                                          active_until=end_str)
+        await send_email(user.email, message.subject, message.text, html_body=message.html)
     await send_push(None, "Payment recorded",
                     f"Your payment of {plan.currency} {data.amount:.2f} has been recorded. "
                     f"Membership active until {end_str}.")
@@ -412,11 +414,13 @@ async def _maybe_alert_owner(session: AsyncSession, *, org_id: str, staff_user_i
         )
     ).scalars().first()
     if owner is not None:
-        await send_email(
-            owner.email, "Cash discrepancy alert",
-            f"Staff member {staff_user_id} has logged {count} cash discrepancies in the last "
-            f"{DISCREPANCY_WINDOW_DAYS} days at {org.name if org else org_id}. Please review.",
+        staff = await session.get(OrganizationMember, staff_user_id)
+        staff_user = await session.get(User, staff.user_id if staff else staff_user_id)
+        message = emails.cash_discrepancy(
+            gym=org.name if org else "your gym", count=count, days=DISCREPANCY_WINDOW_DAYS,
+            staff=staff_user.full_name if staff_user else staff_user_id,
         )
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
     await record_audit(session, action="cash.discrepancy_owner_alert", organization_id=org_id,
                        entity_type="user", entity_id=staff_user_id,
                        metadata={"count": count, "window_days": DISCREPANCY_WINDOW_DAYS})

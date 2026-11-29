@@ -98,8 +98,8 @@ def _magic_token_for(email: str) -> str:
     from app.integrations.email import outbox
 
     for mail in reversed(outbox):
-        if mail.to in (email.lower(), email) and "Token: " in mail.body:
-            return mail.body.split("Token: ", 1)[1].strip()
+        if mail.to in (email.lower(), email) and "Sign-in token: " in mail.body:
+            return mail.body.split("Sign-in token: ", 1)[1].split()[0]
     raise AssertionError(f"No magic-link email found for {email}")
 
 
@@ -148,7 +148,7 @@ async def test_magic_link_request_is_silent_for_unknown_email(client):
     from app.integrations.email import outbox
 
     assert not any(
-        m.to == "stranger@g.com" and "Token: " in m.body for m in outbox
+        m.to == "stranger@g.com" and "Sign-in token: " in m.body for m in outbox
     )
 
 

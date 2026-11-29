@@ -13,6 +13,7 @@ application and quick start.
 | [Production deployment (Docker)](../deploy/README.md) | Deploy everything to one server with HTTPS, staging, backups and restores. |
 | [Backend deployment (managed)](backend-vercel-deployment.md) | Deploy the API to Vercel with Neon Postgres. |
 | [Monitoring alerts](../monitoring/alerts.yml) | Load the Prometheus alert rules (uptime, TLS, backups, disk). |
+| [Safepay payments](runbook/safepay.md) | Connect a gym's Safepay account and test payments. |
 | [Testing](testing.md) | Run every test suite, read coverage, and know what CI checks. |
 | [Releases and changelog](releasing.md) | Cut a versioned release; see what changed in each version. |
 | [Slow first request](runbook/slow-first-request.md) | Diagnose slow sign-in after idle. |
@@ -24,7 +25,7 @@ application and quick start.
 | Document | Use it to |
 | --- | --- |
 | [API overview](api/overview.md) | Learn authentication, tenancy, idempotency, errors and realtime. |
-| [API reference](api/reference/README.md) | Look up any of the 425 endpoints: auth, permissions, parameters, responses and the errors each can return, with its source file and line. Generated from the code. |
+| [API reference](api/reference/README.md) | Look up any of the 441 endpoints: auth, permissions, parameters, responses and the errors each can return, with its source file and line. Generated from the code. |
 | [Admin flows](api/admin-flows.md), [member flows](api/member-flows.md) | Follow end-to-end sequences. |
 | [Mobile API notes](mobile-api-reference.md) | Build against the API from the Expo app. |
 

@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import (
     PaymentKind,
     PaymentMethod,
@@ -250,13 +251,11 @@ async def send_invoice(
     session.add(invoice)
     org = await session.get(Organization, org_id)
     due_label = invoice.due_date.isoformat()
-    sent = await send_email_safe(
-        email,
-        f"Invoice {invoice.invoice_number} from {org.name if org else ''}",
-        f"Invoice {invoice.invoice_number} for {company.name}: "
-        f"{invoice.total:.2f} {invoice.currency}, due {due_label}. "
-        f"Please arrange payment by bank transfer or in person.",
+    message = emails.invoice(
+        gym=org.name if org else "your provider", number=invoice.invoice_number, billed_to=company.name,
+        amount=f"{invoice.total:,.2f} {invoice.currency}", due=due_label,
     )
+    sent = await send_email_safe(email, message.subject, message.text, html_body=message.html)
     await record_audit(
         session, action="invoice.sent", organization_id=org_id, actor_user_id=actor_id,
         entity_type="invoice", entity_id=invoice.id,

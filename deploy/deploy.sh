@@ -46,6 +46,7 @@ cmd_secrets() {
     [MFA_ENCRYPTION_KEY]="$fernet"
     [PAYROLL_ENCRYPTION_KEY]="$fernet"
     [INBOX_ENCRYPTION_KEY]="$fernet"
+    [PAYMENT_ENCRYPTION_KEY]="$fernet"
     [POSTGRES_SUPERUSER_PASSWORD]="openssl rand -hex 32"
     [APP_DB_PASSWORD]="openssl rand -hex 32"
     [REDIS_PASSWORD]="openssl rand -hex 32"
@@ -70,13 +71,32 @@ cmd_check() {
   need_env_file
   local problems=0 key value
   for key in APP_DOMAIN API_DOMAIN LETSENCRYPT_EMAIL SECRET_KEY MFA_ENCRYPTION_KEY PAYROLL_ENCRYPTION_KEY \
-             INBOX_ENCRYPTION_KEY POSTGRES_SUPERUSER_PASSWORD APP_DB_USER APP_DB_PASSWORD APP_DB_NAME REDIS_PASSWORD \
-             STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET EMAIL_FROM; do
+             INBOX_ENCRYPTION_KEY PAYMENT_ENCRYPTION_KEY POSTGRES_SUPERUSER_PASSWORD APP_DB_USER APP_DB_PASSWORD APP_DB_NAME REDIS_PASSWORD \
+             EMAIL_FROM; do
     value="$(env_get "$key")"
     if [[ -z "$value" ]]; then echo "  missing: $key"; problems=$((problems + 1)); fi
     if [[ "$value" == *example.com* ]]; then echo "  still a placeholder: $key=$value"; problems=$((problems + 1)); fi
   done
   [[ $(env_get SECRET_KEY | tr -d '\n' | wc -c) -ge 32 ]] || { echo "  SECRET_KEY must be at least 32 characters"; problems=$((problems + 1)); }
+  # Workspace fees need one payment provider: Safepay or Stripe.
+  if [[ -n "$(env_get SAFEPAY_PLATFORM_PUBLIC_KEY)" ]]; then
+    for key in SAFEPAY_PLATFORM_SECRET_KEY SAFEPAY_PLATFORM_WEBHOOK_SECRET INBOX_PUBLIC_WEBHOOK_BASE_URL; do
+      [[ -n "$(env_get "$key")" ]] || { echo "  missing: $key"; problems=$((problems + 1)); }
+    done
+    if [[ "$DEPLOY_ENV" == production && "$(env_get SAFEPAY_PLATFORM_ENVIRONMENT)" != production ]]; then
+      echo "  SAFEPAY_PLATFORM_ENVIRONMENT must be production: sandbox payments are refused on the live system"; problems=$((problems + 1))
+    fi
+    if [[ "$(env_get SAFEPAY_SAAS_CURRENCY)" == PKR ]]; then
+      for key in SAFEPAY_SAAS_PRICE_STARTER_PKR SAFEPAY_SAAS_PRICE_PRO_PKR; do
+        [[ "$(env_get "$key")" =~ ^[1-9][0-9]*$ ]] || { echo "  $key must be your price in rupees"; problems=$((problems + 1)); }
+      done
+    fi
+  elif [[ -z "$(env_get STRIPE_SECRET_KEY)" ]]; then
+    echo "  missing: SAFEPAY_PLATFORM_PUBLIC_KEY (or STRIPE_SECRET_KEY): gyms could not pay you"; problems=$((problems + 1))
+  fi
+  if [[ -n "$(env_get STRIPE_SECRET_KEY)" ]]; then
+    [[ -n "$(env_get STRIPE_WEBHOOK_SECRET)" ]] || { echo "  missing: STRIPE_WEBHOOK_SECRET"; problems=$((problems + 1)); }
+  fi
   case "$(env_get STRIPE_SECRET_KEY)" in
     sk_live_*|rk_live_*) ;;
     "") ;;
@@ -85,6 +105,9 @@ cmd_check() {
   for key in APP_DB_PASSWORD REDIS_PASSWORD; do
     [[ "$(env_get "$key")" =~ ^[A-Za-z0-9_-]*$ ]] || { echo "  $key must be URL-safe (letters, digits, - and _): it is placed inside a URL"; problems=$((problems + 1)); }
   done
+  if [[ "$DEPLOY_ENV" == production && "$(env_get SAFEPAY_ALLOW_SANDBOX)" == true ]]; then
+    echo "  SAFEPAY_ALLOW_SANDBOX must not be true in production: test payments would activate memberships"; problems=$((problems + 1))
+  fi
   if [[ $problems -gt 0 ]]; then die "$problems problem(s) in .env.$DEPLOY_ENV"; fi
   "${COMPOSE[@]}" config --quiet || die "docker compose configuration is invalid"
   info ".env.$DEPLOY_ENV looks complete ($DEPLOY_ENV)."

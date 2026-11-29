@@ -12,6 +12,9 @@ import type { InvoiceOut, SaasStatusOut } from "@/lib/types";
 type VaultOut = { currency: string; available_credit: number; has_more: boolean; transactions: { id: string; amount: number; currency: string; created: number; description: string; type: string }[] };
 type SubscriptionOut = { cancel_at_period_end: boolean; stripe_status: string | null; period_end: string | null; scheduled_tier: string | null };
 type InvoicePageOut = { items: InvoiceOut[]; has_more: boolean };
+type SafepayBilling = { billed_by_safepay: boolean; can_pay: boolean; opens_at: string | null; plans: { tier: string; amount: number; currency: string; member_cap: number | null }[] };
+// The server sends UTC times without a zone marker.
+const utcDate = (value: string) => new Date(/(Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`).toLocaleDateString();
 
 export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const [status, setStatus] = useState<SaasStatusOut | null>(null);
@@ -26,17 +29,24 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const [vault, setVault] = useState<VaultOut | null>(null);
   const [subscription, setSubscription] = useState<SubscriptionOut | null>(null);
   const [busy, setBusy] = useState(false);
+  // null until known, so Stripe controls never flash for a Safepay workspace.
+  const [safepay, setSafepay] = useState<SafepayBilling | null>(null);
 
   async function load() {
     setError("");
     try {
-      const [s, inv] = await Promise.all([
+      // Managers can read billing but only the owner can see this: default to no.
+      const [s, inv, sp] = await Promise.all([
         api.get<SaasStatusOut>("/saas-billing/status"),
         api.get<InvoicePageOut>("/saas-billing/invoices"),
+        api.get<SafepayBilling>("/saas-billing/safepay")
+          .catch(() => ({ billed_by_safepay: false, can_pay: false, opens_at: null, plans: [] })),
       ]);
+      setSafepay(sp);
       setStatus(s);
       setInvoices(inv.items);
       setInvoiceHasMore(inv.has_more);
+      if (sp.billed_by_safepay) return;
       const [v, sub] = await Promise.allSettled([
         api.get<VaultOut>("/saas-billing/vault"),
         api.get<SubscriptionOut>("/saas-billing/subscription"),
@@ -64,6 +74,42 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
       .finally(() => { params.delete("billing"); params.delete("session_id"); window.history.replaceState({}, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`); });
     return () => { active = false; };
   }, []);
+
+  // Back from Safepay: the server checks the payment before adding the month.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("safepay");
+    // Safepay may append its own query string to the return address.
+    const reference = params.get("reference")?.split("?")[0];
+    if (!outcome) return;
+    let active = true;
+    void (async () => {
+      if (outcome.startsWith("success") && reference) {
+        for (let attempt = 0; active && attempt < 6; attempt += 1) {
+          try {
+            await api.post("/saas-billing/safepay/confirm", { reference });
+            if (active) { setError(""); setNotice("Payment confirmed. Your subscription is paid for another month."); void load(); }
+            break;
+          } catch (e) {
+            if ((e as ApiError).status !== 402 || attempt === 5) { if (active) setError((e as ApiError).message); break; }
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 2500));
+        }
+      } else if (active) setNotice("Payment cancelled. You can try again when you're ready.");
+      params.delete("safepay"); params.delete("reference");
+      if (active) window.history.replaceState({}, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function paySafepay(tier: string) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api.post<{ checkout_url: string | null; session_id: string }>("/saas-billing/safepay/checkout", { tier });
+      // No URL means it was already paid: return through the confirm step.
+      window.location.assign(result.checkout_url ?? `${window.location.pathname}?safepay=success&reference=${encodeURIComponent(result.session_id)}`);
+    } catch (e) { setError((e as ApiError).message); setBusy(false); }
+  }
 
   async function changeTier(tier: "starter" | "pro") {
     setBusy(true); setError(""); setNotice("");
@@ -154,11 +200,12 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
+  const stripeBilled = safepay !== null && !safepay.billed_by_safepay;
   const body = status && (
     <>
-      <Row label="Manage billing" description="Update your payment method and billing details securely in Stripe.">
+      {stripeBilled && <Row label="Manage billing" description="Update your payment method and billing details securely in Stripe.">
         <div className="sm:text-right"><Button variant="secondary" loading={portalBusy} onClick={openPortal}>Open billing portal</Button></div>
-      </Row>
+      </Row>}
       <Row label="Current tier" description="Your SaaS plan">
         <div className="flex items-center justify-end gap-2">
           <span className="text-sm font-medium text-foreground">{titleCase(status.saas_tier)}</span>
@@ -171,13 +218,13 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
           {status.member_cap !== null ? ` / ${status.member_cap}` : " / Unlimited"}
         </ReadValue>
       </Row>
-      <Row label="Renews" description="Next billing date">
+      <Row label={safepay?.billed_by_safepay ? "Paid until" : "Renews"} description={safepay?.billed_by_safepay ? "Pay each month to continue" : "Next billing date"}>
         <ReadValue>
-          {status.current_period_end ? new Date(status.current_period_end).toLocaleDateString() : "—"}
+          {status.current_period_end ? utcDate(status.current_period_end) : "—"}
         </ReadValue>
       </Row>
 
-      {status.saas_status === "past_due" && (
+      {stripeBilled && status.saas_status === "past_due" && (
         <Row
           label="Payment failed"
           description={
@@ -201,12 +248,29 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
           <div className="flex justify-end"><Badge tone="danger">Suspended</Badge></div>
         </Row>
       )}
-      {status.saas_status === "cancelled" && (
+      {stripeBilled && status.saas_status === "cancelled" && (
         <Row label="Subscription cancelled" description="Your workspace remains readable. Resume with your Stripe billing credit applied to the next invoice.">
           <div className="flex justify-end"><Button loading={busy} onClick={resumePlan}>Resume plan</Button></div>
         </Row>
       )}
 
+      {safepay?.billed_by_safepay && <div className="px-4 py-5 sm:px-5">
+        <SubHeading>Pay the next month</SubHeading>
+        <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+          {status.saas_status !== "active" ? "Your paid month has ended. Pay to restore full access."
+            : safepay.can_pay ? "Paying adds 30 days after your current period. Nothing is charged automatically."
+            : safepay.opens_at ? `Renewal opens on ${utcDate(safepay.opens_at)}. Nothing is charged automatically.` : "Online renewal is unavailable right now."}
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {safepay.plans.map((plan) => <div key={plan.tier} className={`rounded-lg border p-4 ${status.saas_tier === plan.tier ? "border-brand/70 bg-brand/[0.05]" : "border-foreground/10"}`}>
+            <div className="flex items-center justify-between"><strong>{titleCase(plan.tier)}</strong><span className="tabular-nums">{money(plan.amount, plan.currency)}<small className="text-muted-foreground"> / 30 days</small></span></div>
+            <p className="mt-1 text-xs text-muted-foreground">{plan.member_cap ? `Up to ${plan.member_cap} active members` : "Unlimited members"}</p>
+            <div className="mt-3 flex justify-end"><Button variant="secondary" loading={busy} disabled={!safepay.can_pay} onClick={() => void paySafepay(plan.tier)}>Pay with Safepay</Button></div>
+          </div>)}
+        </div>
+      </div>}
+
+      {stripeBilled && <>
       <div className="px-4 py-5 sm:px-5">
         <SubHeading>Subscription plan</SubHeading>
         <p className="mt-1 text-[12px] leading-5 text-muted-foreground">Upgrade immediately with Stripe proration, or move to a lower tier at the current billing period boundary.</p>
@@ -233,6 +297,8 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
       <Row label="Cancellation" description={subscription?.cancel_at_period_end ? `Scheduled for ${subscription.period_end ? new Date(subscription.period_end).toLocaleDateString() : "period end"}. You keep access through the paid period.` : "Cancel now with Stripe-calculated remaining credit, or keep access until the billing period ends."}>
         <div className="flex flex-wrap justify-end gap-2">{subscription?.cancel_at_period_end ? <Button variant="secondary" loading={busy} onClick={() => void resumePlan()}>Keep my plan</Button> : status.saas_status === "active" ? <><Button variant="secondary" loading={busy} onClick={() => void cancelPlan("period_end")}>Cancel at renewal</Button><Button variant="danger" loading={busy} onClick={() => void cancelPlan("now")}>Cancel now</Button></> : null}</div>
       </Row>
+
+      </>}
 
       <div className="px-4 py-5 sm:px-5">
         <SubHeading>Invoices</SubHeading>

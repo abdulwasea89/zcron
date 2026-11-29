@@ -11,20 +11,23 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import (
     TIER_MEMBER_CAP,
     MemberStatus,
     PaymentKind,
+    PaymentStatus,
     SaasStatus,
     SaasTier,
 )
 from app.core.security import now_utc
 from app.integrations.email import send_email_safe as send_email
 from app.integrations.push import send_push
+from app.models.audit_log import AuditLog
 from app.models.membership import OrganizationMember
 from app.models.organization import Organization
 from app.models.payment import Payment
@@ -133,6 +136,9 @@ async def list_invoices(session: AsyncSession, *, org_id: str) -> list[Payment]:
                 select(Payment).where(
                     Payment.organization_id == org_id,
                     Payment.kind == PaymentKind.SAAS_SUBSCRIPTION,
+                    # Abandoned Safepay checkouts are not invoices.
+                    or_(Payment.provider.is_(None),
+                        Payment.status.not_in([PaymentStatus.PENDING, PaymentStatus.FAILED])),
                 ).order_by(Payment.created_at.desc())
             )
         ).scalars()
@@ -154,7 +160,8 @@ async def get_invoice_pdf(session: AsyncSession, *, invoice_id: str, org: Organi
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     subtotal = (payment.amount or 0.0) - (payment.tax_amount or 0.0)
-    tier_name = org.saas_tier.value.title() if org.saas_tier else "Subscription"
+    paid_tier = (payment.note or "").partition(":")[2] if (payment.note or "").startswith("saas_") else ""
+    tier_name = paid_tier.title() or (org.saas_tier.value.title() if org.saas_tier else "Subscription")
     period = (
         org.saas_current_period_end.strftime("%b %Y")
         if org.saas_current_period_end
@@ -176,6 +183,46 @@ async def get_invoice_pdf(session: AsyncSession, *, invoice_id: str, org: Organi
     )
 
 
+# ----------------------------------------------- manually paid (Safepay) months
+async def _expire_manual_period(session: AsyncSession, *, org: Organization) -> str | None:
+    """Safepay doesn't renew by itself: remind the owner before the month ends,
+    then start the same grace period a failed card charge would."""
+
+    from app.services import safepay_service
+
+    end = org.saas_current_period_end
+    if org.saas_status != SaasStatus.ACTIVE or end is None:
+        return None
+    now = now_utc()
+    if end - safepay_service.RENEWAL_WINDOW > now or not await safepay_service.is_billed_by_safepay(session, org):
+        return None
+    owner = await _owner_user(session, org.id)
+    if end > now:
+        reminded = (await session.execute(select(AuditLog.id).where(
+            AuditLog.organization_id == org.id, AuditLog.action == "saas.renewal_reminder",
+            AuditLog.created_at >= end - safepay_service.RENEWAL_WINDOW,
+        ).limit(1))).first()
+        if reminded:
+            return None
+        if owner is not None:
+            message = emails.subscription_renewal_due(gym=org.name, ends_on=f"{end:%d %b %Y}")
+            await send_email(owner.email, message.subject, message.text, html_body=message.html)
+        await record_audit(session, action="saas.renewal_reminder", organization_id=org.id,
+                           entity_type="organization", entity_id=org.id)
+        return "reminded"
+    org.saas_status = SaasStatus.PAST_DUE
+    # At least a day's notice, even if this job was down when the month ended.
+    org.saas_grace_until = max(end + timedelta(days=GRACE_DAYS), now + timedelta(days=1))
+    org.saas_state_changed_at = now
+    session.add(org)
+    if owner is not None:
+        message = emails.subscription_overdue(gym=org.name, pay_by=f"{org.saas_grace_until:%d %b %Y}")
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
+    await record_audit(session, action="saas.period_ended", organization_id=org.id,
+                       entity_type="organization", entity_id=org.id)
+    return "past_due"
+
+
 # ----------------------------------------------- failed-charge lifecycle
 async def _notify_owner(
     session: AsyncSession, *, org: Organization, kind: str,
@@ -187,24 +234,16 @@ async def _notify_owner(
         return
     days_left = max(0, GRACE_DAYS - (org.saas_retry_count or 0))
     if kind == "first_failure":
-        await send_email(
-            owner.email, f"SaaS Payment Failed — {org.name}",
-            f"Your subscription payment for {org.name} failed.\n"
-            f"Update your card in Settings → Billing; you have {GRACE_DAYS} days before "
-            f"the account becomes read-only.\n"
-            f"Grace period ends: {org.saas_grace_until}.",
-        )
+        message = emails.subscription_charge_failed(gym=org.name, days_left=GRACE_DAYS)
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
         await send_push(
             None, "Payment failed",
             f"Update billing — {GRACE_DAYS} days of access left.",
         )
     else:
         n = org.saas_retry_count
-        await send_email(
-            owner.email, f"SaaS Payment Retry #{n} Failed — {org.name}",
-            f"Stripe retry #{n} failed. You have approximately {days_left} days "
-            f"until read-only mode. Update your card in Settings → Billing.",
-        )
+        message = emails.subscription_charge_failed(gym=org.name, days_left=days_left, retry=n)
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
         await send_push(
             None, f"Retry #{n} failed",
             f"Update billing — {days_left} days left.",
@@ -290,7 +329,7 @@ async def enforce_lifecycle(session: AsyncSession, *, org: Organization) -> Orga
     """
 
     now = now_utc()
-    changed = False
+    changed = await _expire_manual_period(session, org=org) == "past_due"
 
     if org.saas_status == SaasStatus.PAST_DUE and org.saas_grace_until and org.saas_grace_until < now:
         org.saas_status = SaasStatus.READ_ONLY

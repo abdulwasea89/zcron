@@ -30,6 +30,8 @@ export default function StripeSetup() {
   const [notice, setNotice] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  const safepay = useGet<{ connected: boolean; enabled: boolean; environment: string | null }>("/payments/providers/safepay");
+  const safepayOn = Boolean(safepay.data?.connected && safepay.data.enabled);
   const status = org.data?.stripe_connect_status ?? "none";
   const connected = status === "active";
 
@@ -51,14 +53,25 @@ export default function StripeSetup() {
   };
 
   return (
-    <AppScreen title="Stripe payments" subtitle="Get paid by members" showBackButton>
+    <AppScreen title="Online payments" subtitle="Get paid by members" showBackButton>
       {org.loading && !org.data ? (
         <DashboardSkeleton variant="list" />
       ) : org.error ? (
         <DashboardError message={org.error} onRetry={() => org.refetch()} />
       ) : (
         <>
-          <SectionCard title="Connection status">
+          <SectionCard title="Safepay (Pakistan)">
+            <View className="flex-row items-center justify-between rounded-2xl bg-surface shadow-surface px-4 py-4">
+              <Text type="body-sm" color="muted" className="flex-1 pr-3">
+                {safepay.error ? "Only the owner can view Safepay settings."
+                  : safepayOn ? `Members pay into your Safepay account (${safepay.data?.environment}).`
+                  : "Connect Safepay in the web app: Settings, then Payments. Keys are never entered on the phone."}
+              </Text>
+              <StatusChip status={safepayOn ? "active" : "none"} tone={safepayOn ? "success" : "neutral"} />
+            </View>
+          </SectionCard>
+
+          <SectionCard title="Stripe connection">
             <View className="flex-row items-center justify-between rounded-2xl bg-surface shadow-surface px-4 py-4">
               <View className="flex-row items-center gap-3">
                 <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-tertiary">

@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.config import settings
 from app.core.constants import (
     ConnectStatus,
@@ -223,7 +224,8 @@ async def request_email_verification(
     code = await verif.issue_code(
         session, email=email, purpose=VerificationPurpose.EMAIL_VERIFY, organization_id=org.id
     )
-    await send_email(email, "Verify your email", f"Your verification code is {code}")
+    message = emails.verification_code(code, gym=org.name)
+    await send_email(email, message.subject, message.text, html_body=message.html)
 
 
 async def verify_signup_email(
@@ -534,7 +536,8 @@ async def finalize_web_signup_payment(session: AsyncSession, payment: Payment) -
                        actor_user_id=user.id, entity_type="member", entity_id=member.id,
                        metadata={"plan_id": plan.id, "amount": payment.amount})
     await events.membership_changed(org.id, member_id=member.id, status=MemberStatus.ACTIVE.value)
-    await send_email(user.email, "Welcome!", f"Your membership at {org.name} is active.")
+    message = emails.membership_welcome(org.name, name=user.full_name)
+    await send_email(user.email, message.subject, message.text, html_body=message.html)
     await send_push(None, "Membership active", f"Welcome to {org.name}!")
 
 
@@ -568,6 +571,7 @@ async def create_web_signup_payment(session: AsyncSession, *, org_id: str, user_
     pending = (await session.execute(select(Payment).where(
         Payment.organization_id == org_id, Payment.member_id == member.id,
         Payment.note == "web_member_signup", Payment.status == PaymentStatus.PENDING,
+        Payment.provider.is_(None),
     ).order_by(Payment.created_at.desc()))).scalars().first()
     normalized_promo = quote.promo_code
     if pending and (pending.plan_id != plan.id or pending.promo_code != normalized_promo
@@ -905,7 +909,8 @@ async def pay_and_activate(
                        actor_user_id=user.id, entity_type="member", entity_id=member.id,
                        metadata={"plan_id": plan.id, "amount": amount})
     await events.membership_changed(org.id, member_id=member.id, status=MemberStatus.ACTIVE.value)
-    await send_email(email, "Welcome!", f"Your membership at {org.name} is active.")
+    message = emails.membership_welcome(org.name, name=user.full_name)
+    await send_email(email, message.subject, message.text, html_body=message.html)
     await send_push(None, "Membership active", f"Welcome to {org.name}!")
 
     from app.core.constants import NotificationKind
@@ -981,10 +986,13 @@ async def renewal_options(session: AsyncSession, *, org_id: str, user_id: str) -
         quote = await quote_member_payment(session, org_id=org_id, member_id=member.id, plan=plan)
         out.append({"plan_id": plan.id, "name": plan.name, "billing_type": plan.billing_type.value,
                     "total": quote.total, "currency": quote.currency, "is_current": plan.id == current_plan_id})
+    from app.services import safepay_service
+
     return {
         "member_status": member.member_status.value,
         "current_period_end": current.current_period_end if current else None,
         "plans": out,
+        "safepay_available": await safepay_service.is_available(session, org_id),
     }
 
 
@@ -1011,6 +1019,7 @@ async def create_renewal_payment(session: AsyncSession, *, org_id: str, user_id:
     pending = (await session.execute(select(Payment).where(
         Payment.organization_id == org_id, Payment.member_id == member.id,
         Payment.note == MANUAL_RENEWAL_NOTE, Payment.status == PaymentStatus.PENDING,
+        Payment.provider.is_(None),
     ).order_by(Payment.created_at.desc()).with_for_update())).scalars().first()
     if pending is not None and (pending.plan_id != plan.id or round(pending.amount, 2) != round(quote.total, 2)):
         # A different plan or price: retire the stale attempt rather than charge it.

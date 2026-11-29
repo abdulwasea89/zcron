@@ -65,7 +65,7 @@ List recent disputes from the gym's own Stripe Connect account.
 
 **Calls into**
 
-- `backend/app/integrations/stripe_connect.py:231` — `StripeConnect.list_disputes`
+- `backend/app/integrations/stripe_connect.py:235` — `StripeConnect.list_disputes`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 
 **Responses**
@@ -99,9 +99,9 @@ Stage or submit evidence to Stripe from the gym's Connect account.
 
 **Calls into**
 
-- `backend/app/integrations/stripe_connect.py:238` — `StripeConnect.retrieve_dispute`
-- `backend/app/integrations/stripe_connect.py:244` — `StripeConnect.submit_dispute_evidence`
-- `backend/app/integrations/stripe_connect.py:270` — `StripeConnect.retrieve_dispute_evidence_file`
+- `backend/app/integrations/stripe_connect.py:242` — `StripeConnect.retrieve_dispute`
+- `backend/app/integrations/stripe_connect.py:248` — `StripeConnect.submit_dispute_evidence`
+- `backend/app/integrations/stripe_connect.py:274` — `StripeConnect.retrieve_dispute_evidence_file`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:126` — `fail`
@@ -150,8 +150,8 @@ Upload one PDF or image to the gym's connected Stripe account.
 
 **Calls into**
 
-- `backend/app/integrations/stripe_connect.py:238` — `StripeConnect.retrieve_dispute`
-- `backend/app/integrations/stripe_connect.py:257` — `StripeConnect.upload_dispute_evidence_file`
+- `backend/app/integrations/stripe_connect.py:242` — `StripeConnect.retrieve_dispute`
+- `backend/app/integrations/stripe_connect.py:261` — `StripeConnect.upload_dispute_evidence_file`
 - `backend/app/services/audit_service.py:47` — `record_audit`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:40` — `claim`
@@ -233,7 +233,7 @@ Export dated refund movements for bookkeeping reconciliation.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_revenue_analytics` |
-| Handler | `backend/app/api/v1/routes/finance.py:380` |
+| Handler | `backend/app/api/v1/routes/finance.py:381` |
 | Operation ID | `export_refunds_api_v1_finance_refunds_csv_get` |
 
 **Calls into**
@@ -271,7 +271,7 @@ Export dated refund movements for bookkeeping reconciliation.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_revenue_analytics` |
-| Handler | `backend/app/api/v1/routes/finance.py:423` |
+| Handler | `backend/app/api/v1/routes/finance.py:425` |
 | Operation ID | `payment_evidence_api_v1_finance_payments__payment_id__evidence_zip_get` |
 
 **Calls into**

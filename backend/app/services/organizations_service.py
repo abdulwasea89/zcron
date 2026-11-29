@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.config import settings
 from app.core.constants import (
     ConnectStatus,
@@ -44,13 +45,10 @@ from app.services.audit_service import record_audit
 from app.utils.org_code import generate_org_code
 
 
-def _welcome_email(org_name: str, org_code: str, *, industry_key: str, additional: bool = False) -> tuple[str, str]:
-    """Subject/body for the post-provisioning welcome email, industry-aware."""
+def _welcome_email(org_name: str, org_code: str, *, industry_key: str, additional: bool = False):
+    """The post-provisioning welcome email, industry-aware."""
     noun = get_industry(industry_key).key_value  # gym | office | academy
-    prefix = "your new" if additional else "your"
-    subject = f"Welcome to {prefix} {noun}"
-    body = f"Your {noun} '{org_name}' is live. Org code: {org_code}. Log in to finish setup."
-    return subject, body
+    return emails.workspace_welcome(name=org_name, org_code=org_code, noun=noun, additional=additional)
 
 
 def _industry_code_prefix(industry: str | None) -> str:
@@ -178,8 +176,8 @@ async def register_gym(
         new_values={"tier": data.tier.value, "org_code": org.org_code, "industry": org.industry},
         ip_address=ip,
     )
-    subject, body = _welcome_email(org.name, org.org_code, industry_key=org.industry)
-    await send_email(user.email, subject, body)
+    message = _welcome_email(org.name, org.org_code, industry_key=org.industry)
+    await send_email(user.email, message.subject, message.text, html_body=message.html)
 
     access, refresh = await auth_service.create_session(
         session, user=user, org_id=org.id, role=Role.OWNER, ip=ip

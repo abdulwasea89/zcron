@@ -60,7 +60,7 @@ function JoinWorkspace() {
     if (!resumeAtPlan) return;
     let active = true;
     void api.get<Plan[]>(`/memberships/signup/plans?org_code=${encodeURIComponent(orgCode)}`)
-      .then((list) => { if (!active) return; setPlans(list); setStage("plan"); setMessage("Choose a plan. Stripe will show payment methods supported for your location and this gym."); })
+      .then((list) => { if (!active) return; setPlans(list); setStage("plan"); setMessage("Choose a plan to continue to secure payment."); })
       .catch((cause) => { if (active) setError(userMessage(cause, "Could not load this gym’s plans.")); });
     return () => { active = false; };
   }, [orgCode, resumeAtPlan]);
@@ -90,6 +90,29 @@ function JoinWorkspace() {
       .then((result) => { if (!active) return; if (result.status === "active") { setMessage("Payment confirmed. Your membership is active."); setStage("done"); } else { setMessage("Payment is processing. Your membership activates when Stripe confirms it."); void monitorPayment(intentId); } })
       .catch((cause) => { if (active) setError(userMessage(cause, "Could not confirm the signup payment.")); })
       .finally(() => { params.delete("signup_payment"); params.delete("payment_intent"); params.delete("payment_intent_client_secret"); params.delete("redirect_status"); window.history.replaceState({}, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`); });
+    return () => { active = false; };
+  }, []);
+
+  // Back from Safepay: ask the server whether the payment went through.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    // Safepay may append its own query string to the return address.
+    const paymentId = params.get("payment_id")?.split("?")[0];
+    if (params.get("provider") !== "safepay" || !paymentId) return;
+    const cancelled = params.get("result") === "cancelled";
+    let active = true;
+    void (async () => {
+      for (let attempt = 0; active && attempt < (cancelled ? 1 : 8); attempt += 1) {
+        try {
+          const result = await api.post<{ status: string }>("/memberships/me/signup/safepay-confirm", { payment_id: paymentId });
+          if (!active) return;
+          if (result.status === "active") { setMessage("Payment confirmed. Your membership is active."); setStage("done"); break; }
+          setMessage(cancelled ? "Payment cancelled. Choose a plan to try again." : "Waiting for Safepay to confirm the payment…");
+        } catch (cause) { if (active) setError(userMessage(cause, "Could not confirm the payment.")); break; }
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+      }
+      if (active) window.history.replaceState({}, "", `${window.location.pathname}?step=plan`);
+    })();
     return () => { active = false; };
   }, []);
 
@@ -125,12 +148,19 @@ function JoinWorkspace() {
       const login = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, org_code: orgCode }) });
       const loginData = await login.json(); if (!login.ok) throw new Error(safeDetail(loginData, "Account created. Sign in to continue."));
       if (created.member_status === "pending_approval") { setMessage("Your application is waiting for gym approval. Plan selection opens after approval."); setStage("done"); return; }
-      setPlans(await api.get<Plan[]>(`/memberships/signup/plans?org_code=${encodeURIComponent(orgCode)}`)); setStage("plan"); setMessage("Choose a plan. Stripe will show payment methods supported for your location and this gym.");
+      setPlans(await api.get<Plan[]>(`/memberships/signup/plans?org_code=${encodeURIComponent(orgCode)}`)); setStage("plan"); setMessage("Choose a plan to continue to secure payment.");
     } catch (cause) { setError(userMessage(cause, "Could not create your account.")); } finally { setBusy(false); }
   }
   async function preparePayment(plan: Plan) {
     setBusy(true); setError("");
     try {
+      const providers = await api.get<{ safepay: boolean }>("/memberships/me/payment-providers");
+      if (providers.safepay && plan.price + plan.joining_fee > 0) {
+        const checkout = await api.post<{ checkout_url: string | null; payment_id: string }>("/memberships/me/signup/safepay-checkout", { plan_id: plan.id });
+        // No URL means it was already paid: come back through the confirm step.
+        window.location.assign(checkout.checkout_url ?? `${window.location.pathname}?step=plan&provider=safepay&result=success&payment_id=${checkout.payment_id}`);
+        return;
+      }
       const enableRenewal = autoRenew && plan.billing_type === "recurring" && plan.auto_renew && plan.price > 0;
       const result = await api.post<{ payment_required: boolean; client_secret?: string | null; amount: number; currency: string; status: string }>("/memberships/me/signup/payment-intent", { plan_id: plan.id, auto_renew: enableRenewal });
       setSelectedPlan(plan);

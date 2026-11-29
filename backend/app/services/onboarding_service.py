@@ -75,7 +75,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Set your goals and preferred training times",
         staff_action=None,
         email_subject="Welcome aboard!",
-        email_body="Your membership is active. Tell us your goals so we can tailor your first weeks.",
+        email_body="Hi, welcome! Your membership is active.\n\nPick one session this week to get started.",
     ),
     Milestone(
         day=3,
@@ -84,7 +84,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Complete your first visit",
         staff_action="Call the member if they have not visited yet",
         email_subject="How's your first week going?",
-        email_body="We'd love to see you at the gym. Reply if you need a hand getting started.",
+        email_body="Come in this week. Ask anyone on the team if you need a hand.",
     ),
     Milestone(
         day=7,
@@ -93,7 +93,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Book a class this week",
         staff_action="Check in if fewer than 2 visits this week",
         email_subject="Your first week — keep the momentum",
-        email_body="You've made it a week. Try to book your next class now while it's on your mind.",
+        email_body="One week done. Book your next class now.",
     ),
     Milestone(
         day=14,
@@ -102,7 +102,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Try a class you haven't done before",
         staff_action="Suggest a personal-training session",
         email_subject="Two weeks strong",
-        email_body="Mix it up this week — exploring a new class keeps training interesting.",
+        email_body="Two weeks in. Try a new class this week.",
     ),
     Milestone(
         day=30,
@@ -111,7 +111,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Review your progress with us",
         staff_action="Book a 15-minute check-in",
         email_subject="One month down",
-        email_body="A full month in. Let's review your goals and set the next target together.",
+        email_body="One month done. Ask us to help set your next goal.",
     ),
     Milestone(
         day=60,
@@ -120,7 +120,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Set your next month's goal",
         staff_action=None,
         email_subject="Two months in",
-        email_body="You're building real momentum. What's your goal for the next month?",
+        email_body="Two months in. Choose one goal for the next month.",
     ),
     Milestone(
         day=90,
@@ -129,7 +129,7 @@ CATALOG: tuple[Milestone, ...] = (
         member_action="Refer a friend and celebrate",
         staff_action=None,
         email_subject="90 days — you've graduated!",
-        email_body="You've built a real habit. Bring a friend along this week and keep it going.",
+        email_body="90 days. Well done! Bring a friend along this week.",
     ),
 )
 

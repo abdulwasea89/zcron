@@ -149,6 +149,12 @@ class PaymentKind(str, Enum):
     DAY_PASS = "day_pass"  # walk-in -> gym (front desk, #22)
 
 
+# The platform's own fee, paid by the owner. It is stored with the workspace's
+# payments but is never the gym's money: keep it out of the gym's payment lists,
+# revenue, exports and analysis. It belongs under workspace billing only.
+PLATFORM_PAYMENT_KINDS = (PaymentKind.SAAS_SUBSCRIPTION,)
+
+
 class IdempotencyStatus(str, Enum):
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"

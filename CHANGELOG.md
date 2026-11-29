@@ -9,6 +9,19 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 ## [Unreleased]
 
 ### Added
+- Zcron runs at its own addresses: `www.zcron.online`, `app.zcron.online` and
+  `api.zcron.online`.
+- Every email has a new, minimal black and white design with short wording.
+  Password reset and sign-in emails include a button that fills in the form.
+- Online membership payments through **Safepay** (Pakistan), alongside Stripe:
+  each gym owner connects their own Safepay account, members pay renewals on
+  Safepay's checkout, and refunds go back through Safepay. A membership is only
+  activated after Safepay confirms the amount, and missed notifications are
+  rechecked in the background. Creating a gym (first month) and new member
+  signup can also be paid through Safepay in the web and mobile apps; the owner
+  connects Safepay under Settings → Payments. Workspaces paid through Safepay
+  renew month by month under Billing, with a reminder, a grace period and
+  read-only mode if unpaid.
 - Production deployment for a single server: Docker images for the API and web
   app, a Compose stack (API, Celery worker and scheduler, Postgres, Redis, web
   app, nginx with HTTPS), `deploy/deploy.sh` (secret generation, configuration
@@ -45,6 +58,10 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 - The demo seed script refuses to run against production.
 
 ### Security
+- Without a live Stripe key, a production system now refuses card payments
+  instead of treating them as successful. This closes free member signups and
+  free workspaces, the unverified "Stripe connected" shortcut, and unsigned
+  Stripe notifications.
 - Refresh tokens now rotate on every use, and replaying an old one signs that
   session out everywhere, so a stolen refresh token stops working as soon as
   either the thief or the user refreshes. Concurrent refreshes (several tabs or

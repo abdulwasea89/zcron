@@ -313,7 +313,7 @@ Store an inbound message, creating/ropening its conversation. _(from `inbox_serv
 
 **Calls into**
 
-- `backend/app/core/constants.py:228` — `Channel`
+- `backend/app/core/constants.py:234` — `Channel`
 - `backend/app/realtime/events.py:14` — `publish`
 - `backend/app/services/inbox_channels_service.py:467` — `get_credentials`
 - `backend/app/services/inbox_channels_service.py:472` — `get_connection`

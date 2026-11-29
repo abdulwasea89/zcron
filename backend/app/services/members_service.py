@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import (
     MemberStatus,
     NotificationKind,
@@ -446,13 +447,15 @@ async def decide_approval(
     if approve:
         member.member_status = MemberStatus.PENDING_PAYMENT
         if user is not None:
-            await send_email_safe(user.email, "Application approved",
-                                  "Your application was approved. You can now proceed to payment.")
+            org = await session.get(Organization, org_id)
+            message = emails.application_approved(org.name)
+            await send_email_safe(user.email, message.subject, message.text, html_body=message.html)
     else:
         member.member_status = MemberStatus.CANCELLED
         if user is not None:
-            await send_email_safe(user.email, "Application declined",
-                                  f"Your application was declined. Reason: {reason or 'not specified'}.")
+            org = await session.get(Organization, org_id)
+            message = emails.application_declined(org.name, reason)
+            await send_email_safe(user.email, message.subject, message.text, html_body=message.html)
     session.add(member)
 
     # In-app alert for the applicant mirrors the email (Section 8.3).
@@ -492,17 +495,9 @@ async def _send_invite_email(
         f"{settings.frontend_url.rstrip('/')}/redeem/member"
         f"?org_code={quote(org_code)}&email={quote(email)}&code={quote(code)}"
     )
-    what = "as a seat-holder" if office else "as a member"
-    action = "Activate your seat here" if office else "Accept your invite here"
-    body = (
-        f"You've been invited to join {org_name} {what}.\n\n"
-        f"{action}:\n{link}\n\n"
-        f"Or open the Acron app, choose \"Redeem invite\", then enter:\n\n"
-        f"Organization code: {org_code}\nEmail: {email}\nInvite code: {code}\n\n"
-        f"The invite code works once, only with this email."
-    )
+    message = emails.member_invite(gym=org_name, org_code=org_code, email=email, code=code, link=link, seat=office)
     try:
-        return await send_email(email, f"You're invited to {org_name}", body)
+        return await send_email(email, message.subject, message.text, html_body=message.html)
     except EmailDeliveryError as exc:
         raise HTTPException(
             status_code=502,
@@ -974,8 +969,8 @@ async def bulk_import_csv(
         )
         # Best-effort per row: a bad recipient / provider reject must not abort
         # the whole import. Track undelivered rows so the caller can report them.
-        delivered = await send_email_safe(
-            email, f"Activate your {org.name} membership", _activation_email(org, email, code))
+        message = _activation_email(org, email, code)
+        delivered = await send_email_safe(email, message.subject, message.text, html_body=message.html)
         if not delivered:
             errors.append({"row": i, "error": "member created but activation email not delivered"})
         created += 1
@@ -987,14 +982,10 @@ async def bulk_import_csv(
     return {"created": created, "updated": updated, "skipped": skipped, "memberships": memberships, "errors": errors}
 
 
-def _activation_email(org: Organization, email: str, code: str) -> str:
-    redeem = f"{settings.frontend_url.rstrip('/')}/redeem/member"
-    return (
-        f"{org.name} has moved its memberships to a new app. Your membership is ready to activate.\n\n"
-        f"Set your password here:\n{redeem}?org_code={quote(org.org_code)}&email={quote(email)}&code={quote(code)}\n\n"
-        f"Or open the app, choose \"Redeem invite\", and enter:\n\n"
-        f"Organization code: {org.org_code}\nEmail: {email}\nCode: {code}"
-    )
+def _activation_email(org: Organization, email: str, code: str):
+    query = f"org_code={quote(org.org_code)}&email={quote(email)}&code={quote(code)}"
+    link = f"{settings.frontend_url.rstrip('/')}/redeem/member?{query}"
+    return emails.member_activation(gym=org.name, org_code=org.org_code, email=email, code=code, link=link)
 
 
 async def delete_member(

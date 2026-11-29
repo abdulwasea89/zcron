@@ -7,10 +7,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * Where Stripe Checkout sends owners who started paying in the mobile app.
+ * Where the hosted checkout sends owners who started paying in the mobile app.
  *
  * It only relays the result to the app's URL scheme. Payment is confirmed by
- * the app asking the API to verify the session with Stripe, so a visitor who
+ * the app asking the API to verify the payment with the provider, so a visitor who
  * opens this page by hand cannot mark anything as paid.
  */
 export default async function CheckoutReturnPage({
@@ -20,7 +20,9 @@ export default async function CheckoutReturnPage({
 }) {
   const params = await searchParams;
   const result = params.result === "success" ? "success" : "cancelled";
-  const sessionId = /^[A-Za-z0-9_]{8,255}$/.test(params.session_id ?? "") ? params.session_id! : "";
+  // Safepay tracker IDs contain hyphens, and Safepay may append its own query.
+  const reference = (params.session_id ?? "").split("?")[0];
+  const sessionId = /^[A-Za-z0-9_-]{8,255}$/.test(reference) ? reference : "";
   const query = new URLSearchParams({ result, ...(sessionId ? { session_id: sessionId } : {}) });
   return <AppHandoff appUrl={`mobileapp://checkout-return?${query}`} success={result === "success"} />;
 }

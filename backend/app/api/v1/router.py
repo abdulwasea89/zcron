@@ -41,6 +41,7 @@ from app.api.v1.routes import (
     onboarding,
     organizations,
     payments,
+    safepay,
     payroll,
     plans,
     promotions,
@@ -112,6 +113,10 @@ api_router.include_router(campaigns.router, prefix="/campaigns", tags=["campaign
 api_router.include_router(assistant.router, prefix="/assistant", tags=["assistant"])
 api_router.include_router(audit.router, prefix="/audit", tags=["audit"])
 api_router.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
+api_router.include_router(safepay.settings_router, prefix="/payments/providers/safepay", tags=["safepay"])
+api_router.include_router(safepay.member_router, prefix="/memberships", tags=["safepay"])
+api_router.include_router(safepay.billing_router, prefix="/saas-billing/safepay", tags=["safepay"])
+api_router.include_router(safepay.webhook_router, prefix="/webhooks", tags=["safepay"])
 api_router.include_router(ws.router, tags=["realtime"])
 
 # ---- Office vertical (B2B invoicing, seat-holders) ----

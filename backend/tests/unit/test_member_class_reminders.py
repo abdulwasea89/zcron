@@ -40,7 +40,7 @@ async def test_booked_member_reminder_is_created_once_and_reports_email_truthful
     async def notify(*_args, **kwargs):
         notifications.append(kwargs)
 
-    async def email(*args):
+    async def email(*args, **_kwargs):
         emails.append(args)
         return email_accepted
 

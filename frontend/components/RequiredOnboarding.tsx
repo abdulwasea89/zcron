@@ -110,8 +110,8 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
       })
       .catch((err) => {
         if (!stopped) {
-          setError(userMessage(err, "Stripe has not confirmed the payment yet."));
-          setNotice("If you just paid, wait a moment and verify again. Your workspace stays locked until Stripe confirms it.");
+          setError(userMessage(err, "The payment hasn't been confirmed yet."));
+          setNotice("If you just paid, wait a moment and verify again. Your workspace stays locked until the payment is confirmed.");
         }
       })
       .finally(() => { if (!stopped) setBusy(false); });
@@ -166,7 +166,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
       await api.post("/organizations/onboarding/confirm", { session_id: checkoutSession });
       window.location.replace("/app");
     } catch (err) {
-      setError(userMessage(err, "Stripe has not confirmed the payment yet."));
+      setError(userMessage(err, "The payment hasn't been confirmed yet."));
     } finally { setBusy(false); }
   }
 
@@ -228,7 +228,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brand">Workspace setup</p>
               <h1 id="owner-onboarding-title" className="mt-1 text-lg font-semibold">{checkoutSession ? "Confirming your payment" : stages[step]}</h1>
             </div>
-            <span className="shrink-0 text-xs text-muted-foreground">{checkoutSession ? "Stripe" : `Step ${step + 1} of ${stages.length}`}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{checkoutSession ? "Payment" : `Step ${step + 1} of ${stages.length}`}</span>
           </div>
           {!checkoutSession && (
             <ol className="mt-4 grid grid-cols-3 gap-2" aria-label="Workspace setup progress">
@@ -253,7 +253,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
               {checkoutSession ? (
                 <div className="grid min-h-56 place-content-center justify-items-center gap-4 text-center">
                   <span className="h-8 w-8 animate-spin rounded-full border-2 border-brand/25 border-t-brand" aria-hidden="true" />
-                  <div><p className="text-sm font-medium">Checking your payment with Stripe</p><p className="mt-1 text-xs text-muted-foreground">Your workspace stays locked until Stripe confirms the subscription.</p></div>
+                  <div><p className="text-sm font-medium">Checking your payment</p><p className="mt-1 text-xs text-muted-foreground">Your workspace stays locked until the payment is confirmed.</p></div>
                   <Button type="button" variant="secondary" loading={busy} onClick={retryConfirmation}>Check again</Button>
                 </div>
               ) : step === 0 ? (
@@ -291,7 +291,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
                 </div>
               ) : (
                 <div>
-                  <p className="mb-4 text-sm text-muted-foreground">Choose the monthly workspace plan. Billing is in USD and handled securely by Stripe.</p>
+                  <p className="mb-4 text-sm text-muted-foreground">Choose the monthly workspace plan. Payment is handled securely by our payment provider.</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {tiers.map((item) => <button key={item.id} type="button" onClick={() => setTier(item.id)} aria-pressed={tier === item.id}
                       className={`rounded-md border p-4 text-left transition ${tier === item.id ? "border-brand bg-brand/10 ring-1 ring-brand/40" : "border-border hover:border-foreground/30"}`}>
@@ -300,7 +300,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
                     </button>)}
                   </div>
                   <div className="mt-5 border-t border-border pt-4">
-                    <p className="text-xs leading-5 text-muted-foreground">Stripe collects and stores card details. Zcron never receives your full card number. You’ll review the recurring amount on Stripe’s secure checkout page.</p>
+                    <p className="text-xs leading-5 text-muted-foreground">Card details are entered on the payment provider’s secure page. Zcron never receives your full card number. Check the amount there before paying.</p>
                   </div>
                 </div>
               )}
@@ -313,7 +313,7 @@ export function RequiredOnboarding({ email, initial }: { email: string; initial:
               {step < 2 ? (
                 <Button type="button" onClick={nextStep}>Next</Button>
               ) : (
-                <Button type="button" loading={busy} disabled={busy || !venue.trim() || !fullName.trim()} onClick={() => void beginCheckout()}>Continue to secure Stripe checkout</Button>
+                <Button type="button" loading={busy} disabled={busy || !venue.trim() || !fullName.trim()} onClick={() => void beginCheckout()}>Continue to secure checkout</Button>
               )}
             </footer>
           )}

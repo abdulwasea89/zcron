@@ -12,6 +12,7 @@ from io import BytesIO
 from dataclasses import dataclass
 
 from app.core.config import settings
+from app.integrations.payment_guard import require_stub_allowed
 
 try:
     import stripe as _stripe
@@ -52,6 +53,7 @@ class StripeConnect:
         """Begin Connect onboarding; return account id + redirect URL."""
 
         if not self.live:
+            require_stub_allowed()
             acct = _fake_id("acct")
             return ConnectAccountLink(account_id=acct, onboarding_url=f"https://connect.stub/{acct}")
         account = _stripe.Account.create(type="standard", email=email)
@@ -75,6 +77,7 @@ class StripeConnect:
         """Charge a member on the gym's connected account (direct charge)."""
 
         if not self.live:
+            require_stub_allowed()
             return ConnectPaymentResult(
                 id=_fake_id("pi"),
                 status="succeeded",
@@ -219,6 +222,7 @@ class StripeConnect:
         self, *, connected_account_id: str, charge_id: str, amount_cents: int, idempotency_key: str
     ) -> dict:
         if not self.live:
+            require_stub_allowed()
             return {"id": _fake_id("re"), "status": "succeeded", "amount": amount_cents}
         refund = _stripe.Refund.create(
             charge=charge_id,

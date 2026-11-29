@@ -32,10 +32,10 @@ def latest_code_for(email: str) -> str:
     raise AssertionError(f"No code email found for {email}")
 
 
-def latest_token_for(email: str, marker: str = "reset: ") -> str:
+def latest_token_for(email: str, marker: str = "Reset token: ") -> str:
     for mail in reversed(outbox):
         if mail.to in (email.lower(), email) and marker in mail.body:
-            return mail.body.split(marker, 1)[1].strip()
+            return mail.body.split(marker, 1)[1].split()[0]
     raise AssertionError(f"No token email found for {email}")
 
 
