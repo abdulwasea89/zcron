@@ -7,6 +7,7 @@ import {
   REFRESH_MAX_AGE,
   SESSION_COOKIE_BASE,
 } from "@/lib/cookies";
+import { hostRedirect } from "@/lib/hosts";
 
 // Route guard (Next 16 renamed `middleware` -> `proxy`). Protected app pages live under /app/*. If there's no session
 // cookie, bounce to /login with a `next` back to the page they wanted.
@@ -60,6 +61,12 @@ async function refreshSession(req: NextRequest, refreshToken: string, orgId?: st
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Done first: session cookies belong to the app address, not the website.
+  const moved = hostRedirect(req.headers.get("host") ?? "", pathname, process.env.APP_HOST);
+  if (moved) {
+    const url = new URL(`${moved.path}${req.nextUrl.search}`, `https://${moved.host}`);
+    return NextResponse.redirect(url, 307);
+  }
   let accessToken = req.cookies.get(ACCESS_COOKIE)?.value;
   let refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
   let orgId = req.cookies.get(ORG_COOKIE)?.value;
@@ -161,5 +168,8 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/register", "/api/v1/:path*"],
+  matcher: [
+    "/", "/app/:path*", "/login", "/register", "/forgot-password", "/magic-link", "/recover-codes",
+    "/redeem/:path*", "/join/:path*", "/api/v1/:path*",
+  ],
 };

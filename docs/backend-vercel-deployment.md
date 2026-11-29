@@ -8,6 +8,12 @@
 | `https://app.zcron.online` | `acron-web` (`frontend/`) | Signed-in app; the address used in emails |
 | `https://api.zcron.online` | `acron` (`backend/`) | API and payment webhooks |
 
+Set `APP_HOST=app.zcron.online` on `acron-web`: sign-in, sign-up and dashboard
+pages opened on the website then move to the app address (`frontend/lib/hosts.ts`).
+
+To add another subdomain: add it to a Vercel project (Settings → Domains), then
+create the DNS record Vercel shows (usually a CNAME) in Cloudflare.
+
 DNS is managed in Cloudflare. Database: Neon Postgres. Redis: Upstash. Email: Resend
 (`zcron.online`). `deploy/vercel-env.sh` uploads backend settings and redeploys.
 
