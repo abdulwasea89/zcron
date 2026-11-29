@@ -40,3 +40,6 @@ backend/email-previews/
 
 # database copies made by backend/scripts/reset_database.py (personal data)
 backend/db-backups/
+
+# Vercel CLI project link
+.vercel/
