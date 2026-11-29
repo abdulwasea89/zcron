@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { LegalPage } from "@/components/public/PublicShell";
 import { BRAND, LEGAL_UPDATED } from "@/lib/site";
 

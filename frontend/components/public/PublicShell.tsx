@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import type { ReactNode } from "react";
 import { BRAND, SUPPORT_EMAIL } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";

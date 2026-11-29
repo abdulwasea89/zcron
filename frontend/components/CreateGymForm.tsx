@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { Alert, Button, Input, Select } from "@/components/ui";
 import type { SaasTier } from "@/lib/types";
 import { userMessage, safeDetail } from "@/lib/errors";

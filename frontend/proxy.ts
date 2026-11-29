@@ -171,5 +171,8 @@ export const config = {
   matcher: [
     "/", "/app/:path*", "/login", "/register", "/forgot-password", "/magic-link", "/recover-codes",
     "/redeem/:path*", "/join/:path*", "/api/v1/:path*",
+    // Website pages: opened on the app address, they move back to the main one.
+    "/about", "/contact", "/faq", "/getting-started", "/inquiry", "/mobile", "/payments-guide",
+    "/policies", "/pricing", "/privacy", "/refund-policy", "/security", "/terms",
   ],
 };

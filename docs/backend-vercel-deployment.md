@@ -4,11 +4,12 @@
 
 | Address | Vercel project | What it serves |
 | --- | --- | --- |
-| `https://www.zcron.online` (`zcron.online` redirects here) | `acron-web` (`frontend/`) | Public website |
+| `https://zcron.online` (`www` redirects here) | `acron-web` (`frontend/`) | Public website |
 | `https://app.zcron.online` | `acron-web` (`frontend/`) | Signed-in app; the address used in emails |
 | `https://api.zcron.online` | `acron` (`backend/`) | API and payment webhooks |
 
-Set `APP_HOST=app.zcron.online` on `acron-web`: sign-in, sign-up and dashboard
+Set `APP_HOST=app.zcron.online`, `NEXT_PUBLIC_SITE_URL=https://zcron.online` and
+`NEXT_PUBLIC_APP_URL=https://app.zcron.online` on `acron-web`: sign-in, sign-up and dashboard
 pages opened on the website then move to the app address (`frontend/lib/hosts.ts`).
 
 To add another subdomain: add it to a Vercel project (Settings → Domains), then

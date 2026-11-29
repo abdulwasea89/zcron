@@ -8,6 +8,10 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+### Fixed
+- The home page is `zcron.online`, and links between the website and the app go
+  straight to the right address.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added
