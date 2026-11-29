@@ -54,12 +54,12 @@ const CHECKLIST_LABELS: Record<ChecklistFlag, string> = {
 
 /** Where each onboarding step sends you. Unknown codes fall back to Settings. */
 const STEP_HREF: Record<string, string> = {
-  stripe: "/app/settings",
+  stripe: "/app/settings?tab=payments",
   staff: "/app/staff",
   invoices: "/app/invoices",
   gym_registered: "/app/settings",
   saas_active: "/app/billing",
-  stripe_connected: "/app/settings",
+  stripe_connected: "/app/settings?tab=payments",
   plan_published: "/app/plans",
   enrollment_configured: "/app/settings",
   staff_invited: "/app/staff",

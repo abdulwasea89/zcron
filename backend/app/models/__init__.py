@@ -38,6 +38,7 @@ from app.models.operating_expense import OperatingExpense
 from app.models.expense_receipt import ExpenseReceipt
 from app.models.payment import Payment
 from app.models.payment_refund import PaymentRefund
+from app.models.gym_payment_account import GymPaymentAccount
 from app.models.payroll import PayAdvance, PayrollEntry, PayrollRun, StaffBankAccount
 from app.models.plan import MembershipPlan
 from app.models.promotion import Promotion
@@ -58,6 +59,7 @@ from app.models.winback import WinBackAttempt
 __all__ = [
     "CampaignPaymentAttribution",
     "PaymentRefund",
+    "GymPaymentAccount",
     "AuditLog",
     "AuditChainHead",
     "Attendance",

@@ -89,6 +89,15 @@ def reset_process_globals():
     settings.resend_api_key = None
     settings.smtp_host = ""
     settings.stripe_secret_key = ""
+    # Same for the platform's Safepay keys; tests that need them set fakes.
+    safepay_names = ("safepay_platform_environment", "safepay_platform_public_key", "safepay_platform_secret_key",
+                     "safepay_platform_webhook_secret", "safepay_saas_currency", "payment_encryption_key",
+                     "safepay_allow_sandbox")
+    saved_safepay = {name: getattr(settings, name) for name in safepay_names}
+    settings.safepay_platform_environment = "sandbox"
+    settings.safepay_platform_public_key = settings.safepay_platform_secret_key = ""
+    settings.safepay_platform_webhook_secret = settings.payment_encryption_key = ""
+    settings.safepay_saas_currency, settings.safepay_allow_sandbox = "USD", False
     platform_stripe.live = False
     connect_stripe.live = False
     settings.hibp_enabled = False
@@ -105,6 +114,8 @@ def reset_process_globals():
     settings.resend_api_key = saved_key
     settings.smtp_host = saved_smtp_host
     settings.stripe_secret_key = saved_stripe_key
+    for name, value in saved_safepay.items():
+        setattr(settings, name, value)
     platform_stripe.live = saved_platform_live
     connect_stripe.live = saved_connect_live
     settings.hibp_enabled = saved_hibp

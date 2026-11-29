@@ -112,7 +112,7 @@ export default function GymSettingsScreen() {
               />
               <OptionRow label="Enrollment" value={humanize(current)} onPress={() => { setPending(current); setEnrollError(null); setEnrollOpen(true); }} />
               <OptionRow label="Join code" value={org.data.org_code} onPress={() => router.navigate("/gym-settings/rotate-code")} />
-              <OptionRow label="Stripe payments" value={humanize(org.data.stripe_connect_status ?? "none")} onPress={() => router.navigate("/gym-settings/stripe")} />
+              <OptionRow label="Online payments" value={humanize(org.data.stripe_connect_status ?? "none")} onPress={() => router.navigate("/gym-settings/stripe")} />
               <OptionRow label="Revenue" value="Breakdown" onPress={() => router.navigate("/gym-settings/revenue")} />
             </FieldGroup>
           </View>

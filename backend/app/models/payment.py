@@ -47,6 +47,12 @@ class Payment(UUIDModel, TimestampModel, table=True):
     provider_checked_at: datetime | None = Field(default=None, index=True)
     recurring_consent: bool = False
 
+    # Other card providers (Safepay): the provider name, its payment reference
+    # (tracker) and the last decline reason.
+    provider: str | None = None
+    provider_reference: str | None = Field(default=None, index=True, unique=True)
+    provider_error: str | None = None
+
     # Cash / offline
     logged_by: str | None = Field(default=None, foreign_key="users.id")
     note: str | None = None

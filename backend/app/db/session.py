@@ -119,6 +119,9 @@ def _upgrade_sqlite_late_migration_columns(connection) -> None:
             "payer_contributions": "JSON NOT NULL DEFAULT '[]'",
             "tax_included": "BOOLEAN NOT NULL DEFAULT 0",
             "provider_checked_at": "DATETIME",
+            "provider": "VARCHAR",
+            "provider_reference": "VARCHAR",
+            "provider_error": "VARCHAR",
             # The Alembic migration exists, but local SQLite uses this additive
             # upgrader instead of Alembic when an existing DB is reopened.
             "gym_invoice_id": "VARCHAR REFERENCES gym_invoices(id)",

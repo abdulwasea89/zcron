@@ -14,7 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.core.constants import MemberStatus, PaymentKind, PaymentStatus, ReceiptStatus
+from app.core.constants import PLATFORM_PAYMENT_KINDS, MemberStatus, PaymentKind, PaymentStatus, ReceiptStatus
 from app.core.industry import MoneyMode, get_industry
 from app.core.security import now_utc
 from app.models.attendance import Attendance
@@ -164,6 +164,7 @@ async def headline_metrics(session: AsyncSession, *, org_id: str) -> dict:
             select(func.coalesce(func.sum(Payment.amount), 0.0)).where(
                 Payment.organization_id == org_id,
                 Payment.status == PaymentStatus.SUCCEEDED,
+                Payment.kind.not_in(PLATFORM_PAYMENT_KINDS),
                 Payment.paid_at >= start,
                 Payment.paid_at <= end,
             )

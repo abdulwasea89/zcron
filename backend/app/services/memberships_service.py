@@ -568,6 +568,7 @@ async def create_web_signup_payment(session: AsyncSession, *, org_id: str, user_
     pending = (await session.execute(select(Payment).where(
         Payment.organization_id == org_id, Payment.member_id == member.id,
         Payment.note == "web_member_signup", Payment.status == PaymentStatus.PENDING,
+        Payment.provider.is_(None),
     ).order_by(Payment.created_at.desc()))).scalars().first()
     normalized_promo = quote.promo_code
     if pending and (pending.plan_id != plan.id or pending.promo_code != normalized_promo
@@ -981,10 +982,13 @@ async def renewal_options(session: AsyncSession, *, org_id: str, user_id: str) -
         quote = await quote_member_payment(session, org_id=org_id, member_id=member.id, plan=plan)
         out.append({"plan_id": plan.id, "name": plan.name, "billing_type": plan.billing_type.value,
                     "total": quote.total, "currency": quote.currency, "is_current": plan.id == current_plan_id})
+    from app.services import safepay_service
+
     return {
         "member_status": member.member_status.value,
         "current_period_end": current.current_period_end if current else None,
         "plans": out,
+        "safepay_available": await safepay_service.is_available(session, org_id),
     }
 
 
@@ -1011,6 +1015,7 @@ async def create_renewal_payment(session: AsyncSession, *, org_id: str, user_id:
     pending = (await session.execute(select(Payment).where(
         Payment.organization_id == org_id, Payment.member_id == member.id,
         Payment.note == MANUAL_RENEWAL_NOTE, Payment.status == PaymentStatus.PENDING,
+        Payment.provider.is_(None),
     ).order_by(Payment.created_at.desc()).with_for_update())).scalars().first()
     if pending is not None and (pending.plan_id != plan.id or round(pending.amount, 2) != round(quote.total, 2)):
         # A different plan or price: retire the stale attempt rather than charge it.

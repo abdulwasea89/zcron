@@ -184,6 +184,23 @@ class Settings(BaseSettings):
     # key stable and use the base URL when providers need inbound webhooks.
     inbox_public_webhook_base_url: str = os.getenv("INBOX_PUBLIC_WEBHOOK_BASE_URL", "")
     inbox_encryption_key: str = os.getenv("INBOX_ENCRYPTION_KEY", "")
+
+    # ------------------------------------------------------------------ safepay
+    # Fernet key encrypting each gym's own payment-provider secrets.
+    payment_encryption_key: str = os.getenv("PAYMENT_ENCRYPTION_KEY", "")
+    # Sandbox (test money) is refused when APP_ENV is production unless this is
+    # on. Only turn it on for a staging environment, never for the live system.
+    safepay_allow_sandbox: bool = False
+    # The platform's own Safepay account: collects the owner's workspace fee.
+    # When set, new gyms pay through Safepay instead of Stripe.
+    safepay_platform_environment: Literal["sandbox", "production"] = "sandbox"
+    safepay_platform_public_key: str = ""
+    safepay_platform_secret_key: str = ""
+    safepay_platform_webhook_secret: str = ""
+    # Charge the workspace fee in USD (the listed tier prices) or in PKR at your prices.
+    safepay_saas_currency: Literal["USD", "PKR"] = "USD"
+    safepay_saas_price_starter_pkr: int = 0
+    safepay_saas_price_pro_pkr: int = 0
     inbox_meta_graph_version: str = os.getenv("INBOX_META_GRAPH_VERSION", "v25.0")
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     ocr_provider_api_key: str = ""
@@ -226,6 +243,12 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def payment_stubs_allowed(self) -> bool:
+        """Fake "successful" payments exist for local work and tests only."""
+
+        return self.app_env.strip().lower() not in {"prod", "production"}
 
     @property
     def stripe_live(self) -> bool:

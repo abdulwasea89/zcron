@@ -38,6 +38,7 @@ from app.schemas.organizations import (
     SetupChecklist,
 )
 from app.services import organizations_service as orgs
+from app.services import safepay_service
 from app.integrations.stripe_client import platform_stripe
 
 router = APIRouter()
@@ -84,12 +85,13 @@ async def onboarding_checkout(
         raise HTTPException(status_code=422, detail="Contact sales to set up Enterprise billing.")
     if not user.email_verified:
         raise HTTPException(status_code=403, detail="Verify your email before continuing.")
-    if not settings.stripe_live:
+    use_safepay = safepay_service.platform_enabled()
+    if not use_safepay and not settings.stripe_live:
         raise HTTPException(
             status_code=503,
             detail="Stripe test mode is not configured. Set the platform STRIPE_SECRET_KEY before continuing.",
         )
-    if not platform_stripe.ready:
+    if not use_safepay and not platform_stripe.ready:
         raise HTTPException(
             status_code=503,
             detail="Stripe SDK is unavailable on the server. Install the backend Stripe dependency and restart the API.",
@@ -110,6 +112,28 @@ async def onboarding_checkout(
     org.industry = data.details.industry
     org.saas_tier = data.tier
     org.member_cap = TIER_MEMBER_CAP[data.tier]
+    for field in ("full_name", "phone", "cnic", "occupation", "education", "address", "city",
+                  "date_of_birth", "gender", "emergency_contact"):
+        value = getattr(data, field)
+        if value is not None:
+            setattr(user, field, value)
+    member = (await session.execute(select(OrganizationMember).where(
+        OrganizationMember.organization_id == org.id, OrganizationMember.user_id == user.id
+    ))).scalar_one_or_none()
+    if member:
+        member.phone = data.phone
+        member.profile_complete = True
+        session.add(member)
+
+    if use_safepay:
+        checkout = await safepay_service.start_saas_checkout(
+            session, org=org, tier=data.tier, return_to=data.return_to,
+        )
+        session.add_all([org, user])
+        # Already paid in another tab: go straight back to be confirmed.
+        url = checkout["checkout_url"] or (
+            f"{settings.frontend_url.rstrip('/')}/app?onboarding=success&session_id={checkout['session_id']}")
+        return CheckoutSessionOut(checkout_url=url, session_id=checkout["session_id"])
     customer_fingerprint = hashlib.sha256(
         f"{user.email.strip().lower()}\0{data.full_name.strip()}".encode("utf-8")
     ).hexdigest()[:24]
@@ -129,19 +153,6 @@ async def onboarding_checkout(
             detail=_stripe_setup_error(exc, "create the billing customer"),
         ) from exc
     org.stripe_customer_id = customer_id
-    for field in ("full_name", "phone", "cnic", "occupation", "education", "address", "city",
-                  "date_of_birth", "gender", "emergency_contact"):
-        value = getattr(data, field)
-        if value is not None:
-            setattr(user, field, value)
-    member = (await session.execute(select(OrganizationMember).where(
-        OrganizationMember.organization_id == org.id, OrganizationMember.user_id == user.id
-    ))).scalar_one_or_none()
-    if member:
-        member.phone = data.phone
-        member.profile_complete = True
-        session.add(member)
-
     price = TIER_PRICE_USD[data.tier]
     if price is None:
         raise HTTPException(status_code=422, detail="This plan requires a custom contract.")
@@ -203,6 +214,12 @@ async def onboarding_confirm(
     session: AsyncSession = Depends(get_session),
 ):
     session_id = data.session_id
+    if session_id and session_id.startswith("track_"):  # Safepay
+        # Safepay may append its own query string to the return address.
+        await safepay_service.confirm_saas_checkout(session, org_id=org.id, reference=session_id.split("?")[0])
+        await session.flush()
+        await session.refresh(org)
+        return _to_out(org)
     if not session_id or session_id != org.stripe_onboarding_session_id:
         raise HTTPException(status_code=400, detail="Checkout session does not match this workspace.")
     checkout = await platform_stripe.retrieve_checkout_session(session_id)
@@ -331,6 +348,8 @@ async def connect_complete(
 ):
     """Dev shortcut to mark Connect active (production: Stripe webhook)."""
 
+    if not settings.payment_stubs_allowed:
+        raise HTTPException(status_code=404, detail="Not found.")
     await orgs.mark_connect_active(session, org)
     return Message(message="Stripe Connect active.")
 

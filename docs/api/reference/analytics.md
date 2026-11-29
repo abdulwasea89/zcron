@@ -137,7 +137,7 @@
 **Calls into**
 
 - `backend/app/schemas/analytics.py:43` — `RevenueAnalytics`
-- `backend/app/services/analytics_service.py:211` — `revenue_analytics`
+- `backend/app/services/analytics_service.py:212` — `revenue_analytics`
 
 **Responses**
 

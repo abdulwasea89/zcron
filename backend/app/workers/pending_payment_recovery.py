@@ -1,4 +1,4 @@
-"""Recheck recorded pending Stripe intents without inferring unknown outcomes."""
+"""Recheck recorded pending Stripe intents and Safepay checkouts without inferring unknown outcomes."""
 
 from datetime import timedelta
 import logging
@@ -13,6 +13,7 @@ from app.db.session import async_session_maker
 from app.integrations.stripe_connect import connect_stripe
 from app.models.organization import Organization
 from app.models.payment import Payment
+from app.services import safepay_service
 from app.services.payments_service import verify_card_payment
 
 MINIMUM_AGE = timedelta(minutes=10)
@@ -23,9 +24,10 @@ BATCH_SIZE = 100
 async def recover_pending_payments(session_factory=async_session_maker, *, now=None) -> dict:
     """Verify old recorded intents in small batches with independent transactions."""
     result = {"checked": 0, "settled": 0, "pending": 0, "errors": 0}
+    now = now or now_utc()
+    await _recover_safepay(session_factory, now=now, result=result)
     if not connect_stripe.live:
         return result
-    now = now or now_utc()
     async with session_factory() as session:
         await set_rls_context(session, bypass=True)
         candidates = (
@@ -101,3 +103,40 @@ async def recover_pending_payments(session_factory=async_session_maker, *, now=N
             result["errors"] += 1
             logging.warning("Pending payment transaction failed for payment %s", payment_id)
     return result
+
+
+async def _recover_safepay(session_factory, *, now, result: dict) -> None:
+    """Same rules as the Stripe sweep: small batches, one transaction each, and
+    only Safepay's own answer can settle a payment."""
+
+    async with session_factory() as session:
+        await set_rls_context(session, bypass=True)
+        candidates = (await session.execute(
+            select(Payment.id, Payment.organization_id).where(
+                Payment.provider == safepay_service.PROVIDER,
+                Payment.status == PaymentStatus.PENDING,
+                Payment.provider_reference.is_not(None),
+                Payment.created_at <= now - MINIMUM_AGE,
+                or_(Payment.provider_checked_at.is_(None), Payment.provider_checked_at <= now - RECHECK_INTERVAL),
+            )
+            .order_by(Payment.provider_checked_at.asc().nullsfirst(), Payment.created_at.asc())
+            .limit(BATCH_SIZE)
+        )).all()
+    for payment_id, org_id in candidates:
+        try:
+            # Record the attempt first, so a failing payment waits for the next interval.
+            async with session_factory.begin() as session:
+                await set_rls_context(session, organization_id=org_id)
+                payment = await session.get(Payment, payment_id)
+                payment.provider_checked_at = now
+                session.add(payment)
+            async with session_factory.begin() as session:
+                await set_rls_context(session, organization_id=org_id)
+                outcome = await safepay_service.verify_pending(session, org_id=org_id, payment_id=payment_id)
+            if outcome != "skipped":
+                result["checked"] += 1
+                result["settled" if outcome == "succeeded" else "pending"] += 1
+        except Exception:  # one gym or payment failing must not stop the batch
+            result["checked"] += 1
+            result["errors"] += 1
+            logging.warning("Pending Safepay verification failed for payment %s", payment_id)

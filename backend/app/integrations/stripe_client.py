@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from app.core.config import settings
+from app.integrations.payment_guard import require_stub_allowed
 
 try:
     import stripe as _stripe
@@ -78,6 +79,7 @@ class StripePlatform:
         self, email: str, name: str | None = None, *, idempotency_key: str | None = None
     ) -> str:
         if not self.live:
+            require_stub_allowed()
             return _fake_id("cus")
         options = {"idempotency_key": idempotency_key} if idempotency_key else {}
         cust = _stripe.Customer.create(email=email, name=name, **options)
@@ -89,6 +91,7 @@ class StripePlatform:
         """Charge the first SaaS month immediately (Section 3.2.2)."""
 
         if not self.live:
+            require_stub_allowed()
             return FakePaymentIntent(
                 id=_fake_id("pi"),
                 status="succeeded",
@@ -111,6 +114,7 @@ class StripePlatform:
 
     async def create_subscription(self, *, customer_id: str, tier: str) -> str:
         if not self.live:
+            require_stub_allowed()
             return _fake_id("sub")
         # In production: map tier -> price_id and create a real subscription.
         return _fake_id("sub")

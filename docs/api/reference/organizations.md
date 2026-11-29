@@ -28,19 +28,23 @@
 
 **Onboarding Checkout**
 
+The owner's first month for a new workspace, into the platform's account. _(from `safepay_service.start_saas_checkout`)_
+
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/organizations.py:71` |
+| Handler | `backend/app/api/v1/routes/organizations.py:72` |
 | Operation ID | `onboarding_checkout_api_v1_organizations_onboarding_checkout_post` |
 
 **Calls into**
 
-- `backend/app/integrations/stripe_client.py:118` — `StripePlatform.create_saas_checkout`
-- `backend/app/integrations/stripe_client.py:171` — `StripePlatform.retrieve_checkout_session`
-- `backend/app/integrations/stripe_client.py:195` — `StripePlatform.expire_checkout_session`
-- `backend/app/integrations/stripe_client.py:77` — `StripePlatform.create_customer`
+- `backend/app/integrations/stripe_client.py:122` — `StripePlatform.create_saas_checkout`
+- `backend/app/integrations/stripe_client.py:175` — `StripePlatform.retrieve_checkout_session`
+- `backend/app/integrations/stripe_client.py:199` — `StripePlatform.expire_checkout_session`
+- `backend/app/integrations/stripe_client.py:78` — `StripePlatform.create_customer`
 - `backend/app/schemas/organizations.py:110` — `CheckoutSessionOut`
+- `backend/app/services/safepay_service.py:181` — `platform_enabled`
+- `backend/app/services/safepay_service.py:383` — `start_saas_checkout`
 
 **Request body** (`application/json`): [`OwnerOnboardingRequest`](#owneronboardingrequest)
 
@@ -59,8 +63,8 @@
 | `403` | No access to organization; Only the workspace owner can complete setup.; Verify your email before continuing. |
 | `409` | Workspace setup is already complete. |
 | `422` | Contact sales to set up Enterprise billing.; This plan requires a custom contract. |
-| `502` | Stripe did not return a checkout URL. |
-| `503` | Stripe SDK is unavailable on the server. Install the backend Stripe dependency and restart the API.; Stripe test mode is not configured. Set the platform STRIPE_SECRET_KEY before continuing. |
+| `502` | Could not start the secure payment. Try again.; Stripe did not return a checkout URL. |
+| `503` | Online workspace billing is not configured.; Stripe SDK is unavailable on the server. Install the backend Stripe dependency and restart the API.; Stripe test mode is not configured. Set the platform STRIPE_SECRET_KEY before continuing.; The price for this plan isn't configured yet.; This payment method is not available. Choose another way to pay.; Workspace billing is not available right now. |
 
 ## POST `/api/v1/organizations/onboarding/confirm`
 
@@ -69,13 +73,14 @@
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/organizations.py:198` |
+| Handler | `backend/app/api/v1/routes/organizations.py:209` |
 | Operation ID | `onboarding_confirm_api_v1_organizations_onboarding_confirm_post` |
 
 **Calls into**
 
 - `backend/app/core/security.py:66` — `now_utc`
-- `backend/app/integrations/stripe_client.py:171` — `StripePlatform.retrieve_checkout_session`
+- `backend/app/integrations/stripe_client.py:175` — `StripePlatform.retrieve_checkout_session`
+- `backend/app/services/safepay_service.py:410` — `confirm_saas_checkout`
 
 **Request body** (`application/json`): [`CheckoutConfirmIn`](#checkoutconfirmin)
 
@@ -92,8 +97,11 @@
 | --- | --- |
 | `400` | Checkout session does not match this workspace. |
 | `401` | Missing, invalid or expired access token, or the session was revoked |
-| `402` | Stripe has not confirmed the subscription payment. |
+| `402` | Safepay has not confirmed the payment yet.; Stripe has not confirmed the subscription payment. |
 | `403` | No access to organization |
+| `409` | The payment doesn't match what was expected. Contact your gym. |
+| `502` | Could not check the payment yet. Try again shortly. |
+| `503` | Online workspace billing is not configured. |
 
 ## POST `/api/v1/organizations/register`
 
@@ -107,7 +115,7 @@ never an email from the request body.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/organizations.py:261` |
+| Handler | `backend/app/api/v1/routes/organizations.py:278` |
 | Operation ID | `register_gym_api_v1_organizations_register_post` |
 
 **Calls into**
@@ -144,7 +152,7 @@ Existing authenticated user creates another gym.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT (not scoped to an organization) |
-| Handler | `backend/app/api/v1/routes/organizations.py:278` |
+| Handler | `backend/app/api/v1/routes/organizations.py:295` |
 | Operation ID | `create_organization_api_v1_organizations_create_post` |
 
 **Calls into**
@@ -177,7 +185,7 @@ Existing authenticated user creates another gym.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/organizations.py:293` |
+| Handler | `backend/app/api/v1/routes/organizations.py:310` |
 | Operation ID | `get_my_org_api_v1_organizations_me_get` |
 
 **Responses**
@@ -206,7 +214,7 @@ another industry's data — public metadata only, keyed by the org's industry.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/organizations.py:298` |
+| Handler | `backend/app/api/v1/routes/organizations.py:315` |
 | Operation ID | `get_my_org_industry_api_v1_organizations_me_industry_get` |
 
 **Calls into**
@@ -234,7 +242,7 @@ another industry's data — public metadata only, keyed by the org's industry.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/organizations.py:309` |
+| Handler | `backend/app/api/v1/routes/organizations.py:326` |
 | Operation ID | `get_checklist_api_v1_organizations_me_checklist_get` |
 
 **Calls into**
@@ -263,7 +271,7 @@ another industry's data — public metadata only, keyed by the org's industry.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/organizations.py:314` |
+| Handler | `backend/app/api/v1/routes/organizations.py:331` |
 | Operation ID | `connect_stripe_api_v1_organizations_me_connect_post` |
 
 **Calls into**
@@ -295,7 +303,7 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/organizations.py:326` |
+| Handler | `backend/app/api/v1/routes/organizations.py:343` |
 | Operation ID | `connect_complete_api_v1_organizations_me_connect_complete_post` |
 
 **Calls into**
@@ -316,6 +324,7 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 | --- | --- |
 | `401` | Missing, invalid or expired access token, or the session was revoked |
 | `403` | No access to organization; This action is not permitted for your role. |
+| `404` | Not found. |
 
 ## PATCH `/api/v1/organizations/me/enrollment`
 
@@ -325,7 +334,7 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/organizations.py:338` |
+| Handler | `backend/app/api/v1/routes/organizations.py:357` |
 | Operation ID | `set_enrollment_api_v1_organizations_me_enrollment_patch` |
 
 **Calls into**
@@ -359,7 +368,7 @@ Rename the gym (owner/manager, Section 4.4).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/organizations.py:349` |
+| Handler | `backend/app/api/v1/routes/organizations.py:368` |
 | Operation ID | `set_org_name_api_v1_organizations_me_name_patch` |
 
 **Calls into**
@@ -391,7 +400,7 @@ Rename the gym (owner/manager, Section 4.4).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `toggle_gym_status` |
-| Handler | `backend/app/api/v1/routes/organizations.py:362` |
+| Handler | `backend/app/api/v1/routes/organizations.py:381` |
 | Operation ID | `set_gym_status_api_v1_organizations_me_gym_status_patch` |
 
 **Calls into**
@@ -425,7 +434,7 @@ Rotate the org code (web-only, owner). Revokes member sessions (Section 7.5).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/organizations.py:373` |
+| Handler | `backend/app/api/v1/routes/organizations.py:392` |
 | Operation ID | `rotate_org_code_api_v1_organizations_me_rotate_code_post` |
 
 **Calls into**
@@ -457,7 +466,7 @@ The org's B2B invoice template (office vertical; blank for gym/academy).
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/organizations.py:385` |
+| Handler | `backend/app/api/v1/routes/organizations.py:404` |
 | Operation ID | `get_invoice_settings_api_v1_organizations_me_invoice_settings_get` |
 
 **Calls into**
@@ -489,7 +498,7 @@ Persist the invoice template. Owner-only; flips the 'invoices' checklist step.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/organizations.py:392` |
+| Handler | `backend/app/api/v1/routes/organizations.py:411` |
 | Operation ID | `set_invoice_settings_api_v1_organizations_me_invoice_settings_put` |
 
 **Calls into**

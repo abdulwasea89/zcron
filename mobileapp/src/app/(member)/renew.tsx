@@ -11,19 +11,20 @@ import { Alert, Button } from "@/components/ui";
 import { useGet } from "@/hooks/use-api";
 import { api } from "@/lib/api";
 import { money, formatDay } from "@/lib/format";
+import { payWithSafepay, type SafepayCheckout } from "@/lib/safepay";
 import { userMessage } from "@/lib/errors";
 
 type RenewalPlan = { plan_id: string; name: string; billing_type: string; total: number; currency: string; is_current: boolean };
-type RenewalOptions = { member_status: string; current_period_end: string | null; plans: RenewalPlan[] };
+type RenewalOptions = { member_status: string; current_period_end: string | null; plans: RenewalPlan[]; safepay_available?: boolean };
 type RenewalIntent = {
   payment_id: string; payment_intent_id: string; client_secret: string;
   connected_account_id: string; merchant_name: string; amount: number; currency: string;
 };
 
 /**
- * Renew by card. The card is entered in Stripe's payment sheet and charged on
- * the gym's own Stripe account; the server then asks Stripe whether it was
- * paid before the membership is extended.
+ * Renew through the gym's own Safepay or Stripe account. Card details are
+ * entered on the provider's page or sheet, and the server asks the provider
+ * whether it was paid before the membership is extended.
  */
 export default function Screen_renew() {
   const options = useGet<RenewalOptions>("/memberships/me/renewal");
@@ -39,8 +40,29 @@ export default function Screen_renew() {
   const plan = plans.find((p) => p.plan_id === planId) ?? null;
   const running = options.data?.member_status === "active" && options.data.current_period_end;
 
+  const safepay = Boolean(options.data?.safepay_available);
+  const demo = stripeDemoEnabled && !safepay;
+
+  const paySafepay = async (planId: string) => {
+    setBusy(true); setError(null);
+    try {
+      const checkout = await api.post<SafepayCheckout>("/memberships/me/renewal/safepay-checkout", { plan_id: planId, return_to: "mobile" });
+      const { result, cancelled } = await payWithSafepay(checkout, () =>
+        api.post<{ status: string }>("/memberships/me/renewal/safepay-confirm", { payment_id: checkout.payment_id }));
+      if (result.status === "active") setDone("Payment received. Your membership is active.");
+      else setError(cancelled ? "Payment cancelled. No charge was made."
+        : "Safepay hasn't confirmed the payment yet. If you paid, it will update shortly.");
+      options.refetch();
+    } catch (e) {
+      setError(userMessage(e, "Payment couldn't be completed."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pay = async () => {
     if (!plan) return;
+    if (safepay) { await paySafepay(plan.plan_id); return; }
     if (stripeDemoEnabled) { setPreviewOpen(true); return; }
     setBusy(true); setError(null);
     try {
@@ -78,7 +100,7 @@ export default function Screen_renew() {
   };
 
   return (
-    <AppScreen title="Renew membership" subtitle="Pay by card in the app." showBackButton>
+    <AppScreen title="Renew membership" subtitle="Pay your gym from the app." showBackButton>
       <View className="gap-5">
         {error ? <Alert type="error" message={error} /> : null}
         {done ? <Alert type="success" message={done} /> : null}
@@ -125,10 +147,10 @@ export default function Screen_renew() {
             ) : null}
 
             <Button loading={busy} disabled={!plan} onPress={() => void pay()}>
-              {plan ? `${stripeDemoEnabled ? "Simulate payment" : "Pay"} ${money(plan.total, plan.currency)}` : "Choose a plan"}
+              {plan ? `${demo ? "Simulate payment" : "Pay"} ${money(plan.total, plan.currency)}${safepay ? " with Safepay" : ""}` : "Choose a plan"}
             </Button>
             <Text type="body-xs" color="muted" className="px-1 text-center">
-              {stripeDemoEnabled ? "Preview only. No charge will be made." : "Your card is entered on Stripe's secure payment sheet and paid directly to your gym."}
+              {safepay ? "You pay on Safepay's secure page, directly to your gym." : demo ? "Preview only. No charge will be made." : "Your card is entered on Stripe's secure payment sheet and paid directly to your gym."}
             </Text>
             <Button variant="ghost" onPress={() => router.push("/(member)/upload-receipt")}>
               I paid at the gym — upload a receipt

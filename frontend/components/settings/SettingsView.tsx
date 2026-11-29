@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { AccountFields, emptyAccountFields, type AccountFieldsValue } from "@/components/settings/AccountFields";
 import { AuditWorkspace } from "@/components/settings/AuditWorkspace";
 import { BillingWorkspace } from "@/components/settings/BillingWorkspace";
+import { SafepaySettings } from "@/components/settings/SafepaySettings";
 import { MfaCard } from "@/app/app/account/MfaCard";
 import { DataRequestsSection } from "@/components/settings/DataRequestsSection";
 import { LiveIndicator } from "@/components/Realtime";
@@ -45,7 +46,7 @@ const SECTION_KEYWORDS: Record<string, string[]> = {
   reports: ["report", "schedule", "email", "pdf", "interval"],
   beta: ["beta", "inbox", "onboarding", "retention", "campaigns", "channels", "webhook", "lead", "follow", "sms", "whatsapp", "email", "communications"],
   invoice: ["legal", "tax", "vat", "address", "payment terms"],
-  payments: ["stripe", "connect", "payments"],
+  payments: ["stripe", "safepay", "connect", "payments", "webhook"],
   billing: ["subscription", "plan", "tier", "saas", "invoice"],
   audit: ["audit", "log", "activity", "trail", "history"],
   sessions: ["sessions", "devices", "login"],
@@ -82,7 +83,9 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
   const [active, setActive] = useState<string>(() => {
     // The dialog only mounts client-side, but guard anyway so SSR is stable.
     if (typeof window === "undefined") return "organization";
-    return window.localStorage.getItem(SETTINGS_TAB_KEY) ?? "organization";
+    // A link such as /app/settings?tab=payments wins over the remembered tab.
+    return new URLSearchParams(window.location.search).get("tab")
+      ?? window.localStorage.getItem(SETTINGS_TAB_KEY) ?? "organization";
   });
 
   const selectTab = useCallback((id: string) => {
@@ -591,6 +594,7 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
                     </Button>
                   </div>
                 </Row>
+                {role === "owner" && active === "payments" && <SafepaySettings />}
               </Section>
             )}
 

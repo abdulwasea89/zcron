@@ -78,7 +78,7 @@ export default function PaymentScreen() {
     };
     const optional = (value: string) => (value.trim() ? value.trim() : null);
     try {
-      // 1. Stripe-hosted Checkout: the card is entered on Stripe, never here.
+      // 1. Hosted checkout: the card is entered on the provider's page, never here.
       const checkout = await api.post<{ checkout_url: string; session_id: string }>(
         "/organizations/onboarding/checkout",
         {
@@ -105,14 +105,14 @@ export default function PaymentScreen() {
         return;
       }
 
-      // 2. The server asks Stripe whether this session was paid; only then
+      // 2. The server asks the provider whether this was paid; only then
       //    does the workspace unlock. Closing the browser early is handled the
-      //    same way: if Stripe says it is paid, setup completes.
+      //    same way: if the provider says it is paid, setup completes.
       try {
         await api.post("/organizations/onboarding/confirm", { session_id: checkout.session_id }, { headers });
       } catch (e) {
         if (e instanceof ApiError && e.status === 402) {
-          setError("Stripe hasn't confirmed the payment yet. If you completed it, wait a moment and tap again.");
+          setError("The payment isn't confirmed yet. If you completed it, wait a moment and tap again.");
           return;
         }
         throw e;
@@ -141,7 +141,7 @@ export default function PaymentScreen() {
   return (
     <AuthScreen
       title="Confirm and start"
-      subtitle="Your first month is charged today. Cancel anytime."
+      subtitle="Your first month is charged today."
       back
       progress={flowPosition(OWNER_FLOW, "/(auth)/register/payment")}
       footer={
@@ -173,12 +173,12 @@ export default function PaymentScreen() {
       <View className="mt-5 flex-row items-start gap-3 rounded-xl bg-surface p-4">
         <Icon name="lock.fill" android="lock" size={17} color={p.muted} />
         <Text type="body-sm" color="muted" className="flex-1">
-          {"You'll enter your card on Stripe's secure checkout page. This app never sees or stores your card number."}
+          {"You'll enter your card on the payment provider's secure page. This app never sees or stores your card number."}
         </Text>
       </View>
 
       <Text type="body-xs" color="muted" className="mt-5 px-1 text-center">
-        By continuing you agree to be charged {price} today and every month until you cancel.
+        Your first month costs {price}. The checkout page shows the exact amount and whether it renews automatically.
       </Text>
     </AuthScreen>
   );

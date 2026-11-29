@@ -2,7 +2,7 @@
 
 > Generated from the FastAPI application. Do not edit by hand — run `backend/scripts/generate_api_docs.py`.
 
-**425 HTTP endpoints** across 44 modules and 1 WebSocket route. Read the [API overview](../overview.md) first: it explains the headers every request needs.
+**441 HTTP endpoints** across 45 modules and 1 WebSocket route. Read the [API overview](../overview.md) first: it explains the headers every request needs.
 
 | Module | Endpoints | Source |
 | --- | --- | --- |
@@ -46,6 +46,7 @@
 | [Retail](retail.md) | 3 | `backend/app/api/v1/routes/retail.py` |
 | [Retention](retention.md) | 8 | `backend/app/api/v1/routes/retention.py` |
 | [Saas Billing](saas_billing.md) | 12 | `backend/app/api/v1/routes/saas_billing.py` |
+| [Safepay](safepay.md) | 16 | `backend/app/api/v1/routes/safepay.py` |
 | [Space](space.md) | 8 | `backend/app/api/v1/routes/space.py` |
 | [Staff](staff.md) | 30 | `backend/app/api/v1/routes/staff.py` |
 | [Webhooks](webhooks.md) | 2 | `backend/app/api/v1/routes/webhooks.py` |

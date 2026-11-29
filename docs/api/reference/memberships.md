@@ -748,7 +748,7 @@ Step 6 — idempotent member payment -> activation -> logged in. _(from `members
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:791` — `pay_and_activate`
+- `backend/app/services/memberships_service.py:792` — `pay_and_activate`
 
 **Parameters**
 
@@ -827,7 +827,7 @@ Plans a member can renew on, with what each costs today.
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:963` — `renewal_options`
+- `backend/app/services/memberships_service.py:964` — `renewal_options`
 
 **Responses**
 
@@ -860,7 +860,7 @@ Card payment for the next term, on the gym's own Stripe account.
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:991` — `create_renewal_payment`
+- `backend/app/services/memberships_service.py:995` — `create_renewal_payment`
 
 **Request body** (`application/json`): [`RenewalPaymentIn`](#renewalpaymentin)
 
@@ -896,7 +896,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:1054` — `confirm_renewal_payment`
+- `backend/app/services/memberships_service.py:1059` — `confirm_renewal_payment`
 
 **Request body** (`application/json`): [`RenewalConfirmIn`](#renewalconfirmin)
 
@@ -930,7 +930,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:639` — `confirm_web_signup_payment`
+- `backend/app/services/memberships_service.py:640` — `confirm_web_signup_payment`
 
 **Request body** (`application/json`): [`WebSignupPaymentConfirm`](#websignuppaymentconfirm)
 
@@ -964,7 +964,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:698` — `recurring_billing_status`
+- `backend/app/services/memberships_service.py:699` — `recurring_billing_status`
 
 **Responses**
 
@@ -993,7 +993,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:729` — `create_recurring_setup_intent`
+- `backend/app/services/memberships_service.py:730` — `create_recurring_setup_intent`
 
 **Request body** (`application/json`): [`RecurringSetupConsent`](#recurringsetupconsent)
 
@@ -1027,7 +1027,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:754` — `confirm_recurring_setup`
+- `backend/app/services/memberships_service.py:755` — `confirm_recurring_setup`
 
 **Request body** (`application/json`): [`RecurringSetupConfirm`](#recurringsetupconfirm)
 
@@ -1062,7 +1062,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 **Calls into**
 
 - `backend/app/schemas/memberships.py:145` — `MemberOut`
-- `backend/app/services/memberships_service.py:935` — `complete_profile`
+- `backend/app/services/memberships_service.py:936` — `complete_profile`
 
 **Request body** (`application/json`): [`ProfileComplete`](#profilecomplete)
 

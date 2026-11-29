@@ -47,7 +47,10 @@ def construct_event(payload: bytes, sig_header: str | None, *, secret: str) -> d
         # Normalise to a plain dict regardless of SDK return type.
         return event if isinstance(event, dict) else json.loads(str(event))
 
-    # Stub mode: no secret configured -> trust the local payload.
+    # Stub mode: no secret configured -> trust the local payload. Never in
+    # production, where anyone could otherwise post a forged "payment succeeded".
+    if not settings.payment_stubs_allowed:
+        raise WebhookError("Stripe is not configured.")
     try:
         return json.loads(payload.decode("utf-8"))
     except (ValueError, UnicodeDecodeError) as exc:

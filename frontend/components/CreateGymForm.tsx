@@ -112,7 +112,7 @@ export function CreateGymForm({ onCancel, onCreated }: { onCancel: () => void; o
         </fieldset>
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-        <p className="text-[12px] text-muted-foreground">Confirm your details before continuing to Stripe checkout.</p>
+        <p className="text-[12px] text-muted-foreground">Confirm your details before continuing to secure checkout.</p>
         <div className="flex items-center gap-2">
           <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
           <Button type="submit" loading={loading}>Create gym and continue</Button>

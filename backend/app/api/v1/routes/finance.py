@@ -18,7 +18,7 @@ from sqlmodel import select
 
 from app.api.deps import get_client_ip, get_session, require_capability
 from app.core.permissions import Capability
-from app.core.constants import IdempotencyStatus, PaymentKind, PaymentStatus
+from app.core.constants import PLATFORM_PAYMENT_KINDS, IdempotencyStatus, PaymentKind, PaymentStatus
 from app.core.security import now_utc
 from app.core.tenancy import TenantContext
 from app.integrations.stripe_connect import connect_stripe
@@ -351,6 +351,7 @@ async def export_payments(
     paid_date = func.coalesce(Payment.paid_at, Payment.created_at)
     statement = select(Payment).where(
         Payment.organization_id == ctx.org_id, paid_date >= start, paid_date < end,
+        Payment.kind.not_in(PLATFORM_PAYMENT_KINDS),
     ).order_by(paid_date, Payment.id).execution_options(yield_per=500)
     await record_audit(
         session, action="finance.payments_exported", organization_id=ctx.org_id,
@@ -394,6 +395,7 @@ async def export_refunds(
     ).where(
         PaymentRefund.organization_id == ctx.org_id,
         Payment.organization_id == ctx.org_id,
+        Payment.kind.not_in(PLATFORM_PAYMENT_KINDS),
         PaymentRefund.occurred_at >= start,
         PaymentRefund.occurred_at < end,
     ).order_by(PaymentRefund.occurred_at, PaymentRefund.id).execution_options(yield_per=500)
@@ -427,7 +429,7 @@ async def payment_evidence(
     session: AsyncSession = Depends(get_session),
 ):
     payment = await session.get(Payment, payment_id)
-    if payment is None or payment.organization_id != ctx.org_id:
+    if payment is None or payment.organization_id != ctx.org_id or payment.kind in PLATFORM_PAYMENT_KINDS:
         raise HTTPException(status_code=404, detail="Payment not found.")
     member = await session.get(OrganizationMember, payment.member_id) if payment.member_id else None
     if member and member.organization_id != ctx.org_id:
