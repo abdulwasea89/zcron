@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { userMessage, safeDetail } from "@/lib/errors";

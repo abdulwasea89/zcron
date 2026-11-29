@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { Check, Clock, MapPin } from "lucide-react";
 import { StepDialog } from "@/components/StepDialog";
 import { Alert, Input, Select } from "@/components/ui";

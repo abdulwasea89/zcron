@@ -5,7 +5,7 @@
 // invites, which go to a different endpoint and do not need an org code.
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, Button, Input } from "@/components/ui";
 import { safeDetail } from "@/lib/errors";

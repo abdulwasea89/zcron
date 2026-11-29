@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Building2, Mail, UserPlus, Users } from "lucide-react";
 import { AuthShell } from "@/components/AuthShell";

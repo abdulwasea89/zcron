@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { ShieldCheck, KeyRound, CreditCard, History } from "lucide-react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { BRAND } from "@/lib/site";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hostRedirect } from "./hosts.ts";
+import { addressFor, hostRedirect } from "./hosts.ts";
 
 const APP = "app.zcron.online";
 
@@ -19,7 +19,7 @@ test("the public website stays where it is", () => {
 });
 
 test("the app address never redirects its own pages, so there is no loop", () => {
-  for (const path of ["/login", "/app", "/join/GYM-1", "/pricing"]) assert.equal(hostRedirect(APP, path, APP), null);
+  for (const path of ["/login", "/app", "/join/GYM-1"]) assert.equal(hostRedirect(APP, path, APP), null);
   assert.deepEqual(hostRedirect(APP, "/", APP), { host: APP, path: "/app" });
 });
 
@@ -27,4 +27,20 @@ test("nothing happens locally, on previews, or without the setting", () => {
   assert.equal(hostRedirect("localhost:3000", "/login", APP), null);
   assert.equal(hostRedirect("acron-web.vercel.app", "/login", APP), null);
   assert.equal(hostRedirect("www.zcron.online", "/login", undefined), null);
+});
+
+test("website pages opened on the app address go back to the main domain", () => {
+  assert.deepEqual(hostRedirect(APP, "/pricing", APP), { host: "zcron.online", path: "/pricing" });
+  assert.equal(hostRedirect("zcron.online", "/pricing", APP), null);
+});
+
+test("links show the address they really lead to", () => {
+  const link = (href) => addressFor(href, "https://zcron.online", "https://app.zcron.online");
+  assert.equal(link("/login"), "https://app.zcron.online/login");
+  assert.equal(link("/register?plan=pro"), "https://app.zcron.online/register?plan=pro");
+  assert.equal(link("/"), "https://zcron.online/");
+  assert.equal(link("/#plans"), "https://zcron.online/#plans");
+  assert.equal(link("/terms"), "https://zcron.online/terms");
+  for (const href of ["#top", "https://example.com", "//example.com", "mailto:a@b.com", "/api/download/x"]) assert.equal(link(href), href);
+  assert.equal(addressFor("/login", undefined, undefined), "/login");
 });

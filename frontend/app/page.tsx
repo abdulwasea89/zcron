@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import type { ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { FrontDesk } from "@/components/home/FrontDesk";
