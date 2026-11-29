@@ -8,6 +8,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
 ### Fixed
 - App pages no longer show "Something went wrong" when opened or reloaded
   directly, such as when returning from the payment page.
@@ -88,6 +90,7 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
   build-time tooling only.
 - The web app no longer sends an `X-Powered-By` header.
 
-[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/abdulwasea89/zcron/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/abdulwasea89/zcron/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/abdulwasea89/zcron/releases/tag/v0.1.0

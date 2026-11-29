@@ -7,14 +7,14 @@ and time of each commit. The times use the author's local offset, shown with eac
 
 ## At a glance
 
-- **448 commits** across **71 working days**, from **2026-06-07 00:59 +0500** to **2026-11-29 16:23 +0500**.
+- **450 commits** across **71 working days**, from **2026-06-07 00:59 +0500** to **2026-11-29 17:03 +0500**.
 - 8 merge commits are left out because they carry no change of their own.
-- Total change: **+293,448 / -62,966** lines.
-- Commits touching each area: Backend 246, Web 256, Mobile 59, Docs 107, Shared 16, Requirements 8.
+- Total change: **+293,480 / -62,975** lines.
+- Commits touching each area: Backend 247, Web 257, Mobile 59, Docs 108, Shared 16, Requirements 8.
 
 | Month | Commits | Days active | Areas touched |
 | --- | ---: | ---: | --- |
-| 2026-11 | 36 | 12 | Web 25, Backend 24, Docs 17, Mobile 13, Repo 11 |
+| 2026-11 | 38 | 12 | Web 26, Backend 25, Docs 18, Repo 13, Mobile 13 |
 | 2026-10 | 227 | 25 | Backend 162, Web 158, Docs 43, Repo 30, Mobile 7 |
 | 2026-09 | 37 | 8 | Web 24, Backend 16, Docs 7, Mobile 5, Repo 1 |
 | 2026-08 | 37 | 13 | Mobile 26, Backend 10, Repo 6, Web 5, Docs 2 |
@@ -27,6 +27,11 @@ and time of each commit. The times use the author's local offset, shown with eac
 
 #### 2026-11-29
 
+- **17:03 +0500** `05f5d4c` Fix app pages crashing on direct load and after payment (#30)  
+  _Backend, Web, Repo · 5 files · +20/-4_
+  > Removes the Trusted Types rule that blocked code chunks on app pages, and accepts a payment return address with an appended query.
+- **16:24 +0500** `ed98f76` chore(release): v0.1.1  
+  _Docs, Repo · 2 files · +12/-5_
 - **16:23 +0500** `f090d30` Link the website and the app to their own addresses (#29)  
   _Web, Docs, Repo · 30 files · +86/-30_
 - **16:06 +0500** `4896b88` chore(release): v0.1.0  
