@@ -113,7 +113,8 @@ class CheckoutSessionOut(BaseModel):
 
 
 class CheckoutConfirmIn(BaseModel):
-    session_id: str = Field(min_length=8, max_length=255)
+    # Longer than any ID: a provider may append its own query to the return address.
+    session_id: str = Field(min_length=8, max_length=2048)
 
 
 class OrganizationOut(BaseModel):

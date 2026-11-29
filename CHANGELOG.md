@@ -8,6 +8,10 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+### Fixed
+- App pages no longer show "Something went wrong" when opened or reloaded
+  directly, such as when returning from the payment page.
+
 ## [0.1.1] - 2026-11-29
 
 ### Fixed

@@ -113,8 +113,8 @@ export async function proxy(req: NextRequest) {
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
-    "require-trusted-types-for 'script'",
-    "trusted-types nextjs nextjs#bundler",
+    // No "require-trusted-types-for": the bundler assigns script URLs directly,
+    // so enforcing it crashes every page that loads a code chunk.
   ].join("; ");
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("cookie", req.cookies.toString());
