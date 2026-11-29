@@ -7,14 +7,14 @@ and time of each commit. The times use the author's local offset, shown with eac
 
 ## At a glance
 
-- **446 commits** across **71 working days**, from **2026-06-07 00:59 +0500** to **2026-11-29 16:06 +0500**.
+- **448 commits** across **71 working days**, from **2026-06-07 00:59 +0500** to **2026-11-29 16:23 +0500**.
 - 8 merge commits are left out because they carry no change of their own.
-- Total change: **+293,266 / -62,873** lines.
-- Commits touching each area: Backend 246, Web 255, Mobile 59, Docs 105, Shared 16, Requirements 8.
+- Total change: **+293,448 / -62,966** lines.
+- Commits touching each area: Backend 246, Web 256, Mobile 59, Docs 107, Shared 16, Requirements 8.
 
 | Month | Commits | Days active | Areas touched |
 | --- | ---: | ---: | --- |
-| 2026-11 | 34 | 12 | Backend 24, Web 24, Docs 15, Mobile 13, Repo 9 |
+| 2026-11 | 36 | 12 | Web 25, Backend 24, Docs 17, Mobile 13, Repo 11 |
 | 2026-10 | 227 | 25 | Backend 162, Web 158, Docs 43, Repo 30, Mobile 7 |
 | 2026-09 | 37 | 8 | Web 24, Backend 16, Docs 7, Mobile 5, Repo 1 |
 | 2026-08 | 37 | 13 | Mobile 26, Backend 10, Repo 6, Web 5, Docs 2 |
@@ -27,6 +27,10 @@ and time of each commit. The times use the author's local offset, shown with eac
 
 #### 2026-11-29
 
+- **16:23 +0500** `f090d30` Link the website and the app to their own addresses (#29)  
+  _Web, Docs, Repo · 30 files · +86/-30_
+- **16:06 +0500** `4896b88` chore(release): v0.1.0  
+  _Docs, Repo · 2 files · +96/-63_
 - **16:06 +0500** `afa5bad` Add Safepay payments, new emails and zcron.online domains (#28)  
   _Backend, Web, Mobile, Docs, Repo · 89 files · +4,392/-316_
   > Safepay payments for gyms and workspaces, minimal transactional emails, a one-command database reset and settings upload, and sign-in on app.zcron.online.

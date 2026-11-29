@@ -8,6 +8,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
 ### Fixed
 - The home page is `zcron.online`, and links between the website and the app go
   straight to the right address.
@@ -82,5 +84,6 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
   build-time tooling only.
 - The web app no longer sends an `X-Powered-By` header.
 
-[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/abdulwasea89/zcron/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/abdulwasea89/zcron/releases/tag/v0.1.0
