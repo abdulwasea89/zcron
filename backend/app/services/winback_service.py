@@ -123,7 +123,7 @@ async def run_campaign(
     lapsed = await lapsed_members(session, org_id=org_id, limit=limit)
     now = now_utc()
     cutoff = now - timedelta(days=cooldown_days)
-    offer = offer_text or f"We'd love to have you back at {org.name}. Rejoin this week and your next session is on us."
+    offer = offer_text or f"Hi, we miss you at {org.name}. Rejoin this week and your next session is on us."
 
     attempts = await _latest_attempts(
         session, org_id=org_id, member_ids=[e["member_id"] for e in lapsed]

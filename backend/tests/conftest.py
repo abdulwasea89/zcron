@@ -6,6 +6,13 @@ app's ``get_session`` dependency is overridden to use the test engine.
 
 from __future__ import annotations
 
+import os
+
+# Tests must never reach a real database, Redis or mail provider, whatever
+# backend/.env says. Set before the app is imported, so this wins over .env.
+os.environ.update(APP_ENV="development", USE_CLOUD_DB="no", REDIS_URL="redis://localhost:6379/0",
+                  RESEND_API_KEY="", SMTP_HOST="", EMAIL_FROM="no-reply@example.com")
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient

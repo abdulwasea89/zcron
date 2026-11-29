@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.config import settings
 from app.core.constants import AdvanceStatus, PayoutMethod, PayrollStatus, Role
 from app.core.payroll_encryption import decrypt_bank_details, encrypt_bank_details
@@ -175,10 +176,9 @@ async def finalize(session: AsyncSession, *, org_id: str, run_id: str, actor_id:
                 session.add(advance)
         if user is not None:
             # Pay figures stay out of email; staff sign in to read and download the stub.
-            await send_email(
-                user.email, f"Your pay stub from {org.name if org else 'your gym'} is ready",
-                f"Your pay stub for {run.period_start} to {run.period_end} is ready.\n\n"
-                f"Sign in to view and download it:\n{my_pay}")
+            message = emails.pay_stub_ready(gym=org.name if org else "your gym", link=my_pay,
+                                            period=f"{run.period_start} to {run.period_end}")
+            await send_email(user.email, message.subject, message.text, html_body=message.html)
 
     run.status = PayrollStatus.FINALIZED
     run.finalized_at = now_utc()

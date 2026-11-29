@@ -27,6 +27,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import (
     ConnectStatus,
     MemberStatus,
@@ -401,8 +402,8 @@ async def _connect_payment_failed(session: AsyncSession, obj: dict, account_id: 
         member = await session.get(OrganizationMember, payment.member_id)
         user = await session.get(User, member.user_id) if member else None
         if user is not None:
-            await send_email(user.email, "Payment failed",
-                             "Your membership payment failed. Please retry to keep your access.")
+            message = emails.membership_payment_failed(org.name)
+            await send_email(user.email, message.subject, message.text, html_body=message.html)
     await record_audit(session, action="payment.webhook_failed", organization_id=payment.organization_id,
                        entity_type="payment", entity_id=payment.id)
     return {"handled": "payment_intent.payment_failed", "payment_id": payment.id}

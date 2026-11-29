@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.emails import templates as emails
 from app.core.constants import BookingStatus, NotificationKind, Role
 from app.core.security import now_utc
 from app.models.class_session import ClassBooking, ClassSession
@@ -56,7 +57,10 @@ async def run_member_class_reminders(session: AsyncSession, *, org_id: str) -> d
             category=NotificationKind.SYSTEM, title="Your class starts soon", body=body,
             data={"class_session_id": class_session.id, "booking_id": booking.id},
         )
-        booking.reminder_email_accepted = await send_email_safe(user.email, "Your class starts soon", body)
+        message = emails.class_reminder(gym=org.name, class_name=class_session.title,
+                                        starts=f"{starts.astimezone(zone):%b %d at %H:%M %Z}")
+        booking.reminder_email_accepted = await send_email_safe(
+            user.email, message.subject, message.text, html_body=message.html)
         booking.reminder_created_at = now
         session.add(booking)
         accepted += int(booking.reminder_email_accepted)

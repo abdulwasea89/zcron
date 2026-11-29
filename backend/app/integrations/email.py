@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 import resend
 
 from app.core.config import settings
+from app.emails.layout import from_text
 
 logger = logging.getLogger("email")
 
@@ -45,41 +46,6 @@ outbox: deque[SentEmail] = deque(maxlen=100)
 
 def _send_sync(params: resend.Emails.SendParams) -> dict:
     return resend.Emails.send(params)
-
-
-def _html_from_text(body: str) -> str:
-    """Render a plain-text body as a minimal, injection-safe HTML alternative.
-
-    Everything is escaped, so an org name like ``Bell & Co`` can never break the
-    markup. A paragraph that is a single space-free token is treated as a code the
-    recipient has to type back and gets a monospace chip.
-    """
-
-    from html import escape
-
-    paragraphs: list[str] = []
-    for block in body.strip().split("\n\n"):
-        block = block.strip()
-        if not block:
-            continue
-        if len(block) <= 64 and " " not in block and "\n" not in block:
-            paragraphs.append(
-                f'<p style="margin:20px 0"><code style="background:#f1f5f9;'
-                f'border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;'
-                f'font-family:ui-monospace,Menlo,Consolas,monospace;'
-                f'font-size:15px;letter-spacing:.04em;display:inline-block">'
-                f"{escape(block)}</code></p>"
-            )
-            continue
-        lines = "<br>".join(escape(line) for line in block.splitlines())
-        paragraphs.append(f'<p style="margin:0 0 14px;line-height:1.6">{lines}</p>')
-
-    return (
-        '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,'
-        'sans-serif;font-size:15px;color:#0f172a;max-width:560px">'
-        + "".join(paragraphs)
-        + "</div>"
-    )
 
 
 def _send_smtp_sync(to: str, subject: str, body: str, smtp_config: dict | None = None,
@@ -114,7 +80,7 @@ def _send_smtp_sync(to: str, subject: str, body: str, smtp_config: dict | None =
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2])
     msg.set_content(body)
-    msg.add_alternative(html_body or _html_from_text(body), subtype="html")
+    msg.add_alternative(html_body or from_text(subject, body), subtype="html")
     if pdf_attachment:
         filename, content = pdf_attachment
         msg.add_attachment(content, maintype="application", subtype="pdf", filename=filename)
@@ -173,7 +139,8 @@ async def send_email_tracked(
                 "from": settings.email_from,
                 "to": [to],
                 "subject": subject,
-                "html": html_body or _html_from_text(body),
+                "html": html_body or from_text(subject, body),
+                "text": body,
             }
             if pdf_attachment:
                 filename, content = pdf_attachment

@@ -15,6 +15,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import (
     TIER_MEMBER_CAP,
     MemberStatus,
@@ -204,9 +205,8 @@ async def _expire_manual_period(session: AsyncSession, *, org: Organization) -> 
         if reminded:
             return None
         if owner is not None:
-            await send_email(owner.email, f"Renew your subscription — {org.name}",
-                             f"Your paid month for {org.name} ends on {end:%d %b %Y}.\n"
-                             "Pay the next month under Billing to keep full access.")
+            message = emails.subscription_renewal_due(gym=org.name, ends_on=f"{end:%d %b %Y}")
+            await send_email(owner.email, message.subject, message.text, html_body=message.html)
         await record_audit(session, action="saas.renewal_reminder", organization_id=org.id,
                            entity_type="organization", entity_id=org.id)
         return "reminded"
@@ -216,9 +216,8 @@ async def _expire_manual_period(session: AsyncSession, *, org: Organization) -> 
     org.saas_state_changed_at = now
     session.add(org)
     if owner is not None:
-        await send_email(owner.email, f"Subscription payment due — {org.name}",
-                         f"The paid month for {org.name} has ended. Pay under Billing by "
-                         f"{org.saas_grace_until:%d %b %Y}, or the account becomes read-only.")
+        message = emails.subscription_overdue(gym=org.name, pay_by=f"{org.saas_grace_until:%d %b %Y}")
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
     await record_audit(session, action="saas.period_ended", organization_id=org.id,
                        entity_type="organization", entity_id=org.id)
     return "past_due"
@@ -235,24 +234,16 @@ async def _notify_owner(
         return
     days_left = max(0, GRACE_DAYS - (org.saas_retry_count or 0))
     if kind == "first_failure":
-        await send_email(
-            owner.email, f"SaaS Payment Failed — {org.name}",
-            f"Your subscription payment for {org.name} failed.\n"
-            f"Update your card in Settings → Billing; you have {GRACE_DAYS} days before "
-            f"the account becomes read-only.\n"
-            f"Grace period ends: {org.saas_grace_until}.",
-        )
+        message = emails.subscription_charge_failed(gym=org.name, days_left=GRACE_DAYS)
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
         await send_push(
             None, "Payment failed",
             f"Update billing — {GRACE_DAYS} days of access left.",
         )
     else:
         n = org.saas_retry_count
-        await send_email(
-            owner.email, f"SaaS Payment Retry #{n} Failed — {org.name}",
-            f"Stripe retry #{n} failed. You have approximately {days_left} days "
-            f"until read-only mode. Update your card in Settings → Billing.",
-        )
+        message = emails.subscription_charge_failed(gym=org.name, days_left=days_left, retry=n)
+        await send_email(owner.email, message.subject, message.text, html_body=message.html)
         await send_push(
             None, f"Retry #{n} failed",
             f"Update billing — {days_left} days left.",

@@ -29,6 +29,15 @@ export default function MagicLinkPage() {
     emailRef.current?.focus();
   }, [step]);
 
+  // The emailed button carries the details after "#", which never reaches a server.
+  useEffect(() => {
+    const link = new URLSearchParams(window.location.hash.slice(1));
+    const [linkOrg, linkEmail, linkToken] = [link.get("org"), link.get("email"), link.get("token")];
+    if (!linkOrg || !linkEmail || !linkToken) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    queueMicrotask(() => { setOrgCode(linkOrg); setEmail(linkEmail); setToken(linkToken); setStep("verify"); });
+  }, []);
+
   async function requestLink(e: React.FormEvent) {
     e.preventDefault();
     setError("");

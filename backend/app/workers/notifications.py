@@ -171,7 +171,8 @@ async def send_pre_expiry_reminders(session: AsyncSession, *, org_id: str) -> in
         await _record_reminder(session, sub, stage)
         date_label = sub.current_period_end.strftime("%b %d, %Y").replace(" 0", " ")
         title = "Membership renewal coming up"
-        body = f"Your membership ends in {days_left} day(s) ({date_label}). Contact your gym to renew."
+        body = (f"Your membership ends in {days_left} day(s), on {date_label}.\n\n"
+                "Renew in the app or at the front desk to keep training without a break.")
         await notify_member(session, member_id=sub.member_id, title=title, body=body)
         member = await session.get(OrganizationMember, sub.member_id)
         if member is None:

@@ -68,7 +68,7 @@ DEFAULT_RUNGS: tuple[DefaultRung, ...] = (
         member_action="Send a friendly 'we miss you' nudge",
         staff_action=None,
         email_subject="We miss you at the gym",
-        email_body="We haven't seen you in a few days. Even a short session keeps the habit alive — see you soon?",
+        email_body="It's been a few days. Even a short session helps. See you soon?",
     ),
     DefaultRung(
         day=10,
@@ -77,7 +77,7 @@ DEFAULT_RUNGS: tuple[DefaultRung, ...] = (
         member_action="Send a check-in nudge",
         staff_action="Call the member and ask what would help",
         email_subject="Everything okay?",
-        email_body="It's been over a week. If something's getting in the way, reply — we'll help you find a routine that fits.",
+        email_body="It's been over a week. Is everything okay? Reply if we can help.",
     ),
     DefaultRung(
         day=14,
@@ -86,7 +86,7 @@ DEFAULT_RUNGS: tuple[DefaultRung, ...] = (
         member_action="Send a comeback offer",
         staff_action="Manager: offer a free comeback session",
         email_subject="A session on us",
-        email_body="Two weeks is a long break. Come back this week and we'll set you up with a complimentary session.",
+        email_body="Come back this week and get a free session.",
     ),
     DefaultRung(
         day=21,
@@ -95,7 +95,7 @@ DEFAULT_RUNGS: tuple[DefaultRung, ...] = (
         member_action="Send a final win-back message",
         staff_action="Owner: final save attempt before win-back",
         email_subject="We'd love to have you back",
-        email_body="It's been three weeks. Tell us what went wrong so we can make it right — or pause rather than quit.",
+        email_body="It's been three weeks. Tell us what's wrong, or pause instead of leaving.",
     ),
 )
 

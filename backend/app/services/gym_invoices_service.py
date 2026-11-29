@@ -8,6 +8,7 @@ from sqlalchemy import case, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import PaymentKind, PaymentMethod, PaymentStatus, Role
 from app.core.security import now_utc
 from app.integrations.email import send_email_safe
@@ -151,11 +152,11 @@ async def send_invoice(session: AsyncSession, *, org_id: str, invoice_id: str,
     if not member or not user or not org:
         raise HTTPException(status_code=404, detail="Invoice recipient not found.")
     invoice.status = "sent"
-    invoice.email_accepted = await send_email_safe(
-        user.email, f"Invoice {invoice.invoice_number} from {org.name}",
-        f"{invoice.description}: {invoice.total:.2f} {invoice.currency} due {invoice.due_date.isoformat()}. "
-        "Please contact the gym to arrange payment.",
+    message = emails.invoice(
+        gym=org.name, number=invoice.invoice_number, billed_to=user.full_name, description=invoice.description,
+        amount=f"{invoice.total:,.2f} {invoice.currency}", due=invoice.due_date.isoformat(),
     )
+    invoice.email_accepted = await send_email_safe(user.email, message.subject, message.text, html_body=message.html)
     session.add(invoice)
     await record_audit(session, action="gym_invoice.sent", organization_id=org_id,
                        actor_user_id=actor_id, entity_type="gym_invoice", entity_id=invoice.id,

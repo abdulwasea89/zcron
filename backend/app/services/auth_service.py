@@ -23,6 +23,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.config import settings
 from app.core.constants import ADMIN_ROLES, MemberStatus, Role, VerificationPurpose
 from app.core.security import (
@@ -109,7 +110,8 @@ async def register_owner_start(session: AsyncSession, data: OwnerRegisterStart) 
     code = await verif.issue_code(
         session, email=user.email, purpose=VerificationPurpose.EMAIL_VERIFY, user_id=user.id
     )
-    await send_email(user.email, "Verify your email", f"Your verification code is {code}")
+    message = emails.verification_code(code)
+    await send_email(user.email, message.subject, message.text, html_body=message.html)
     await record_audit(session, action="owner.register_start", actor_user_id=user.id,
                        entity_type="user", entity_id=user.id)
     return user
@@ -152,7 +154,8 @@ async def resend_email_code(session: AsyncSession, email: str) -> None:
         )
     except verif.VerificationError as exc:
         raise HTTPException(status_code=429, detail=str(exc))
-    await send_email_safe(email, "Verify your email", f"Your verification code is {code}")
+    message = emails.verification_code(code)
+    await send_email_safe(email, message.subject, message.text, html_body=message.html)
 
 
 # ----------------------------------------------------------------- lockout
@@ -165,8 +168,8 @@ async def _register_failure(session: AsyncSession, user: User) -> None:
     if user.failed_login_count >= settings.max_login_attempts:
         user.locked_until = now_utc() + timedelta(minutes=settings.login_lockout_minutes)
         user.failed_login_count = 0
-        await send_email_safe(user.email, "Account locked",
-                              "Your account was locked after too many failed login attempts.")
+        message = emails.account_locked(user.full_name)
+        await send_email_safe(user.email, message.subject, message.text, html_body=message.html)
     session.add(user)
 
 
@@ -533,11 +536,8 @@ async def request_magic_link(
         )
     except verif.VerificationError:
         return  # rate-limited — stay silent
-    await send_email_safe(
-        user.email, "Your sign-in link",
-        f"Tap to sign in to {org.name}. Single-use, expires in "
-        f"{settings.magic_link_expire_minutes} minutes. Token: {token}",
-    )
+    message = emails.sign_in_link(gym=org.name, org_code=org.org_code, email=user.email, token=token)
+    await send_email_safe(user.email, message.subject, message.text, html_body=message.html)
 
 
 async def verify_magic_link(
@@ -614,7 +614,8 @@ async def request_password_reset(session: AsyncSession, email: str) -> None:
         session, email=email, purpose=VerificationPurpose.PASSWORD_RESET, user_id=user.id,
         expire_minutes=settings.password_reset_expire_minutes,
     )
-    await send_email_safe(email, "Reset your password", f"Use this token to reset: {token}")
+    message = emails.password_reset(email, token)
+    await send_email_safe(email, message.subject, message.text, html_body=message.html)
 
 
 async def confirm_password_reset(
@@ -723,23 +724,17 @@ async def recover_org_codes(session: AsyncSession, email: str) -> None:
     if not memberships:
         return
 
-    lines = []
+    gyms = []
     for m in memberships:
         o = await session.get(Organization, m.organization_id)
         if o:
-            lines.append(f"  {o.name}  →  {o.org_code}")
+            gyms.append((o.name, o.org_code))
 
-    if not lines:
+    if not gyms:
         return
 
-    body = (
-        "Here are your gyms on Acron:\n\n"
-        + "\n".join(lines)
-        + "\n\n"
-        + "Use any code on the login page to go straight to that gym.\n"
-        + "Or just leave the code blank — we'll take you to your last gym."
-    )
-    await send_email_safe(email, "Your gym codes", body)
+    message = emails.gym_codes(gyms)
+    await send_email_safe(email, message.subject, message.text, html_body=message.html)
 
 
 # --------------------------------------------------------- multi-org switching

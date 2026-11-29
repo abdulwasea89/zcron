@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import MemberStatus, ReceiptStatus
 from app.core.security import now_utc
 from app.integrations.email import send_email_safe as send_email
@@ -143,14 +144,16 @@ async def review(
         )
         receipt.status = ReceiptStatus.APPROVED
         await _notify(session, receipt, "Receipt approved", "Your payment receipt was approved; "
-                      "your membership is active.")
+                      "your membership is active.", emails.receipt_approved)
     elif action == "reject":
         receipt.status = ReceiptStatus.REJECTED
         await _notify(session, receipt, "Receipt rejected",
-                      f"Your payment receipt was rejected. Reason: {reason or 'not specified'}.")
+                      f"Your payment receipt was rejected. Reason: {reason or 'not specified'}.",
+                      lambda gym: emails.receipt_rejected(gym, reason))
     elif action == "request_info":
         await _notify(session, receipt, "More info needed",
-                      f"We need more information about your receipt. {reason or ''}".strip())
+                      f"We need more information about your receipt. {reason or ''}".strip(),
+                      lambda gym: emails.receipt_more_info(gym, reason))
     else:
         raise HTTPException(status_code=422, detail="Invalid action.")
 
@@ -204,7 +207,8 @@ async def reverse_auto_approval(
             session.add(payment)
 
     await _notify(session, receipt, "Membership reversed",
-                  "A previously approved receipt was reversed on audit. Please resolve payment.")
+                  "A previously approved receipt was reversed on audit. Please resolve payment.",
+                  emails.receipt_reversed)
     from app.services.audit_service import record_audit
 
     await record_audit(session, action="receipt.reversed", organization_id=org_id,
@@ -213,13 +217,16 @@ async def reverse_auto_approval(
     return receipt
 
 
-async def _notify(session: AsyncSession, receipt: ReceiptUpload, subject: str, body: str) -> None:
+async def _notify(session: AsyncSession, receipt: ReceiptUpload, subject: str, body: str, email) -> None:
+    """``subject``/``body`` are the in-app notice; ``email(gym_name)`` builds the email."""
     member = await session.get(OrganizationMember, receipt.member_id)
     if member is None:
         return
     user = await session.get(User, member.user_id)
     if user is not None:
-        await send_email(user.email, subject, body)
+        gym = await session.get(Organization, receipt.organization_id)
+        message = email(gym.name if gym else "your gym")
+        await send_email(user.email, message.subject, message.text, html_body=message.html)
     # In-app alert mirrors the email (Sections 10.4/10.7).
     from app.core.constants import NotificationKind
     from app.services.notifications_service import create_notification

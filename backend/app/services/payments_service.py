@@ -18,6 +18,7 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.constants import PLATFORM_PAYMENT_KINDS, PaymentKind, PaymentMethod, PaymentStatus
 from app.core.security import now_utc
 from app.integrations.email import send_email_safe as send_email
@@ -186,8 +187,9 @@ async def refund(
         member = await session.get(OrganizationMember, payment.member_id)
         user = await session.get(User, member.user_id) if member else None
         if user is not None:
-            await send_email(user.email, "Refund processed",
-                             f"A refund of {payment.currency} {refund_amount:.2f} was processed.")
+            gym = await session.get(Organization, org_id)
+            message = emails.refund_processed(gym=gym.name, amount=f"{payment.currency} {refund_amount:,.2f}")
+            await send_email(user.email, message.subject, message.text, html_body=message.html)
 
     await idempotency_service.complete(session, claim.record, code=200,
                                        body=f'{{"refunded_amount": {payment.refunded_amount}}}')

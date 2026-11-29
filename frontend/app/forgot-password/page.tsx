@@ -21,6 +21,13 @@ export default function ForgotPasswordPage() {
 
   useEffect(() => {
     emailRef.current?.focus();
+    // The emailed button carries the details after "#", which never reaches a server.
+    const link = new URLSearchParams(window.location.hash.slice(1));
+    const linkEmail = link.get("email");
+    const linkToken = link.get("token");
+    if (!linkEmail || !linkToken) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    queueMicrotask(() => { setEmail(linkEmail); setToken(linkToken); setStep("reset"); });
   }, []);
 
   async function sendReset(e: React.FormEvent) {
@@ -110,7 +117,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={confirmReset} className="space-y-5">
             <div className="rounded-xl bg-info-bg px-4 py-3.5 text-sm leading-relaxed text-info">
-              A reset token was sent to {email}. It expires in 15 minutes.
+              A reset token was sent to {email}. It expires after a short time and works once.
             </div>
 
             <Input

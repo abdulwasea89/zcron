@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.emails import templates as emails
 from app.core.config import settings
 from app.core.constants import (
     ConnectStatus,
@@ -223,7 +224,8 @@ async def request_email_verification(
     code = await verif.issue_code(
         session, email=email, purpose=VerificationPurpose.EMAIL_VERIFY, organization_id=org.id
     )
-    await send_email(email, "Verify your email", f"Your verification code is {code}")
+    message = emails.verification_code(code, gym=org.name)
+    await send_email(email, message.subject, message.text, html_body=message.html)
 
 
 async def verify_signup_email(
@@ -534,7 +536,8 @@ async def finalize_web_signup_payment(session: AsyncSession, payment: Payment) -
                        actor_user_id=user.id, entity_type="member", entity_id=member.id,
                        metadata={"plan_id": plan.id, "amount": payment.amount})
     await events.membership_changed(org.id, member_id=member.id, status=MemberStatus.ACTIVE.value)
-    await send_email(user.email, "Welcome!", f"Your membership at {org.name} is active.")
+    message = emails.membership_welcome(org.name, name=user.full_name)
+    await send_email(user.email, message.subject, message.text, html_body=message.html)
     await send_push(None, "Membership active", f"Welcome to {org.name}!")
 
 
@@ -906,7 +909,8 @@ async def pay_and_activate(
                        actor_user_id=user.id, entity_type="member", entity_id=member.id,
                        metadata={"plan_id": plan.id, "amount": amount})
     await events.membership_changed(org.id, member_id=member.id, status=MemberStatus.ACTIVE.value)
-    await send_email(email, "Welcome!", f"Your membership at {org.name} is active.")
+    message = emails.membership_welcome(org.name, name=user.full_name)
+    await send_email(email, message.subject, message.text, html_body=message.html)
     await send_push(None, "Membership active", f"Welcome to {org.name}!")
 
     from app.core.constants import NotificationKind
