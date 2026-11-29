@@ -9,6 +9,10 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 ## [Unreleased]
 
 ### Added
+- Zcron runs at its own addresses: `www.zcron.online`, `app.zcron.online` and
+  `api.zcron.online`.
+- Every email has a new, minimal black and white design with short wording.
+  Password reset and sign-in emails include a button that fills in the form.
 - Online membership payments through **Safepay** (Pakistan), alongside Stripe:
   each gym owner connects their own Safepay account, members pay renewals on
   Safepay's checkout, and refunds go back through Safepay. A membership is only

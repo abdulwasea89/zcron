@@ -1,5 +1,16 @@
 # Backend deployment configuration
 
+## Live addresses
+
+| Address | Vercel project | What it serves |
+| --- | --- | --- |
+| `https://www.zcron.online` (`zcron.online` redirects here) | `acron-web` (`frontend/`) | Public website |
+| `https://app.zcron.online` | `acron-web` (`frontend/`) | Signed-in app; the address used in emails |
+| `https://api.zcron.online` | `acron` (`backend/`) | API and payment webhooks |
+
+DNS is managed in Cloudflare. Database: Neon Postgres. Redis: Upstash. Email: Resend
+(`zcron.online`). `deploy/vercel-env.sh` uploads backend settings and redeploys.
+
 There are two supported ways to run Acron in production:
 
 - **Single server with Docker Compose** (API, workers, Postgres, Redis, web app and

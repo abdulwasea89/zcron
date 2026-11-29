@@ -11,7 +11,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FILE="$ROOT/backend/example.env"
 PROJECT="acron"
 SCOPE="abdulwasea89s-projects"
-SITE="acron-theta.vercel.app"
+SITE="api.zcron.online"
 vercel() { npx --yes vercel@latest "$@" --scope "$SCOPE"; }
 
 [[ -f "$FILE" ]] || { echo "error: $FILE not found" >&2; exit 1; }
