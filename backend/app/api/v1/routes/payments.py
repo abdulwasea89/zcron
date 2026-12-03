@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -64,7 +66,7 @@ async def my_payments(
 async def list_payments(
     member_id: str | None = None,
     since: datetime | None = None,
-    limit: int | None = Query(default=None, ge=1, le=500, description="Newest N only; omit for all."),
+    limit: Annotated[int | None, Query(ge=1, le=500, description="Newest N only; omit for all.")] = None,
     ctx: TenantContext = Depends(require_capability(Capability.VIEW_REVENUE_ANALYTICS)),
     session: AsyncSession = Depends(get_session),
 ):

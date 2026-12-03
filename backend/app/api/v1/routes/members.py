@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 import hashlib
 import json
 
@@ -159,10 +160,10 @@ async def _item_with_trainers(
 async def list_directory(
     status: MemberStatus | None = None,
     role: Role | None = None,
-    q: str | None = Query(default=None, max_length=100, description="Search name, email or phone."),
-    ids: str | None = Query(default=None, max_length=4000, description="Comma-separated member ids to fetch."),
-    limit: int | None = Query(default=None, ge=1, le=200, description="Page size; omit for every member."),
-    offset: int = Query(default=0, ge=0),
+    q: Annotated[str | None, Query(max_length=100, description="Search name, email or phone.")] = None,
+    ids: Annotated[str | None, Query(max_length=4000, description="Comma-separated member ids to fetch.")] = None,
+    limit: Annotated[int | None, Query(ge=1, le=200, description="Page size; omit for every member.")] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
     ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):

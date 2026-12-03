@@ -45,7 +45,7 @@
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `process_refunds` |
-| Handler | `backend/app/api/v1/routes/members.py:62` |
+| Handler | `backend/app/api/v1/routes/members.py:63` |
 | Operation ID | `member_credit_summary_api_v1_members__member_id__credits_get` |
 
 **Calls into**
@@ -82,7 +82,7 @@
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:84` |
+| Handler | `backend/app/api/v1/routes/members.py:85` |
 | Operation ID | `membership_change_queue_api_v1_members_change_requests_get` |
 
 **Calls into**
@@ -120,7 +120,7 @@
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:104` |
+| Handler | `backend/app/api/v1/routes/members.py:105` |
 | Operation ID | `decide_membership_change_api_v1_members_change_requests__request_id__decision_post` |
 
 **Calls into**
@@ -163,7 +163,7 @@ the mobile app pages with `limit`/`offset` and searches with `q`. _(from `member
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_members` |
-| Handler | `backend/app/api/v1/routes/members.py:158` |
+| Handler | `backend/app/api/v1/routes/members.py:159` |
 | Operation ID | `list_directory_api_v1_members_get` |
 
 **Calls into**
@@ -207,7 +207,7 @@ How many members are in each status, for the directory's filter chips.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_members` |
-| Handler | `backend/app/api/v1/routes/members.py:206` |
+| Handler | `backend/app/api/v1/routes/members.py:207` |
 | Operation ID | `directory_counts_api_v1_members_counts_get` |
 
 **Calls into**
@@ -245,7 +245,7 @@ Trainers see the members assigned to them; admins see the whole roster.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_assigned_members` |
-| Handler | `backend/app/api/v1/routes/members.py:218` |
+| Handler | `backend/app/api/v1/routes/members.py:219` |
 | Operation ID | `assigned_to_me_api_v1_members_assigned_to_me_get` |
 
 **Calls into**
@@ -277,7 +277,7 @@ Trainers see the members assigned to them; admins see the whole roster.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:253` |
+| Handler | `backend/app/api/v1/routes/members.py:254` |
 | Operation ID | `approval_queue_api_v1_members_approval_queue_get` |
 
 **Calls into**
@@ -308,7 +308,7 @@ Trainers see the members assigned to them; admins see the whole roster.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:269` |
+| Handler | `backend/app/api/v1/routes/members.py:270` |
 | Operation ID | `freeze_request_queue_api_v1_members_freeze_requests_get` |
 
 **Calls into**
@@ -346,7 +346,7 @@ Trainers see the members assigned to them; admins see the whole roster.
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:287` |
+| Handler | `backend/app/api/v1/routes/members.py:288` |
 | Operation ID | `decide_freeze_request_api_v1_members_freeze_requests__request_id__decision_post` |
 
 **Calls into**
@@ -387,7 +387,7 @@ Aggregate a member's detail for the web member profile page. _(from `members_ser
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_members` |
-| Handler | `backend/app/api/v1/routes/members.py:303` |
+| Handler | `backend/app/api/v1/routes/members.py:304` |
 | Operation ID | `member_detail_api_v1_members__member_id__get` |
 
 **Calls into**
@@ -438,7 +438,7 @@ is the ``next_cursor`` from the previous page.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_private_member_profile` |
-| Handler | `backend/app/api/v1/routes/members.py:407` |
+| Handler | `backend/app/api/v1/routes/members.py:408` |
 | Operation ID | `member_activity_api_v1_members__member_id__activity_get` |
 
 **Calls into**
@@ -482,7 +482,7 @@ is the ``next_cursor`` from the previous page.
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:438` |
+| Handler | `backend/app/api/v1/routes/members.py:439` |
 | Operation ID | `add_member_note_api_v1_members__member_id__notes_post` |
 
 **Calls into**
@@ -524,7 +524,7 @@ is the ``next_cursor`` from the previous page.
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:452` |
+| Handler | `backend/app/api/v1/routes/members.py:453` |
 | Operation ID | `update_member_tags_api_v1_members__member_id__tags_put` |
 
 **Calls into**
@@ -565,7 +565,7 @@ is the ``next_cursor`` from the previous page.
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:471` |
+| Handler | `backend/app/api/v1/routes/members.py:472` |
 | Operation ID | `add_family_member_api_v1_members__member_id__family_post` |
 
 **Calls into**
@@ -611,7 +611,7 @@ is the ``next_cursor`` from the previous page.
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:495` |
+| Handler | `backend/app/api/v1/routes/members.py:496` |
 | Operation ID | `remove_family_member_api_v1_members__member_id__family__dependent_id__delete` |
 
 **Calls into**
@@ -658,7 +658,7 @@ Aggregate a member's detail for the web member profile page. _(from `members_ser
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:519` |
+| Handler | `backend/app/api/v1/routes/members.py:520` |
 | Operation ID | `update_profile_api_v1_members__member_id__profile_patch` |
 
 **Calls into**
@@ -702,7 +702,7 @@ Approve -> member proceeds to payment; reject -> notified with reason (Section 8
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:545` |
+| Handler | `backend/app/api/v1/routes/members.py:546` |
 | Operation ID | `decide_approval_api_v1_members__member_id__approval_post` |
 
 **Calls into**
@@ -742,7 +742,7 @@ Approve -> member proceeds to payment; reject -> notified with reason (Section 8
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:558` |
+| Handler | `backend/app/api/v1/routes/members.py:559` |
 | Operation ID | `change_status_api_v1_members__member_id__status_post` |
 
 **Calls into**
@@ -783,7 +783,7 @@ Approve -> member proceeds to payment; reject -> notified with reason (Section 8
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:571` |
+| Handler | `backend/app/api/v1/routes/members.py:572` |
 | Operation ID | `change_role_api_v1_members__member_id__role_patch` |
 
 **Calls into**
@@ -824,7 +824,7 @@ Approve -> member proceeds to payment; reject -> notified with reason (Section 8
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:584` |
+| Handler | `backend/app/api/v1/routes/members.py:585` |
 | Operation ID | `change_email_api_v1_members__member_id__email_patch` |
 
 **Calls into**
@@ -864,7 +864,7 @@ Approve -> member proceeds to payment; reject -> notified with reason (Section 8
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:597` |
+| Handler | `backend/app/api/v1/routes/members.py:598` |
 | Operation ID | `delete_member_api_v1_members__member_id__delete` |
 
 **Calls into**
@@ -904,7 +904,7 @@ Active trainer assignments for one member, with trainer display names. _(from `m
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `assign_trainers` |
-| Handler | `backend/app/api/v1/routes/members.py:609` |
+| Handler | `backend/app/api/v1/routes/members.py:610` |
 | Operation ID | `list_member_trainers_api_v1_members__member_id__trainers_get` |
 
 **Calls into**
@@ -944,7 +944,7 @@ Link a trainer to a member. Idempotent per (member, trainer) pair. _(from `membe
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `assign_trainers` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:626` |
+| Handler | `backend/app/api/v1/routes/members.py:627` |
 | Operation ID | `assign_trainer_api_v1_members__member_id__trainers_post` |
 
 **Calls into**
@@ -992,7 +992,7 @@ Soft-unassign: flips the active row off, keeping history. _(from `member_trainer
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `assign_trainers` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:658` |
+| Handler | `backend/app/api/v1/routes/members.py:659` |
 | Operation ID | `unassign_trainer_api_v1_members__member_id__trainers__trainer_member_id__delete` |
 
 **Calls into**
@@ -1033,7 +1033,7 @@ Create a pending member + single-use invite code tied to the email (Section 8.4)
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `invite_members` |
-| Handler | `backend/app/api/v1/routes/members.py:684` |
+| Handler | `backend/app/api/v1/routes/members.py:685` |
 | Operation ID | `invite_member_api_v1_members_invite_post` |
 
 **Calls into**
@@ -1069,7 +1069,7 @@ Re-send the invite email for a pending member (Section 8.4). _(from `members_ser
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `invite_members` |
-| Handler | `backend/app/api/v1/routes/members.py:695` |
+| Handler | `backend/app/api/v1/routes/members.py:696` |
 | Operation ID | `resend_invite_api_v1_members__member_id__resend_invite_post` |
 
 **Calls into**
@@ -1107,7 +1107,7 @@ Re-send the invite email for a pending member (Section 8.4). _(from `members_ser
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
-| Handler | `backend/app/api/v1/routes/members.py:731` |
+| Handler | `backend/app/api/v1/routes/members.py:732` |
 | Operation ID | `preview_import_api_v1_members_import_preview_post` |
 
 **Calls into**
@@ -1145,7 +1145,7 @@ Import members from a CSV or Excel sheet (Section 9.9, web-only owner action). _
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_members` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/members.py:744` |
+| Handler | `backend/app/api/v1/routes/members.py:745` |
 | Operation ID | `bulk_import_api_v1_members_import_post` |
 
 **Calls into**

@@ -22,7 +22,7 @@ A member's own payment history (self-service, member role).
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/payments.py:47` |
+| Handler | `backend/app/api/v1/routes/payments.py:49` |
 | Operation ID | `my_payments_api_v1_payments_my_get` |
 
 **Calls into**
@@ -52,7 +52,7 @@ A member's own payment history (self-service, member role).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `view_revenue_analytics` |
-| Handler | `backend/app/api/v1/routes/payments.py:63` |
+| Handler | `backend/app/api/v1/routes/payments.py:65` |
 | Operation ID | `list_payments_api_v1_payments_get` |
 
 **Calls into**
@@ -89,7 +89,7 @@ A member's own payment history (self-service, member role).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `process_refunds` |
-| Handler | `backend/app/api/v1/routes/payments.py:77` |
+| Handler | `backend/app/api/v1/routes/payments.py:79` |
 | Operation ID | `refund_payment_api_v1_payments_refund_post` |
 
 **Calls into**
@@ -135,7 +135,7 @@ Recheck a recorded card intent without guessing an unknown outcome. _(from `paym
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `process_refunds` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/payments.py:92` |
+| Handler | `backend/app/api/v1/routes/payments.py:94` |
 | Operation ID | `verify_card_payment_api_v1_payments__payment_id__verify_post` |
 
 **Calls into**
