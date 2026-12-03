@@ -8,6 +8,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 ### Added
 - Large gyms load fast in the mobile app: the member list shows 50 at a time with
   "Show more" and searches on the server, and the dashboard and revenue screens
@@ -115,7 +117,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
   build-time tooling only.
 - The web app no longer sends an `X-Powered-By` header.
 
-[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/abdulwasea89/zcron/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/abdulwasea89/zcron/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/abdulwasea89/zcron/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/abdulwasea89/zcron/releases/tag/v0.1.0
