@@ -71,7 +71,7 @@ export default function PayScreen() {
   const org = useGet<OrganizationOut>("/organizations/me");
   const statements = useGet<PayStatement[]>("/payroll/me", ["payroll.changed"]);
   const advances = useGet<Advance[]>("/payroll/advances/me", ["payroll.changed"]);
-  const currency = org.data?.currency || "USD";
+  const currency = org.data?.default_currency || org.data?.currency || "USD";
 
   const [open, setOpen] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);

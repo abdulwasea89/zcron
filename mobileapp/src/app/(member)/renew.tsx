@@ -150,7 +150,7 @@ export default function Screen_renew() {
               {plan ? `${demo ? "Simulate payment" : "Pay"} ${money(plan.total, plan.currency)}${safepay ? " with Safepay" : ""}` : "Choose a plan"}
             </Button>
             <Text type="body-xs" color="muted" className="px-1 text-center">
-              {safepay ? "You pay on Safepay's secure page, directly to your gym." : demo ? "Preview only. No charge will be made." : "Your card is entered on Stripe's secure payment sheet and paid directly to your gym."}
+              {safepay ? "You pay on Safepay's secure page inside the app, directly to your gym." : demo ? "Preview only. No charge will be made." : "Your card is entered on Stripe's secure payment sheet and paid directly to your gym."}
             </Text>
             <Button variant="ghost" onPress={() => router.push("/(member)/upload-receipt")}>
               I paid at the gym — upload a receipt

@@ -5,7 +5,7 @@
 @source "../node_modules/heroui-native/lib";
 
 /*
-  Theme: HeroUI Native, with Acron's palette layered on top (below). The hex
+  Theme: HeroUI Native, with Zcron's palette layered on top (below). The hex
   mirror for native chrome lives in `src/lib/theme.ts`; keep the two in step.
 
   Semantic tokens available as utilities:

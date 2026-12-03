@@ -33,7 +33,7 @@ from app.services.audit_service import record_audit
 
 async def list_payments(
     session: AsyncSession, *, org_id: str, member_id: str | None = None,
-    since: datetime | None = None,
+    since: datetime | None = None, limit: int | None = None,
 ) -> list[Payment]:
     stmt = select(Payment).where(
         Payment.organization_id == org_id, Payment.kind.not_in(PLATFORM_PAYMENT_KINDS),
@@ -48,7 +48,10 @@ async def list_payments(
                 Payment.paid_at.is_(None) & (Payment.created_at >= since),
             )
         )
-    return list((await session.execute(stmt.order_by(Payment.created_at.desc()))).scalars())
+    stmt = stmt.order_by(Payment.created_at.desc())
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    return list((await session.execute(stmt)).scalars())
 
 
 async def verify_card_payment(session: AsyncSession, *, org_id: str, payment_id: str, actor_id: str | None) -> dict:

@@ -30,7 +30,7 @@ Persist the upload, run the pipeline inline, return the scored receipt. _(from `
 
 **Calls into**
 
-- `backend/app/services/receipts_service.py:44` — `upload_receipt`
+- `backend/app/services/receipts_service.py:45` — `upload_receipt`
 
 **Request body** (`multipart/form-data`): [`Body_upload_receipt_api_v1_receipts_upload_post`](#body-upload-receipt-api-v1-receipts-upload-post)
 
@@ -65,8 +65,8 @@ Persist the upload, run the pipeline inline, return the scored receipt. _(from `
 **Calls into**
 
 - `backend/app/schemas/receipts.py:23` — `ReceiptReviewItem`
-- `backend/app/services/receipts_service.py:86` — `flags_of`
-- `backend/app/services/receipts_service.py:95` — `review_queue`
+- `backend/app/services/receipts_service.py:87` — `flags_of`
+- `backend/app/services/receipts_service.py:96` — `review_queue`
 
 **Responses**
 
@@ -131,7 +131,7 @@ Persist the upload, run the pipeline inline, return the scored receipt. _(from `
 
 **Calls into**
 
-- `backend/app/services/receipts_service.py:108` — `review`
+- `backend/app/services/receipts_service.py:109` — `review`
 
 **Parameters**
 
@@ -173,7 +173,7 @@ Admin reverses an auto-approval found bad on audit (Section 10.5/10.7). _(from `
 
 **Calls into**
 
-- `backend/app/services/receipts_service.py:172` — `reverse_auto_approval`
+- `backend/app/services/receipts_service.py:175` — `reverse_auto_approval`
 
 **Parameters**
 

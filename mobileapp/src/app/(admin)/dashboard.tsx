@@ -11,21 +11,11 @@ import { DashboardError } from "@/components/dashboard-states";
 import { Sparkline } from "@/components/charts";
 import { useGet } from "@/hooks/use-api";
 import { usePalette } from "@/hooks/use-palette";
-import { firstName, money, timeAgo } from "@/lib/format";
+import { compactMoney, compactNumber, firstName, money, timeAgo } from "@/lib/format";
 import { fonts, getPastel, pastelFor, space, summaryPalette as hero } from "@/lib/theme";
-import type { HeadlineMetrics, OrganizationOut, ProfileOut, SetupChecklist } from "@/types/api";
+import type { HeadlineMetrics, OrganizationOut, ProfileOut } from "@/types/api";
 
 type IconName = keyof typeof Ionicons.glyphMap;
-
-const CHECKLIST_ITEMS: { key: keyof SetupChecklist; label: string }[] = [
-  { key: "gym_registered", label: "Gym registered" },
-  { key: "saas_active", label: "SaaS plan active" },
-  { key: "stripe_connected", label: "Connect Stripe" },
-  { key: "plan_published", label: "Publish a membership plan" },
-  { key: "enrollment_configured", label: "Configure enrollment mode" },
-  { key: "staff_invited", label: "Invite staff" },
-  { key: "office_configured", label: "Set office statuses & leave" },
-];
 
 interface Visit { id: string; member_id: string; member_name: string | null; checked_in_at: string }
 interface Payment { id: string; member_id: string | null; method: string; status: string; amount: number; currency: string; paid_at: string | null; created_at: string }
@@ -60,21 +50,15 @@ export default function OwnerHome() {
   const profile = useGet<ProfileOut>("/auth/me/profile", realtime);
   const org = useGet<OrganizationOut>("/organizations/me", realtime);
   const headline = useGet<HeadlineMetrics>("/analytics/headline", realtime);
-  const checklist = useGet<SetupChecklist>("/organizations/me/checklist", realtime);
   const day = useGet<Period>(`/analytics/period?date_from=${today}&date_to=${today}&compare=previous_period`, realtime);
   const week = useGet<Period>(`/analytics/period?date_from=${weekFrom}&date_to=${today}&compare=previous_period`, realtime);
   const visits = useGet<Visit[]>("/attendance/today", ["attendance.recorded"]);
-  const payments = useGet<Payment[]>(`/payments?since=${encodeURIComponent(weekAgo)}`, ["payment.recorded"]);
-  const members = useGet<Member[]>("/members?role=member", ["membership.changed"]);
+  const payments = useGet<Payment[]>(`/payments?since=${encodeURIComponent(weekAgo)}&limit=30`, ["payment.recorded"]);
 
-  const loading = (profile.loading && !profile.data) || (headline.loading && !headline.data) || (checklist.loading && !checklist.data);
-  const error = profile.error ?? headline.error ?? checklist.error;
-  const currency = org.data?.currency || "USD";
+  const loading = (profile.loading && !profile.data) || (headline.loading && !headline.data);
+  const error = profile.error ?? headline.error;
+  const currency = org.data?.default_currency || org.data?.currency || "USD";
   const metrics = headline.data;
-  const checklistData = checklist.data;
-  const doneCount = checklistData ? CHECKLIST_ITEMS.filter((item) => checklistData[item.key]).length : 0;
-  const setupBlocking = Boolean(checklistData && !checklistData.member_signup_unblocked);
-  const setupLeft = checklistData ? CHECKLIST_ITEMS.length - doneCount : 0;
 
   const todayNet = metrics?.today_revenue ?? 0;
   const dayBlock = blockOf(day.data);
@@ -84,14 +68,17 @@ export default function OwnerHome() {
   const spark = (weekBlock?.trend ?? []).map((t) => Number(t.net) || 0);
   const weekNet = weekBlock ? Number(weekBlock.current.net) || 0 : null;
 
-  const names = useMemo(() => new Map((members.data ?? []).map((m) => [m.member_id, m.display_name || m.full_name || m.email])), [members.data]);
   const recent = (payments.data ?? [])
     .filter((x) => ["succeeded", "completed", "paid"].includes(x.status))
     .sort((a, b) => new Date(b.paid_at ?? b.created_at).getTime() - new Date(a.paid_at ?? a.created_at).getTime())
     .slice(0, 6);
+  // Names for just the payments shown, not the whole member list.
+  const nameIds = [...new Set(recent.map((x) => x.member_id).filter(Boolean))].join(",");
+  const members = useGet<Member[]>(nameIds ? `/members?role=member&ids=${nameIds}` : null, ["membership.changed"]);
+  const names = useMemo(() => new Map((members.data ?? []).map((m) => [m.member_id, m.display_name || m.full_name || m.email])), [members.data]);
   const inToday = visits.data ?? [];
 
-  const refresh = () => { profile.refetch(); org.refetch(); headline.refetch(); checklist.refetch(); day.refetch(); week.refetch(); visits.refetch(); payments.refetch(); members.refetch(); };
+  const refresh = () => { profile.refetch(); org.refetch(); headline.refetch(); day.refetch(); week.refetch(); visits.refetch(); payments.refetch(); members.refetch(); };
 
   const actions: { label: string; icon: IconName; href: Href }[] = [
     { label: "Check in", icon: "scan-outline", href: "/check-in" },
@@ -120,7 +107,6 @@ export default function OwnerHome() {
         <DashboardError message={error} onRetry={refresh} />
       ) : (
         <View>
-          {setupBlocking && checklistData ? <SetupCard left={setupLeft} done={doneCount} data={checklistData} blocking /> : null}
 
           {/* 1. Balance card */}
           <Pressable onPress={() => router.navigate("/gym-settings/revenue")} accessibilityRole="button" accessibilityLabel={`Revenue today ${money(todayNet, currency)}. Open revenue`} className="mb-6 overflow-hidden rounded-[16px] p-5 active:opacity-95" style={{ backgroundColor: hero.background, borderWidth: isDark ? 1 : 0, borderColor: hero.border }}>
@@ -132,11 +118,11 @@ export default function OwnerHome() {
             </View>
             <View className="mt-1 flex-row items-end justify-between gap-3">
               <View className="min-w-0 flex-1">
-                <Money value={money(todayNet, currency)} size="xl" color={hero.foreground} />
+                <Money value={compactMoney(todayNet, currency)} size="xl" color={hero.foreground} />
                 {delta != null ? (
                   <View className="mt-1 flex-row items-center gap-1">
                     <Ionicons name={delta >= 0 ? "arrow-up" : "arrow-down"} size={12} color={delta >= 0 ? "#83c79a" : "#f07676"} />
-                    <Text type="body-xs" weight="semibold" style={{ color: delta >= 0 ? "#83c79a" : "#f07676" }}>{money(Math.abs(delta), currency)}</Text>
+                    <Text type="body-xs" weight="semibold" style={{ color: delta >= 0 ? "#83c79a" : "#f07676" }}>{compactMoney(Math.abs(delta), currency)}</Text>
                     <Text type="body-xs" style={{ color: hero.muted }}>since yesterday</Text>
                   </View>
                 ) : null}
@@ -144,11 +130,11 @@ export default function OwnerHome() {
               {spark.length > 1 ? <Sparkline values={spark} width={96} height={40} color={hero.accent} /> : null}
             </View>
             <View className="mt-5 flex-row rounded-full" style={{ backgroundColor: hero.control }}>
-              <HeroStat value={String(metrics?.today_check_ins ?? 0)} label="Check-ins" />
+              <HeroStat value={compactNumber(metrics?.today_check_ins ?? 0)} label="Check-ins" />
               <View style={{ width: 1, marginVertical: 10, backgroundColor: hero.divider }} />
-              <HeroStat value={String(metrics?.active_members ?? 0)} label="Active" />
+              <HeroStat value={compactNumber(metrics?.active_members ?? 0)} label="Active" />
               <View style={{ width: 1, marginVertical: 10, backgroundColor: hero.divider }} />
-              <HeroStat value={weekNet != null ? money(weekNet, currency).replace(/\.00$/, "") : "—"} label="This week" />
+              <HeroStat value={weekNet != null ? compactMoney(weekNet, currency) : "—"} label="This week" />
             </View>
           </Pressable>
 
@@ -224,7 +210,6 @@ export default function OwnerHome() {
             </Card>
           </View>
 
-          {!setupBlocking && checklistData && setupLeft > 0 ? <SetupCard left={setupLeft} done={doneCount} data={checklistData} blocking={false} /> : null}
         </View>
       )}
     </AppScreen>
@@ -245,8 +230,8 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
 function HeroStat({ value, label }: { value: string; label: string }) {
   return (
     <View className="flex-1 items-center py-3">
-      <Text style={{ fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: hero.foreground }} numberOfLines={1}>{value}</Text>
-      <Text type="body-xs" style={{ color: hero.muted }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: hero.foreground }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{value}</Text>
+      <Text type="body-xs" style={{ color: hero.muted }} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
@@ -265,30 +250,3 @@ function WaitRow({ first, count, label, icon, href }: { first: boolean; count: n
   );
 }
 
-/** Setup checklist: count, a thin progress rail, the next three steps. */
-function SetupCard({ left, done, data, blocking }: { left: number; done: number; data: SetupChecklist; blocking: boolean }) {
-  const total = CHECKLIST_ITEMS.length;
-  const remaining = CHECKLIST_ITEMS.filter((item) => !data[item.key]);
-  return (
-    <Card className="mb-7">
-      <View className="p-4">
-        <View className="flex-row items-center justify-between">
-          <Text type="body-sm" weight="semibold" className="text-foreground">Finish setting up</Text>
-          <Text type="body-xs" weight="semibold" className="text-muted">{done}/{total}</Text>
-        </View>
-        <Text type="body-xs" className="mt-0.5 text-muted">{blocking ? "Members can’t sign up until these are done." : `${left} optional step${left === 1 ? "" : "s"} left.`}</Text>
-        <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: done }} className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-tertiary">
-          <View className="h-full rounded-full bg-accent" style={{ width: `${Math.round((done / total) * 100)}%` }} />
-        </View>
-        <View className="mt-3 gap-2">
-          {remaining.slice(0, 3).map((item) => (
-            <View key={item.key} className="flex-row items-center gap-2.5">
-              <View className="h-4 w-4 rounded-full border-[1.5px] border-separator" />
-              <Text type="body-xs" className="flex-1 text-foreground">{item.label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    </Card>
-  );
-}

@@ -26,7 +26,7 @@
 - `backend/app/integrations/stripe_webhook.py:29` — `construct_event`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:40` — `claim`
-- `backend/app/services/webhook_service.py:79` — `handle_platform_event`
+- `backend/app/services/webhook_service.py:80` — `handle_platform_event`
 
 **Parameters**
 
@@ -62,7 +62,7 @@
 **Calls into**
 
 - `backend/app/integrations/stripe_webhook.py:29` — `construct_event`
-- `backend/app/services/webhook_service.py:183` — `handle_connect_event`
+- `backend/app/services/webhook_service.py:184` — `handle_connect_event`
 
 **Parameters**
 

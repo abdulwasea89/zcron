@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,6 +11,8 @@ import { Text } from "@/components/ui/text";
 import { Badge } from "@/components/ui/badge";
 import { memberStatusTone } from "@/components/status-chip";
 import { useGet } from "@/hooks/use-api";
+import { api } from "@/lib/api";
+import { compactNumber } from "@/lib/format";
 import { usePalette } from "@/hooks/use-palette";
 import { elevation, fonts } from "@/lib/theme";
 
@@ -25,6 +27,8 @@ interface DirectoryItem {
   /** Plan on their latest subscription. */
   plan_name?: string | null;
 }
+
+const PAGE = 50;
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -46,26 +50,44 @@ function initials(name: string) {
  */
 export default function MembersScreen() {
   const p = usePalette();
-  const members = useGet<DirectoryItem[]>("/members?role=member", ["membership.changed"]);
   const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
+  // Search on the server, a moment after typing stops.
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 300); return () => clearTimeout(t); }, [q]);
 
-  const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return (members.data ?? [])
-      .filter((m) => filter === "all" || m.member_status === filter)
-      .filter((m) => !term || [m.full_name, m.display_name, m.email, m.phone, m.plan_name].some((v) => v?.toLowerCase().includes(term)))
-      .sort((a, b) => (a.display_name || a.full_name || a.email).localeCompare(b.display_name || b.full_name || b.email));
-  }, [members.data, q, filter]);
+  // Pages of 50 from the server: a big gym can have hundreds of thousands.
+  const base = `/members?role=member&limit=${PAGE}${filter === "all" ? "" : `&status=${filter}`}${term ? `&q=${encodeURIComponent(term)}` : ""}`;
+  const members = useGet<DirectoryItem[]>(`${base}&offset=0`, ["membership.changed"]);
+  const countsReq = useGet<Record<string, number>>("/members/counts?role=member", ["membership.changed"]);
+  const [more, setMore] = useState<DirectoryItem[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [done, setDone] = useState(false);
+  useEffect(() => { setMore([]); setDone(false); }, [base, members.data]);
+
+  const rows = useMemo(() => [...(members.data ?? []), ...more], [members.data, more]);
+  const hasMore = !done && (members.data?.length ?? 0) === PAGE;
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await api.get<DirectoryItem[]>(`${base}&offset=${rows.length}`);
+      setMore((prev) => [...prev, ...page]);
+      if (page.length < PAGE) setDone(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: members.data?.length ?? 0 };
-    for (const m of members.data ?? []) c[m.member_status] = (c[m.member_status] ?? 0) + 1;
+    const c: Record<string, number> = { ...(countsReq.data ?? {}) };
+    c.all = Object.values(countsReq.data ?? {}).reduce((a, b) => a + b, 0);
     return c;
-  }, [members.data]);
+  }, [countsReq.data]);
+  const refresh = () => { members.refetch(); countsReq.refetch(); };
 
   return (
-    <AppScreen title="Members" subtitle={members.data ? `${members.data.length} members` : undefined} showBackButton onRefresh={members.refetch}>
+    <AppScreen title="Members" subtitle={countsReq.data ? `${compactNumber(counts.all)} members` : undefined} showBackButton onRefresh={refresh}>
       <View className="mb-3 min-h-[44px] flex-row items-center gap-2 rounded-full bg-surface px-4" style={{ borderWidth: 1, borderColor: p.border }}>
         <Ionicons name="search" size={17} color={p.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder="Search name, plan, email or phone" placeholderTextColor={p.placeholder} autoCorrect={false} accessibilityLabel="Search members" maxFontSizeMultiplier={1.25} className="flex-1 text-foreground" style={{ fontFamily: fonts.regular, fontSize: 15, paddingVertical: 10 }} />
@@ -78,7 +100,7 @@ export default function MembersScreen() {
           return (
             <Pressable key={f.key} onPress={() => setFilter(f.key)} accessibilityRole="button" accessibilityState={{ selected: on }} className="min-h-[34px] flex-row items-center gap-1.5 rounded-full px-3.5" style={{ backgroundColor: on ? p.ink : p.surface, borderWidth: on ? 0 : 1, borderColor: p.border }}>
               <Text type="body-xs" weight="semibold" style={{ color: on ? p.inkForeground : p.foreground }}>{f.label}</Text>
-              <Text type="body-xs" style={{ color: on ? p.inkForeground : p.muted }}>{counts[f.key] ?? 0}</Text>
+              <Text type="body-xs" style={{ color: on ? p.inkForeground : p.muted }}>{compactNumber(counts[f.key] ?? 0)}</Text>
             </Pressable>
           );
         })}
@@ -110,6 +132,11 @@ export default function MembersScreen() {
               </Pressable>
             );
           })}
+          {hasMore ? (
+            <Pressable onPress={loadMore} disabled={loadingMore} accessibilityRole="button" className="min-h-[52px] items-center justify-center border-t border-border active:bg-surface-secondary">
+              <Text type="body-sm" weight="semibold" style={{ color: p.accent }}>{loadingMore ? "Loading…" : "Show more"}</Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
     </AppScreen>

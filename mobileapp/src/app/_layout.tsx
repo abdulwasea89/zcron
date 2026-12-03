@@ -30,6 +30,7 @@ import { BrandSplash } from "@/components/brand-splash";
 import { ThemeReveal } from "@/components/theme-reveal";
 import { AssistantOverlay } from "@/components/assistant/assistant-overlay";
 import { GymSwitcherHost } from "@/components/gym-switcher";
+import { SafepayCheckoutHost } from "@/components/safepay-checkout-host";
 import { getPalette } from "@/lib/theme";
 import type { OrgSummaryResponse, UnreadCountOut } from "@/types/api";
 
@@ -180,6 +181,7 @@ export default function RootLayout() {
               <BrandSplash />
               <AssistantOverlay />
               <GymSwitcherHost />
+              <SafepayCheckoutHost />
               <ThemeReveal />
             </BlurTargetProvider>
           </ThemeProvider>

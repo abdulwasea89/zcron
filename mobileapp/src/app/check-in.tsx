@@ -179,7 +179,7 @@ export default function CheckInScreen() {
   const onScan = ({ data }: { data: string }) => {
     if (scanLock.current) return;
     if (!data.startsWith(PASS_PREFIX)) {
-      setError("That code isn't an Acron member pass.");
+      setError("That code isn't an Zcron member pass.");
       return;
     }
     scanLock.current = true;

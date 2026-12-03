@@ -120,8 +120,8 @@ never an email from the request body.
 
 **Calls into**
 
-- `backend/app/schemas/organizations.py:140` — `RegisterGymResponse`
-- `backend/app/services/organizations_service.py:111` — `register_gym`
+- `backend/app/schemas/organizations.py:141` — `RegisterGymResponse`
+- `backend/app/services/organizations_service.py:109` — `register_gym`
 
 **Request body** (`application/json`): [`RegisterGymRequest`](#registergymrequest)
 
@@ -157,8 +157,8 @@ Existing authenticated user creates another gym.
 
 **Calls into**
 
-- `backend/app/schemas/organizations.py:140` — `RegisterGymResponse`
-- `backend/app/services/organizations_service.py:190` — `create_organization_for_user`
+- `backend/app/schemas/organizations.py:141` — `RegisterGymResponse`
+- `backend/app/services/organizations_service.py:188` — `create_organization_for_user`
 
 **Request body** (`application/json`): [`CreateOrganizationRequest`](#createorganizationrequest)
 
@@ -219,7 +219,7 @@ another industry's data — public metadata only, keyed by the org's industry.
 
 **Calls into**
 
-- `backend/app/services/organizations_service.py:280` — `org_industry_detail`
+- `backend/app/services/organizations_service.py:278` — `org_industry_detail`
 
 **Responses**
 
@@ -247,7 +247,7 @@ another industry's data — public metadata only, keyed by the org's industry.
 
 **Calls into**
 
-- `backend/app/services/organizations_service.py:285` — `build_checklist`
+- `backend/app/services/organizations_service.py:283` — `build_checklist`
 
 **Responses**
 
@@ -276,8 +276,8 @@ another industry's data — public metadata only, keyed by the org's industry.
 
 **Calls into**
 
-- `backend/app/schemas/organizations.py:168` — `ConnectOnboardingOut`
-- `backend/app/services/organizations_service.py:311` — `start_connect_onboarding`
+- `backend/app/schemas/organizations.py:169` — `ConnectOnboardingOut`
+- `backend/app/services/organizations_service.py:309` — `start_connect_onboarding`
 
 **Responses**
 
@@ -309,7 +309,7 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/organizations_service.py:321` — `mark_connect_active`
+- `backend/app/services/organizations_service.py:319` — `mark_connect_active`
 
 **Responses**
 
@@ -340,7 +340,7 @@ Dev shortcut to mark Connect active (production: Stripe webhook).
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/organizations_service.py:378` — `update_enrollment_mode`
+- `backend/app/services/organizations_service.py:376` — `update_enrollment_mode`
 
 **Request body** (`application/json`): [`EnrollmentModeUpdate`](#enrollmentmodeupdate)
 
@@ -374,7 +374,7 @@ Rename the gym (owner/manager, Section 4.4).
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/organizations_service.py:384` — `update_org_name`
+- `backend/app/services/organizations_service.py:382` — `update_org_name`
 
 **Request body** (`application/json`): [`OrgNameUpdate`](#orgnameupdate)
 
@@ -406,7 +406,7 @@ Rename the gym (owner/manager, Section 4.4).
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/organizations_service.py:393` — `update_gym_status`
+- `backend/app/services/organizations_service.py:391` — `update_gym_status`
 
 **Request body** (`application/json`): [`GymStatusUpdate`](#gymstatusupdate)
 
@@ -439,8 +439,8 @@ Rotate the org code (web-only, owner). Revokes member sessions (Section 7.5).
 
 **Calls into**
 
-- `backend/app/schemas/organizations.py:173` — `OrgCodeRotateOut`
-- `backend/app/services/organizations_service.py:331` — `rotate_org_code`
+- `backend/app/schemas/organizations.py:174` — `OrgCodeRotateOut`
+- `backend/app/services/organizations_service.py:329` — `rotate_org_code`
 
 **Responses**
 
@@ -471,8 +471,8 @@ The org's B2B invoice template (office vertical; blank for gym/academy).
 
 **Calls into**
 
-- `backend/app/schemas/organizations.py:213` — `InvoiceSettings`
-- `backend/app/services/organizations_service.py:401` — `invoice_settings`
+- `backend/app/schemas/organizations.py:214` — `InvoiceSettings`
+- `backend/app/services/organizations_service.py:399` — `invoice_settings`
 
 **Responses**
 
@@ -503,8 +503,8 @@ Persist the invoice template. Owner-only; flips the 'invoices' checklist step.
 
 **Calls into**
 
-- `backend/app/schemas/organizations.py:213` — `InvoiceSettings`
-- `backend/app/services/organizations_service.py:411` — `update_invoice_settings`
+- `backend/app/schemas/organizations.py:214` — `InvoiceSettings`
+- `backend/app/services/organizations_service.py:409` — `update_invoice_settings`
 
 **Request body** (`application/json`): [`InvoiceSettings`](#invoicesettings)
 

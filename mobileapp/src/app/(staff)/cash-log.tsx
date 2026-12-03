@@ -60,7 +60,7 @@ export default function Screen_cash_log() {
     null,
   );
 
-  const currency = org.data?.currency || "USD";
+  const currency = org.data?.default_currency || org.data?.currency || "USD";
 
   const search = async (raw: string) => {
     const term = raw.trim();

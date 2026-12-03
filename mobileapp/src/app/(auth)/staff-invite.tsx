@@ -17,7 +17,7 @@ import type { MeResponse } from "@/types/api";
  * Accept a staff invite (manager, trainer or front desk). The gym's owner or a
  * manager creates the invite for your email; you enter its code here.
  *
- * - New to Acron: choose a password (and your name).
+ * - New to Zcron: choose a password (and your name).
  * - Already have an account (any gym, any role): enter that account's current
  *   password — the backend requires it, so an invite can never take over an
  *   existing account.
@@ -118,8 +118,8 @@ export default function StaffInviteScreen() {
         </FieldGroup>
         <Text type="body-xs" className="mt-2 px-1 text-muted">
           {signedIn
-            ? "You already have an Acron account. Your password stays the same for all your gyms."
-            : "New to Acron? Choose a password (12+ characters, mixed case, a number and a symbol). Already have an account at another gym? Enter that password instead."}
+            ? "You already have an Zcron account. Your password stays the same for all your gyms."
+            : "New to Zcron? Choose a password (12+ characters, mixed case, a number and a symbol). Already have an account at another gym? Enter that password instead."}
         </Text>
         <Pressable onPress={() => router.replace("/(auth)/redeem")} accessibilityRole="link" className="mt-5 self-start px-1 active:opacity-60">
           <Text type="body-sm" weight="semibold" className="text-accent">Got a member invite instead?</Text>

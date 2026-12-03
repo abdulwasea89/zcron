@@ -46,7 +46,7 @@ export default function Screen_dashboard() {
   const loading = profile.loading || shift.loading || headline.loading || receipts.loading;
   const error = profile.error ?? shift.error ?? headline.error ?? receipts.error;
 
-  const currency = org.data?.currency || "USD";
+  const currency = org.data?.default_currency || org.data?.currency || "USD";
   const metrics = headline.data;
   const receiptPreview = (receipts.data ?? []).slice(0, 3);
   const taskPreview = (tasks.data ?? []).filter((t) => !t.done).slice(0, 3);

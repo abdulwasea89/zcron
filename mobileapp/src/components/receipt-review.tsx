@@ -74,7 +74,7 @@ export function ReceiptReviewQueue() {
   const [failure, setFailure] = useState<string | null>(null);
   const token = useAuthStore((s) => s.accessToken);
   const orgId = useOrgStore((s) => s.activeOrg?.id);
-  const currency = org.data?.currency || "USD";
+  const currency = org.data?.default_currency || org.data?.currency || "USD";
 
   const [mode, setMode] = useState<Mode>(null);
   const [amount, setAmount] = useState("");

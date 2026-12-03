@@ -33,6 +33,24 @@ export function money(amount: number, currency?: string | null): string {
   }
 }
 
+/** Short count: 950, 12.4K, 105K, 3.9M, 1.2B. Exact below 10,000. */
+export function compactNumber(n: number): string {
+  const abs = Math.abs(n);
+  if (abs < 10_000) return Math.round(n).toLocaleString();
+  const [div, unit] = abs >= 1e9 ? [1e9, "B"] : abs >= 1e6 ? [1e6, "M"] : [1e3, "K"];
+  const v = n / div;
+  return `${Math.abs(v) >= 100 ? Math.round(v) : Number(v.toFixed(1))}${unit}`;
+}
+
+/** Money that fits a card: exact below 100,000 (e.g. `Rs 4,500`), else `Rs 3.9M`. */
+export function compactMoney(amount: number, currency?: string | null): string {
+  if (Math.abs(amount) < 100_000) return money(amount, currency).replace(/\.00$/, "");
+  const symbol = money(0, currency).replace(/[\d.,\s]/g, "");
+  const sign = amount < 0 ? "-" : "";
+  const sep = /^[A-Za-z]/.test(symbol) && symbol.length > 1 ? " " : "";
+  return `${sign}${symbol}${sep}${compactNumber(Math.abs(amount))}`;
+}
+
 /** Time like `9:30 AM` from an ISO string or epoch ms. */
 export function formatTime(input: string | Date | number): string {
   const date = new Date(input);

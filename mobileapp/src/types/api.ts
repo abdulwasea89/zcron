@@ -9,6 +9,7 @@ export interface OrganizationOut {
   enrollment_mode?: string;
   mfa_required?: boolean;
   timezone?: string;
+  default_currency?: string;
   currency?: string;
   accent_color?: string;
   logo_url?: string;

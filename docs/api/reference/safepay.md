@@ -35,7 +35,7 @@ Whether the gym's Safepay account is connected, and the webhook URL to register 
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/safepay.py:98` |
+| Handler | `backend/app/api/v1/routes/safepay.py:97` |
 | Operation ID | `safepay_status_api_v1_payments_providers_safepay_get` |
 
 **Calls into**
@@ -71,7 +71,7 @@ webhook URL returned here has been registered.
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/safepay.py:108` |
+| Handler | `backend/app/api/v1/routes/safepay.py:107` |
 | Operation ID | `connect_safepay_api_v1_payments_providers_safepay_put` |
 
 **Calls into**
@@ -108,7 +108,7 @@ Stop offering Safepay to members. Keys are kept so earlier payments can still be
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `manage_settings` |
-| Handler | `backend/app/api/v1/routes/safepay.py:124` |
+| Handler | `backend/app/api/v1/routes/safepay.py:123` |
 | Operation ID | `disable_safepay_api_v1_payments_providers_safepay_delete` |
 
 **Calls into**
@@ -141,7 +141,7 @@ Start paying for the next membership term on the gym's Safepay account. Redirect
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/safepay.py:134` |
+| Handler | `backend/app/api/v1/routes/safepay.py:133` |
 | Operation ID | `start_safepay_checkout_api_v1_memberships_me_renewal_safepay_checkout_post` |
 
 **Calls into**
@@ -177,12 +177,12 @@ Which online payment providers a gym offers to people joining it.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/safepay.py:162` |
+| Handler | `backend/app/api/v1/routes/safepay.py:161` |
 | Operation ID | `signup_payment_providers_api_v1_memberships_signup_payment_providers_get` |
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:81` — `_org_by_code`
+- `backend/app/services/memberships_service.py:82` — `_org_by_code`
 - `backend/app/services/safepay_service.py:97` — `is_available`
 
 **Parameters**
@@ -213,14 +213,13 @@ First payment for someone who hasn't logged in yet; the signup token says who th
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/safepay.py:170` |
+| Handler | `backend/app/api/v1/routes/safepay.py:169` |
 | Operation ID | `start_public_signup_checkout_api_v1_memberships_signup_safepay_checkout_post` |
 
 **Calls into**
 
-- `backend/app/db/rls.py:9` — `set_rls_context`
-- `backend/app/services/memberships_service.py:115` — `require_signup_token`
-- `backend/app/services/memberships_service.py:81` — `_org_by_code`
+- `backend/app/services/memberships_service.py:116` — `require_signup_token`
+- `backend/app/services/memberships_service.py:82` — `_org_by_code`
 - `backend/app/services/safepay_service.py:323` — `start_signup_checkout`
 
 **Request body** (`application/json`): [`SafepayPublicCheckoutIn`](#safepaypubliccheckoutin)
@@ -253,14 +252,13 @@ Signs the new member in, but only once Safepay confirms their payment.
 | | |
 | --- | --- |
 | Authentication | No access token required |
-| Handler | `backend/app/api/v1/routes/safepay.py:183` |
+| Handler | `backend/app/api/v1/routes/safepay.py:181` |
 | Operation ID | `confirm_public_signup_checkout_api_v1_memberships_signup_safepay_confirm_post` |
 
 **Calls into**
 
-- `backend/app/db/rls.py:9` — `set_rls_context`
-- `backend/app/services/memberships_service.py:115` — `require_signup_token`
-- `backend/app/services/memberships_service.py:81` — `_org_by_code`
+- `backend/app/services/memberships_service.py:116` — `require_signup_token`
+- `backend/app/services/memberships_service.py:82` — `_org_by_code`
 - `backend/app/services/safepay_service.py:640` — `confirm_signup_and_sign_in`
 
 **Request body** (`application/json`): [`SafepayPublicConfirmIn`](#safepaypublicconfirmin)
@@ -290,7 +288,7 @@ Which online payment providers this gym offers to the signed-in member.
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/safepay.py:199` |
+| Handler | `backend/app/api/v1/routes/safepay.py:196` |
 | Operation ID | `payment_providers_api_v1_memberships_me_payment_providers_get` |
 
 **Calls into**
@@ -320,7 +318,7 @@ A new member's first payment, on the gym's Safepay account. Redirect the member 
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/safepay.py:210` |
+| Handler | `backend/app/api/v1/routes/safepay.py:207` |
 | Operation ID | `start_safepay_signup_checkout_api_v1_memberships_me_signup_safepay_checkout_post` |
 
 **Calls into**
@@ -357,7 +355,7 @@ Check with Safepay whether the member's payment went through, and activate the m
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/safepay.py:225` |
+| Handler | `backend/app/api/v1/routes/safepay.py:222` |
 | Operation ID | `confirm_safepay_checkout_api_v1_memberships_me_renewal_safepay_confirm_post` |
 
 **Calls into**
@@ -392,7 +390,7 @@ Check with Safepay whether the member's payment went through, and activate the m
 | | |
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
-| Handler | `backend/app/api/v1/routes/safepay.py:225` |
+| Handler | `backend/app/api/v1/routes/safepay.py:222` |
 | Operation ID | `confirm_safepay_checkout_api_v1_memberships_me_signup_safepay_confirm_post` |
 
 **Calls into**
@@ -428,7 +426,7 @@ Whether this workspace pays monthly through Safepay, whether the next month can 
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Allowed roles | owner |
-| Handler | `backend/app/api/v1/routes/safepay.py:57` |
+| Handler | `backend/app/api/v1/routes/safepay.py:56` |
 | Operation ID | `workspace_safepay_billing_api_v1_saas_billing_safepay_get` |
 
 **Calls into**
@@ -461,7 +459,7 @@ Pay the next month of the workspace subscription. Redirect the owner to `checkou
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Allowed roles | owner |
-| Handler | `backend/app/api/v1/routes/safepay.py:69` |
+| Handler | `backend/app/api/v1/routes/safepay.py:68` |
 | Operation ID | `start_workspace_renewal_api_v1_saas_billing_safepay_checkout_post` |
 
 **Calls into**
@@ -498,7 +496,7 @@ Ask Safepay whether the renewal was paid; the month is added only then.
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Allowed roles | owner |
-| Handler | `backend/app/api/v1/routes/safepay.py:81` |
+| Handler | `backend/app/api/v1/routes/safepay.py:80` |
 | Operation ID | `confirm_workspace_renewal_api_v1_saas_billing_safepay_confirm_post` |
 
 **Calls into**
@@ -535,7 +533,7 @@ Safepay events for the platform's own account (workspace fees).
 | | |
 | --- | --- |
 | Authentication | Public route, verified by the provider's signature or secret token |
-| Handler | `backend/app/api/v1/routes/safepay.py:240` |
+| Handler | `backend/app/api/v1/routes/safepay.py:237` |
 | Operation ID | `safepay_platform_webhook_api_v1_webhooks_safepay_platform_post` |
 
 **Calls into**
@@ -574,7 +572,7 @@ Safepay events for one gym. Verified by HMAC signature, then re-checked with Saf
 | | |
 | --- | --- |
 | Authentication | Public route, verified by the provider's signature or secret token |
-| Handler | `backend/app/api/v1/routes/safepay.py:254` |
+| Handler | `backend/app/api/v1/routes/safepay.py:251` |
 | Operation ID | `safepay_webhook_api_v1_webhooks_safepay__token__post` |
 
 **Calls into**

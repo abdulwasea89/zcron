@@ -56,7 +56,9 @@ the new member to Safepay and activates them after confirmation.
 
 1. `GET /api/v1/memberships/me/renewal` → `safepay_available`.
 2. `POST /api/v1/memberships/me/renewal/safepay-checkout` `{plan_id, return_to}` →
-   open `checkout_url`.
+   open `checkout_url`. The mobile app shows it inside the app in a WebView
+   (`mobileapp/src/components/safepay-checkout-host.tsx`), not the browser, and
+   closes it when Safepay redirects to `/checkout/return`.
 3. On return (`?provider=safepay&result=…&payment_id=…`) call
    `POST /api/v1/memberships/me/renewal/safepay-confirm` `{payment_id}`.
 

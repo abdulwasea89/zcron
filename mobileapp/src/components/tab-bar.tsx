@@ -172,7 +172,7 @@ export function DockTabBar({ state, descriptors, emitter, navigateToTab }: Botto
             openAssistant({ x: pageX - locationX, y: pageY - locationY, size: OUTER });
           }}
           accessibilityRole="button"
-          accessibilityLabel="Ask Acron AI"
+          accessibilityLabel="Ask Zcron AI"
           accessibilityHint="Ask questions about your gym's data"
           style={({ pressed }) => [round, surface, pressed ? { backgroundColor: p.surfaceSecondary } : null]}
         >

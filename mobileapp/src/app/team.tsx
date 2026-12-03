@@ -44,7 +44,7 @@ export default function TeamScreen() {
 
   const share = (inv: Invite) =>
     Share.share({
-      message: `You're invited to join ${gym?.name ?? "our gym"} on Acron as ${ROLE_LABEL[inv.role] ?? inv.role}. Open the Acron app → Sign up → "I have a code", and enter this code: ${inv.code}`,
+      message: `You're invited to join ${gym?.name ?? "our gym"} on Zcron as ${ROLE_LABEL[inv.role] ?? inv.role}. Open the Zcron app → Sign up → "I have a code", and enter this code: ${inv.code}`,
     });
   const copy = async (inv: Invite) => {
     await Clipboard.setStringAsync(inv.code);

@@ -8,6 +8,31 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+### Added
+- Large gyms load fast in the mobile app: the member list shows 50 at a time with
+  "Show more" and searches on the server, and the dashboard and revenue screens
+  only fetch the payments and names they show. New API options: `limit`,
+  `offset`, `q` and `ids` on `GET /members`, `GET /members/counts`, and `limit`
+  on `GET /payments` (`backend/app/api/v1/routes/members.py`,
+  `backend/app/api/v1/routes/payments.py`, `mobileapp/src/app/members/index.tsx`).
+
+### Changed
+- The mobile app is called **Zcron** and uses the Zcron "Z" icon
+  (`mobileapp/app.json`, `mobileapp/assets/images/`).
+- Paying with Safepay in the mobile app now opens Safepay's page inside the app
+  instead of the phone's browser (`mobileapp/src/components/safepay-checkout-host.tsx`,
+  `mobileapp/src/lib/safepay.ts`, adds `react-native-webview`).
+- Big amounts on the owner dashboard are shortened (Rs 3.9M, 105K) so they fit
+  (`mobileapp/src/lib/format.ts`).
+- Release builds of the app talk to `https://api.zcron.online` (`mobileapp/eas.json`).
+
+### Removed
+- The "Finish setting up" checklist card on the owner dashboard in the app.
+
+### Fixed
+- The mobile app shows amounts in the gym's own currency (for example PKR)
+  instead of always dollars.
+
 ## [0.1.2] - 2026-11-29
 
 ### Fixed

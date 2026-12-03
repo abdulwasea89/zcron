@@ -69,7 +69,7 @@ Open Stripe's hosted billing page for the current workspace customer.
 **Calls into**
 
 - `backend/app/schemas/saas_billing.py:21` — `SaasStatusOut`
-- `backend/app/services/saas_billing_service.py:61` — `status`
+- `backend/app/services/saas_billing_service.py:62` — `status`
 
 **Responses**
 
@@ -372,7 +372,7 @@ Open Stripe's hosted billing page for the current workspace customer.
 - `backend/app/core/constants.py:36` — `SaasTier`
 - `backend/app/core/security.py:66` — `now_utc`
 - `backend/app/integrations/stripe_client.py:175` — `StripePlatform.retrieve_checkout_session`
-- `backend/app/services/saas_billing_service.py:61` — `status`
+- `backend/app/services/saas_billing_service.py:62` — `status`
 - `backend/app/services/workspace_subscription_service.py:27` — `stripe_call`
 - `backend/app/services/workspace_subscription_service.py:39` — `period_end`
 
@@ -410,7 +410,7 @@ Open Stripe's hosted billing page for the current workspace customer.
 
 - `backend/app/schemas/saas_billing.py:33` — `InvoiceOut`
 - `backend/app/schemas/saas_billing.py:43` — `InvoicePageOut`
-- `backend/app/services/saas_billing_service.py:131` — `list_invoices`
+- `backend/app/services/saas_billing_service.py:132` — `list_invoices`
 - `backend/app/services/workspace_subscription_service.py:27` — `stripe_call`
 
 **Parameters**
@@ -448,7 +448,7 @@ Open Stripe's hosted billing page for the current workspace customer.
 
 **Calls into**
 
-- `backend/app/services/saas_billing_service.py:147` — `get_invoice_pdf`
+- `backend/app/services/saas_billing_service.py:148` — `get_invoice_pdf`
 
 **Parameters**
 

@@ -4,7 +4,7 @@
 // every ApiError message is already clean when a screen shows it.
 
 const GENERIC: Record<number, string> = {
-  0: "We couldn't reach Acron. Check your connection and try again.",
+  0: "We couldn't reach Zcron. Check your connection and try again.",
   400: "That request couldn't be completed. Check the details and try again.",
   401: "Your session has ended. Please sign in again.",
   403: "You don't have permission to do that.",

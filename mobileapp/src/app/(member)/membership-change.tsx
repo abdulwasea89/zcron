@@ -79,7 +79,7 @@ export default function MembershipChangeScreen() {
         if (!checkout.client_secret || !checkout.payment_intent_id) throw new Error("The Stripe payment could not be started.");
         const initialized = await initPaymentSheet({
           paymentIntentClientSecret: checkout.client_secret,
-          merchantDisplayName: "Acron membership",
+          merchantDisplayName: "Zcron membership",
         });
         if (initialized.error) throw new Error(initialized.error.message);
         const presented = await presentPaymentSheet();

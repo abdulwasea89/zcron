@@ -63,7 +63,7 @@ export default function Screen_payments() {
   const payments = useGet<PaymentOut[]>("/payments/my", ["payment.recorded"]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const currency = org.data?.currency || "USD";
+  const currency = org.data?.default_currency || org.data?.currency || "USD";
   const data = payments.data;
 
   const total = useMemo((): number => (data ?? []).reduce((sum, p) => sum + p.amount - (p.refunded_amount ?? 0), 0), [data]);

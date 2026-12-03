@@ -43,7 +43,7 @@ export default function WelcomeScreen() {
         <Illustration scene="orbit" fadeTo={p.background} height={Math.min(Math.round(height * 0.55), 480)} />
         <View className="absolute left-0 right-0 flex-row items-center gap-2" style={{ top: insets.top + 14, paddingHorizontal: space.gutter }}>
 
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4, color: "#ffffff" }}>Acron</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.4, color: "#ffffff" }}>Zcron</Text>
         </View>
       </View>
 
@@ -69,7 +69,7 @@ export default function WelcomeScreen() {
       </View>
 
       <Sheet isOpen={signupOpen} onOpenChange={setSignupOpen}>
-        <SheetTitle>How will you use Acron?</SheetTitle>
+        <SheetTitle>How will you use Zcron?</SheetTitle>
         <View className="gap-2.5 pb-2">
           {([
             { title: "I run a gym", detail: "Set up your gym and invite your team.", icon: "building.2", android: "storefront", tone: "accent", path: "/(auth)/register/step-1" },

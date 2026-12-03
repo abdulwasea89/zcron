@@ -443,7 +443,7 @@ function Surface({ onGone }: { onGone: () => void }) {
     });
 
   const sheetOpen = stage === "sheet";
-  const heading = view === "history" ? "Chat history" : title || (hasChat ? "New chat" : "Ask Acron");
+  const heading = view === "history" ? "Chat history" : title || (hasChat ? "New chat" : "Ask Zcron");
   const bottomSpace = pillHeight + rest + 16; // room under the panel's content for the floating input
 
   return (
@@ -529,7 +529,7 @@ function Surface({ onGone }: { onGone: () => void }) {
 }
 
 /**
- * Ask Acron, mounted once at the app root (like Shopify's Sidekick). Only
+ * Ask Zcron, mounted once at the app root (like Shopify's Sidekick). Only
  * owners and managers can use the assistant. The surface stays mounted until
  * its closing animation ends, so the bar can fold back into the dock.
  */

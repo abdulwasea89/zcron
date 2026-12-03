@@ -106,7 +106,7 @@ export function AppScreen({
               <Ionicons name="arrow-back" size={22} color={p.foreground} />
             </Pressable>
           ) : null}
-          {hideTitle ? <View className="flex-1" /> : <Heading accessibilityRole="header" className="min-w-0 flex-1 text-foreground" numberOfLines={1}>{title || "Acron"}</Heading>}
+          {hideTitle ? <View className="flex-1" /> : <Heading accessibilityRole="header" className="min-w-0 flex-1 text-foreground" numberOfLines={1}>{title || "Zcron"}</Heading>}
           <View className="shrink-0 flex-row items-center gap-2">
             {headerRight}
             {/* Quick light/dark switch on home screens; Profile → Appearance

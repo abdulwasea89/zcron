@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -64,11 +64,12 @@ async def my_payments(
 async def list_payments(
     member_id: str | None = None,
     since: datetime | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500, description="Newest N only; omit for all."),
     ctx: TenantContext = Depends(require_capability(Capability.VIEW_REVENUE_ANALYTICS)),
     session: AsyncSession = Depends(get_session),
 ):
     rows = await payments.list_payments(
-        session, org_id=ctx.org_id, member_id=member_id, since=since
+        session, org_id=ctx.org_id, member_id=member_id, since=since, limit=limit
     )
     return [_to_out(payment) for payment in rows]
 

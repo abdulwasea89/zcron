@@ -208,7 +208,7 @@ export default function JoinPay() {
         <Icon name="lock.fill" android="lock" size={17} color={p.muted} />
         <Text type="body-sm" color="muted" className="flex-1">
           {useSafepay
-            ? "You pay on Safepay\u2019s secure page, directly to the gym. This app never sees your card."
+            ? "You pay on Safepay\u2019s secure page inside the app, directly to the gym. We never see your card."
             : "Tapping twice can\u2019t charge you twice \u2014 each payment carries a one-time key that the server refuses to reuse."}
         </Text>
       </View>

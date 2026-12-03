@@ -2,7 +2,7 @@
 
 > Generated from the FastAPI application. Do not edit by hand — run `backend/scripts/generate_api_docs.py`.
 
-**441 HTTP endpoints** across 45 modules and 1 WebSocket route. Read the [API overview](../overview.md) first: it explains the headers every request needs.
+**442 HTTP endpoints** across 45 modules and 1 WebSocket route. Read the [API overview](../overview.md) first: it explains the headers every request needs.
 
 | Module | Endpoints | Source |
 | --- | --- | --- |
@@ -31,7 +31,7 @@
 | [Ladder](ladder.md) | 5 | `backend/app/api/v1/routes/ladder.py` |
 | [Leads](leads.md) | 25 | `backend/app/api/v1/routes/leads.py` |
 | [Health](health.md) | 2 | `backend/app/main.py` |
-| [Members](members.md) | 27 | `backend/app/api/v1/routes/members.py` |
+| [Members](members.md) | 28 | `backend/app/api/v1/routes/members.py` |
 | [Memberships](memberships.md) | 30 | `backend/app/api/v1/routes/memberships.py` |
 | [Notifications](notifications.md) | 4 | `backend/app/api/v1/routes/notifications.py` |
 | [Nps](nps.md) | 6 | `backend/app/api/v1/routes/nps.py` |

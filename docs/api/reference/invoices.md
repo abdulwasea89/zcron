@@ -31,7 +31,7 @@
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:192` — `list_invoices`
+- `backend/app/services/invoices_service.py:193` — `list_invoices`
 
 **Parameters**
 
@@ -68,7 +68,7 @@ A seat-holder's company dues (self-service; read-only, money stays on web).
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:207` — `my_company_invoices`
+- `backend/app/services/invoices_service.py:208` — `my_company_invoices`
 
 **Responses**
 
@@ -97,7 +97,7 @@ A seat-holder's company dues (self-service; read-only, money stays on web).
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:172` — `get_owned_invoice`
+- `backend/app/services/invoices_service.py:173` — `get_owned_invoice`
 
 **Parameters**
 
@@ -134,7 +134,7 @@ A seat-holder's company dues (self-service; read-only, money stays on web).
 **Calls into**
 
 - `backend/app/schemas/invoices.py:56` — `InvoicePaymentOut`
-- `backend/app/services/invoices_service.py:172` — `get_owned_invoice`
+- `backend/app/services/invoices_service.py:173` — `get_owned_invoice`
 
 **Parameters**
 
@@ -173,7 +173,7 @@ Draw the next term's invoice for a contract (renewal).
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:141` — `issue_next`
+- `backend/app/services/invoices_service.py:142` — `issue_next`
 
 **Request body** (`application/json`): [`InvoiceIssue`](#invoiceissue)
 
@@ -207,7 +207,7 @@ Draw the next term's invoice for a contract (renewal).
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:232` — `send_invoice`
+- `backend/app/services/invoices_service.py:233` — `send_invoice`
 
 **Parameters**
 
@@ -248,7 +248,7 @@ Settle an invoice offline (bank transfer / cash) — idempotent.
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:268` — `record_payment`
+- `backend/app/services/invoices_service.py:267` — `record_payment`
 
 **Parameters**
 
@@ -291,7 +291,7 @@ Settle an invoice offline (bank transfer / cash) — idempotent.
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:358` — `void_invoice`
+- `backend/app/services/invoices_service.py:357` — `void_invoice`
 
 **Parameters**
 
@@ -329,7 +329,7 @@ Settle an invoice offline (bank transfer / cash) — idempotent.
 
 **Calls into**
 
-- `backend/app/services/invoices_service.py:374` — `reopen_invoice`
+- `backend/app/services/invoices_service.py:373` — `reopen_invoice`
 
 **Parameters**
 

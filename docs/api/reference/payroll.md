@@ -70,7 +70,7 @@
 
 **Calls into**
 
-- `backend/app/services/payroll_service.py:52` — `create_draft`
+- `backend/app/services/payroll_service.py:53` — `create_draft`
 
 **Request body** (`application/json`): [`PayrollRunCreate`](#payrollruncreate)
 
@@ -103,7 +103,7 @@
 **Calls into**
 
 - `backend/app/services/audit_service.py:47` — `record_audit`
-- `backend/app/services/payroll_service.py:78` — `list_runs`
+- `backend/app/services/payroll_service.py:79` — `list_runs`
 
 **Responses**
 
@@ -133,7 +133,7 @@
 
 **Calls into**
 
-- `backend/app/services/payroll_service.py:102` — `adjust_entry`
+- `backend/app/services/payroll_service.py:103` — `adjust_entry`
 
 **Parameters**
 
@@ -175,7 +175,7 @@
 
 **Calls into**
 
-- `backend/app/services/payroll_service.py:134` — `lock`
+- `backend/app/services/payroll_service.py:135` — `lock`
 
 **Parameters**
 
@@ -215,7 +215,7 @@ Lock if needed, generate pay stubs, email trainers, mark finalized. _(from `payr
 
 **Calls into**
 
-- `backend/app/services/payroll_service.py:146` — `finalize`
+- `backend/app/services/payroll_service.py:147` — `finalize`
 
 **Parameters**
 

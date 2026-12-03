@@ -28,7 +28,7 @@
 **Calls into**
 
 - `backend/app/schemas/gym_invoices.py:43` — `GymInvoiceOut`
-- `backend/app/services/gym_invoices_service.py:46` — `list_invoices`
+- `backend/app/services/gym_invoices_service.py:47` — `list_invoices`
 
 **Responses**
 
@@ -58,7 +58,7 @@
 
 **Calls into**
 
-- `backend/app/services/gym_invoices_service.py:87` — `create_invoice`
+- `backend/app/services/gym_invoices_service.py:88` — `create_invoice`
 
 **Request body** (`application/json`): [`GymInvoiceCreate`](#gyminvoicecreate)
 
@@ -92,7 +92,7 @@
 
 **Calls into**
 
-- `backend/app/services/gym_invoices_service.py:143` — `send_invoice`
+- `backend/app/services/gym_invoices_service.py:144` — `send_invoice`
 
 **Parameters**
 
@@ -130,7 +130,7 @@
 
 **Calls into**
 
-- `backend/app/services/gym_invoices_service.py:166` — `record_payment`
+- `backend/app/services/gym_invoices_service.py:167` — `record_payment`
 
 **Parameters**
 
@@ -173,7 +173,7 @@
 
 **Calls into**
 
-- `backend/app/services/gym_invoices_service.py:212` — `void_invoice`
+- `backend/app/services/gym_invoices_service.py:213` — `void_invoice`
 
 **Parameters**
 

@@ -1,5 +1,5 @@
 /**
- * Acron design tokens — the web portal's ChatGPT theme, on mobile.
+ * Zcron design tokens — the web portal's ChatGPT theme, on mobile.
  *
  * Dark: an almost-black canvas, graphite surfaces, hairline borders and
  * neutral white primary actions. Light: the same structure in white and soft

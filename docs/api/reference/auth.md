@@ -105,7 +105,7 @@ managers; changes to them are recorded in the audit log.
 **Calls into**
 
 - `backend/app/services/audit_service.py:47` — `record_audit`
-- `backend/app/services/members_service.py:79` — `update_member_profile`
+- `backend/app/services/members_service.py:107` — `update_member_profile`
 
 **Request body** (`application/json`): [`ProfileUpdate`](#profileupdate)
 
@@ -138,7 +138,7 @@ List all organizations the current user belongs to (org switcher).
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:746` — `list_user_organizations`
+- `backend/app/services/auth_service.py:741` — `list_user_organizations`
 
 **Responses**
 
@@ -168,7 +168,7 @@ Switch to a different organization and get new tokens.
 **Calls into**
 
 - `backend/app/schemas/auth.py:132` — `LoginResponse`
-- `backend/app/services/auth_service.py:769` — `switch_organization`
+- `backend/app/services/auth_service.py:764` — `switch_organization`
 
 **Request body** (`application/json`): [`SwitchOrgRequest`](#switchorgrequest)
 
@@ -201,7 +201,7 @@ C — Email the user a list of all their gyms and org codes.
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:712` — `recover_org_codes`
+- `backend/app/services/auth_service.py:713` — `recover_org_codes`
 
 **Request body** (`application/json`): [`RecoverCodesRequest`](#recovercodesrequest)
 
@@ -227,7 +227,7 @@ Step 1 — owner account. Sends a 6-digit email verification code.
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:88` — `register_owner_start`
+- `backend/app/services/auth_service.py:89` — `register_owner_start`
 
 **Request body** (`application/json`): [`OwnerRegisterStart`](#ownerregisterstart)
 
@@ -259,7 +259,7 @@ Finish owner registration (Section 4.1, step 1.5). _(from `auth_service.verify_e
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:118` — `verify_email`
+- `backend/app/services/auth_service.py:120` — `verify_email`
 
 **Request body** (`application/json`): [`EmailVerifyRequest`](#emailverifyrequest)
 
@@ -291,7 +291,7 @@ Send a new email verification code. Always answers the same way, so it can't rev
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:145` — `resend_email_code`
+- `backend/app/services/auth_service.py:147` — `resend_email_code`
 
 **Request body** (`application/json`): [`ResendCodeRequest`](#resendcoderequest)
 
@@ -322,7 +322,7 @@ Unified login. Vague errors throughout (Security Rule #4). _(from `auth_service.
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:280` — `login`
+- `backend/app/services/auth_service.py:283` — `login`
 
 **Request body** (`application/json`): [`LoginRequest`](#loginrequest)
 
@@ -357,7 +357,7 @@ Returning member login — validates org_code + email + password together.
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:280` — `login`
+- `backend/app/services/auth_service.py:283` — `login`
 
 **Request body** (`application/json`): [`MemberLoginRequest`](#memberloginrequest)
 
@@ -393,7 +393,7 @@ Mobile login Method B (Section 5.4) — email an admin a single-use link.
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:495` — `request_magic_link`
+- `backend/app/services/auth_service.py:498` — `request_magic_link`
 
 **Request body** (`application/json`): [`MagicLinkRequest`](#magiclinkrequest)
 
@@ -456,7 +456,7 @@ whole session, because it means the token was copied.
 
 **Calls into**
 
-- `backend/app/services/auth_service.py:414` — `refresh_tokens`
+- `backend/app/services/auth_service.py:417` — `refresh_tokens`
 
 **Request body** (`application/json`): [`RefreshRequest`](#refreshrequest)
 
@@ -514,7 +514,7 @@ Set a new password using the token from the reset email. The new password must m
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:620` — `confirm_password_reset`
+- `backend/app/services/auth_service.py:621` — `confirm_password_reset`
 
 **Request body** (`application/json`): [`PasswordResetConfirm`](#passwordresetconfirm)
 
@@ -548,7 +548,7 @@ The signed-in user's sign-in sessions (device, OS, IP, last activity), with the 
 **Calls into**
 
 - `backend/app/schemas/auth.py:151` — `SessionInfo`
-- `backend/app/services/auth_service.py:641` — `list_sessions`
+- `backend/app/services/auth_service.py:642` — `list_sessions`
 
 **Responses**
 
@@ -578,7 +578,7 @@ Sign out one of the user's own sessions, for example a lost phone. Its tokens st
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:651` — `revoke_session`
+- `backend/app/services/auth_service.py:652` — `revoke_session`
 
 **Parameters**
 
@@ -616,7 +616,7 @@ List all sessions in an org with user info. Owner/manager only. _(from `auth_ser
 **Calls into**
 
 - `backend/app/schemas/auth.py:161` — `AdminSessionInfo`
-- `backend/app/services/auth_service.py:670` — `admin_list_sessions`
+- `backend/app/services/auth_service.py:671` — `admin_list_sessions`
 
 **Responses**
 
@@ -648,7 +648,7 @@ Revoke ANY session within the org. Owner/manager only. _(from `auth_service.admi
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/auth_service.py:698` — `admin_revoke_session`
+- `backend/app/services/auth_service.py:699` — `admin_revoke_session`
 
 **Parameters**
 

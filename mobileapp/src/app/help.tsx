@@ -21,7 +21,7 @@ const FAQ: Record<"member" | "staff" | "admin", { q: string; a: string }[]> = {
     { q: "A receipt won't approve.", a: "Approving needs the amount that actually arrived and confirmation the money is in the bank, wallet or drawer. If the amount doesn't match the member's plan, the app shows the right figure." },
   ],
   admin: [
-    { q: "Why can't I edit plans or run payroll here?", a: "Money and configuration changes are kept off the phone by design, so they're never made by accident. They're done on the Acron web portal." },
+    { q: "Why can't I edit plans or run payroll here?", a: "Money and configuration changes are kept off the phone by design, so they're never made by accident. They're done on the Zcron web portal." },
     { q: "How do I add staff?", a: "Invite staff from the web portal under Staff. They join with your gym code." },
     { q: "What can the AI assistant do?", a: "Answer questions from your gym's data. It never changes anything without you tapping Approve." },
   ],
@@ -53,7 +53,7 @@ export default function HelpScreen() {
         })}
       </View>
 
-      <Text type="body-xs" className="mt-1 text-center text-muted">Acron · version {version}</Text>
+      <Text type="body-xs" className="mt-1 text-center text-muted">Zcron · version {version}</Text>
     </AppScreen>
   );
 }

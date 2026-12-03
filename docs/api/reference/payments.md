@@ -27,7 +27,7 @@ A member's own payment history (self-service, member role).
 
 **Calls into**
 
-- `backend/app/services/payments_service.py:33` — `list_payments`
+- `backend/app/services/payments_service.py:34` — `list_payments`
 
 **Responses**
 
@@ -57,7 +57,7 @@ A member's own payment history (self-service, member role).
 
 **Calls into**
 
-- `backend/app/services/payments_service.py:33` — `list_payments`
+- `backend/app/services/payments_service.py:34` — `list_payments`
 
 **Parameters**
 
@@ -65,6 +65,7 @@ A member's own payment history (self-service, member role).
 | --- | --- | --- | --- | --- |
 | `member_id` | query | `string`? | no |  |
 | `since` | query | `string` (date-time)? | no |  |
+| `limit` | query | `integer`? | no | Newest N only; omit for all. |
 
 **Responses**
 
@@ -88,13 +89,13 @@ A member's own payment history (self-service, member role).
 | --- | --- |
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `process_refunds` |
-| Handler | `backend/app/api/v1/routes/payments.py:76` |
+| Handler | `backend/app/api/v1/routes/payments.py:77` |
 | Operation ID | `refund_payment_api_v1_payments_refund_post` |
 
 **Calls into**
 
 - `backend/app/schemas/payments.py:37` — `RefundOut`
-- `backend/app/services/payments_service.py:89` — `refund`
+- `backend/app/services/payments_service.py:93` — `refund`
 
 **Parameters**
 
@@ -134,12 +135,12 @@ Recheck a recorded card intent without guessing an unknown outcome. _(from `paym
 | Authentication | Bearer JWT + `X-Organization-Id` (tenant-scoped) |
 | Required capability | `process_refunds` |
 | Organization state | Must be writable (not read-only, suspended or cancelled) |
-| Handler | `backend/app/api/v1/routes/payments.py:91` |
+| Handler | `backend/app/api/v1/routes/payments.py:92` |
 | Operation ID | `verify_card_payment_api_v1_payments__payment_id__verify_post` |
 
 **Calls into**
 
-- `backend/app/services/payments_service.py:53` — `verify_card_payment`
+- `backend/app/services/payments_service.py:57` — `verify_card_payment`
 
 **Parameters**
 

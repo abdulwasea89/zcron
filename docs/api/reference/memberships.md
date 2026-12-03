@@ -405,7 +405,7 @@
 
 **Calls into**
 
-- `backend/app/services/members_service.py:287` — `member_freeze_requests`
+- `backend/app/services/members_service.py:315` — `member_freeze_requests`
 
 **Responses**
 
@@ -435,7 +435,7 @@
 
 **Calls into**
 
-- `backend/app/services/members_service.py:204` — `create_freeze_request`
+- `backend/app/services/members_service.py:232` — `create_freeze_request`
 
 **Request body** (`application/json`): [`FreezeRequestCreate`](#freezerequestcreate)
 
@@ -469,7 +469,7 @@
 
 **Calls into**
 
-- `backend/app/services/members_service.py:302` — `cancel_freeze_request`
+- `backend/app/services/members_service.py:330` — `cancel_freeze_request`
 
 **Parameters**
 
@@ -506,7 +506,7 @@
 **Calls into**
 
 - `backend/app/schemas/memberships.py:16` — `SignupStartOut`
-- `backend/app/services/memberships_service.py:181` — `start_signup`
+- `backend/app/services/memberships_service.py:182` — `start_signup`
 
 **Request body** (`application/json`): [`SignupStart`](#signupstart)
 
@@ -538,7 +538,7 @@
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/memberships_service.py:206` — `request_email_verification`
+- `backend/app/services/memberships_service.py:207` — `request_email_verification`
 
 **Request body** (`application/json`): [`SignupEmail`](#signupemail)
 
@@ -571,7 +571,7 @@
 **Calls into**
 
 - `backend/app/schemas/common.py:8` — `Message`
-- `backend/app/services/memberships_service.py:229` — `verify_signup_email`
+- `backend/app/services/memberships_service.py:231` — `verify_signup_email`
 
 **Request body** (`application/json`): [`SignupVerify`](#signupverify)
 
@@ -604,8 +604,8 @@ Create (or reuse) the user and a pending_payment / pending_approval member. _(fr
 **Calls into**
 
 - `backend/app/schemas/memberships.py:46` — `SignupSetPasswordOut`
-- `backend/app/services/memberships_service.py:111` — `issue_signup_token`
-- `backend/app/services/memberships_service.py:243` — `set_password`
+- `backend/app/services/memberships_service.py:112` — `issue_signup_token`
+- `backend/app/services/memberships_service.py:245` — `set_password`
 
 **Request body** (`application/json`): [`SignupSetPassword`](#signupsetpassword)
 
@@ -643,8 +643,8 @@ After this they proceed to /signup/plans -> /signup/pay like any member.
 **Calls into**
 
 - `backend/app/schemas/memberships.py:46` — `SignupSetPasswordOut`
-- `backend/app/services/memberships_service.py:111` — `issue_signup_token`
-- `backend/app/services/memberships_service.py:340` — `redeem_invite`
+- `backend/app/services/memberships_service.py:112` — `issue_signup_token`
+- `backend/app/services/memberships_service.py:342` — `redeem_invite`
 
 **Request body** (`application/json`): [`RedeemInvite`](#redeeminvite)
 
@@ -677,8 +677,8 @@ After this they proceed to /signup/plans -> /signup/pay like any member.
 **Calls into**
 
 - `backend/app/schemas/memberships.py:76` — `PublicPlanOut`
-- `backend/app/services/memberships_service.py:441` — `public_plans`
-- `backend/app/services/memberships_service.py:81` — `_org_by_code`
+- `backend/app/services/memberships_service.py:443` — `public_plans`
+- `backend/app/services/memberships_service.py:82` — `_org_by_code`
 
 **Parameters**
 
@@ -713,8 +713,8 @@ Return (user_id, member_id) from a valid signup token for this gym. _(from `memb
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:115` — `require_signup_token`
-- `backend/app/services/memberships_service.py:81` — `_org_by_code`
+- `backend/app/services/memberships_service.py:116` — `require_signup_token`
+- `backend/app/services/memberships_service.py:82` — `_org_by_code`
 - `backend/app/services/pricing_service.py:37` — `quote_member_payment`
 
 **Request body** (`application/json`): [`SignupQuote`](#signupquote)
@@ -748,7 +748,7 @@ Step 6 — idempotent member payment -> activation -> logged in. _(from `members
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:792` — `pay_and_activate`
+- `backend/app/services/memberships_service.py:795` — `pay_and_activate`
 
 **Parameters**
 
@@ -791,7 +791,7 @@ Prepare the member's first purchase for Stripe Payment Element. _(from `membersh
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:541` — `create_web_signup_payment`
+- `backend/app/services/memberships_service.py:544` — `create_web_signup_payment`
 
 **Request body** (`application/json`): [`WebSignupPaymentIntent`](#websignuppaymentintent)
 
@@ -827,7 +827,7 @@ Plans a member can renew on, with what each costs today.
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:964` — `renewal_options`
+- `backend/app/services/memberships_service.py:968` — `renewal_options`
 
 **Responses**
 
@@ -860,7 +860,7 @@ Card payment for the next term, on the gym's own Stripe account.
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:995` — `create_renewal_payment`
+- `backend/app/services/memberships_service.py:999` — `create_renewal_payment`
 
 **Request body** (`application/json`): [`RenewalPaymentIn`](#renewalpaymentin)
 
@@ -896,7 +896,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:1059` — `confirm_renewal_payment`
+- `backend/app/services/memberships_service.py:1063` — `confirm_renewal_payment`
 
 **Request body** (`application/json`): [`RenewalConfirmIn`](#renewalconfirmin)
 
@@ -930,7 +930,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:640` — `confirm_web_signup_payment`
+- `backend/app/services/memberships_service.py:643` — `confirm_web_signup_payment`
 
 **Request body** (`application/json`): [`WebSignupPaymentConfirm`](#websignuppaymentconfirm)
 
@@ -964,7 +964,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:699` — `recurring_billing_status`
+- `backend/app/services/memberships_service.py:702` — `recurring_billing_status`
 
 **Responses**
 
@@ -993,7 +993,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:730` — `create_recurring_setup_intent`
+- `backend/app/services/memberships_service.py:733` — `create_recurring_setup_intent`
 
 **Request body** (`application/json`): [`RecurringSetupConsent`](#recurringsetupconsent)
 
@@ -1027,7 +1027,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 
 **Calls into**
 
-- `backend/app/services/memberships_service.py:755` — `confirm_recurring_setup`
+- `backend/app/services/memberships_service.py:758` — `confirm_recurring_setup`
 
 **Request body** (`application/json`): [`RecurringSetupConfirm`](#recurringsetupconfirm)
 
@@ -1062,7 +1062,7 @@ Ask Stripe whether the renewal was paid; extend the membership if so. _(from `me
 **Calls into**
 
 - `backend/app/schemas/memberships.py:145` — `MemberOut`
-- `backend/app/services/memberships_service.py:936` — `complete_profile`
+- `backend/app/services/memberships_service.py:940` — `complete_profile`
 
 **Request body** (`application/json`): [`ProfileComplete`](#profilecomplete)
 

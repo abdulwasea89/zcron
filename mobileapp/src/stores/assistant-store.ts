@@ -113,7 +113,7 @@ function fromServer(m: AssistantMessage): Turn {
 }
 
 /**
- * Ask Acron — chat state shared by the dock's input bar and the chat sheet,
+ * Ask Zcron — chat state shared by the dock's input bar and the chat sheet,
  * so a conversation survives closing the overlay and moving between screens.
  *
  * Answers stream in as they're written, lookups show as "Checking …", and any

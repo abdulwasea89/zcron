@@ -63,7 +63,7 @@ Search tenant records by name/email, optionally limited to a role. _(from `cash_
 
 **Calls into**
 
-- `backend/app/services/cash_service.py:282` — `search_members`
+- `backend/app/services/cash_service.py:284` — `search_members`
 
 **Parameters**
 
@@ -102,7 +102,7 @@ Record an offline payment and activate the member. Returns (payment, member, pdf
 **Calls into**
 
 - `backend/app/schemas/cash.py:51` — `CashPaymentOut`
-- `backend/app/services/cash_service.py:59` — `log_cash_payment`
+- `backend/app/services/cash_service.py:60` — `log_cash_payment`
 - `backend/app/services/idempotency_service.py:116` — `complete`
 - `backend/app/services/idempotency_service.py:40` — `claim`
 
@@ -213,7 +213,7 @@ Download the proof-of-payment receipt for an offline payment.
 **Calls into**
 
 - `backend/app/services/audit_service.py:47` — `record_audit`
-- `backend/app/services/cash_service.py:225` — `render_receipt`
+- `backend/app/services/cash_service.py:227` — `render_receipt`
 
 **Parameters**
 
@@ -253,7 +253,7 @@ Record end-of-day count. Returns (reconciliation, alert_triggered). _(from `cash
 **Calls into**
 
 - `backend/app/schemas/cash.py:107` — `ReconciliationOut`
-- `backend/app/services/cash_service.py:348` — `reconcile`
+- `backend/app/services/cash_service.py:350` — `reconcile`
 
 **Request body** (`application/json`): [`ReconciliationRequest`](#reconciliationrequest)
 

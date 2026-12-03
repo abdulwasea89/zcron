@@ -77,7 +77,7 @@ export default function SetPassword() {
     <AuthScreen
       title={signedIn ? "Confirm your password" : "Create a password"}
       subtitle={signedIn
-        ? "You already have an Acron account, so enter your current password. It stays the same for all your gyms."
+        ? "You already have an Zcron account, so enter your current password. It stays the same for all your gyms."
         : "You'll use this with your email and org code to sign in."}
       back
       progress={flowPosition(JOIN_FLOW, "/(auth)/join/set-password")}

@@ -6,7 +6,7 @@ from pathlib import Path
 import hashlib
 import json
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -159,13 +159,18 @@ async def _item_with_trainers(
 async def list_directory(
     status: MemberStatus | None = None,
     role: Role | None = None,
+    q: str | None = Query(default=None, max_length=100, description="Search name, email or phone."),
+    ids: str | None = Query(default=None, max_length=4000, description="Comma-separated member ids to fetch."),
+    limit: int | None = Query(default=None, ge=1, le=200, description="Page size; omit for every member."),
+    offset: int = Query(default=0, ge=0),
     ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
     session: AsyncSession = Depends(get_session),
 ):
     # Read-only roles (front desk) see members only — never the staff list.
     if not role_has(ctx.role, Capability.MANAGE_MEMBERS):
         role = Role.MEMBER
-    rows = await members.directory(session, org_id=ctx.org_id, status=status, role=role)
+    id_list = [i for i in ids.split(",") if i][:100] if ids is not None else None
+    rows = await members.directory(session, org_id=ctx.org_id, status=status, role=role, q=q, ids=id_list, limit=limit, offset=offset)
     names = await _trainer_names(session, ctx.org_id)
     if rows and role_has(ctx.role, Capability.VIEW_STAFF_COMPENSATION):
         await record_audit(
@@ -173,7 +178,7 @@ async def list_directory(
             actor_user_id=ctx.user_id, entity_type="member_directory",
             metadata={"record_count": len(rows)},
         )
-    plans = await _current_plan_names(session, ctx.org_id)
+    plans = await _current_plan_names(session, ctx.org_id, [m.id for m, _u in rows] if (limit is not None or id_list is not None) else None)
     out = []
     for m, u in rows:
         item = _item(m, u, trainers=names.get(m.id), include_compensation=role_has(ctx.role, Capability.VIEW_STAFF_COMPENSATION))
@@ -182,7 +187,7 @@ async def list_directory(
     return out
 
 
-async def _current_plan_names(session: AsyncSession, org_id: str) -> dict[str, str]:
+async def _current_plan_names(session: AsyncSession, org_id: str, member_ids: list[str] | None = None) -> dict[str, str]:
     """member_id -> name of the plan on their most recent subscription."""
     from app.models.plan import MembershipPlan
     from app.models.subscription import Subscription
@@ -190,11 +195,24 @@ async def _current_plan_names(session: AsyncSession, org_id: str) -> dict[str, s
     rows = (await session.execute(
         select(Subscription.member_id, MembershipPlan.name, Subscription.started_at)
         .join(MembershipPlan, MembershipPlan.id == Subscription.plan_id)
-        .where(Subscription.organization_id == org_id)
+        .where(Subscription.organization_id == org_id,
+               *( [Subscription.member_id.in_(member_ids)] if member_ids is not None else [] ))
         .order_by(Subscription.started_at)
     )).all()
     # Ordered oldest first, so the latest subscription wins.
     return {member_id: name for member_id, name, _started in rows}
+
+
+@router.get("/counts", response_model=dict[str, int])
+async def directory_counts(
+    role: Role | None = None,
+    ctx: TenantContext = Depends(require_capability(Capability.VIEW_MEMBERS)),
+    session: AsyncSession = Depends(get_session),
+):
+    """How many members are in each status, for the directory's filter chips."""
+    if not role_has(ctx.role, Capability.MANAGE_MEMBERS):
+        role = Role.MEMBER
+    return await members.status_counts(session, org_id=ctx.org_id, role=role)
 
 
 @router.get("/assigned-to-me", response_model=list[ClientAssignment])

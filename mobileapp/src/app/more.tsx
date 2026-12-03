@@ -34,7 +34,7 @@ function sectionsFor(role: UserRole | undefined, unread: number): Section[] {
         { icon: "megaphone-outline", label: "Announcement", href: "/announce" },
         { icon: "person-add-outline", label: "Team invites", href: "/team" as Href },
         { icon: "stats-chart-outline", label: "Revenue", href: "/gym-settings/revenue" },
-        { icon: "sparkles-outline", label: "Ask Acron AI", href: "/assistant" },
+        { icon: "sparkles-outline", label: "Ask Zcron AI", href: "/assistant" },
         ...(role === "owner" ? [{ icon: "business-outline" as IconName, label: "Gym settings", href: "/gym-settings" as Href }] : []),
       ] },
     ];

@@ -102,8 +102,10 @@ export default function Revenue() {
   const period = byRange[range];
   const members = useGet<RevenueAnalytics>("/analytics/revenue", EVENTS);
   const sinceIso = useMemo(() => new Date(Date.now() - (RANGES.find((r) => r.key === range)!.days) * 86_400_000).toISOString(), [range]);
-  const paymentsList = useGet<PaymentRow[]>(`/payments?since=${encodeURIComponent(sinceIso)}`, ["payment.recorded"]);
-  const directory = useGet<{ member_id: string; full_name: string | null; display_name: string | null; email: string }[]>("/members?role=member", ["membership.changed"]);
+  const paymentsList = useGet<PaymentRow[]>(`/payments?since=${encodeURIComponent(sinceIso)}&limit=50`, ["payment.recorded"]);
+  // Names for just the payments shown, not the whole member list.
+  const nameIds = [...new Set((paymentsList.data ?? []).filter((x) => ["succeeded", "completed", "paid"].includes(x.status)).sort((a, b) => new Date(b.paid_at ?? b.created_at).getTime() - new Date(a.paid_at ?? a.created_at).getTime()).slice(0, 8).map((x) => x.member_id).filter(Boolean))].join(",");
+  const directory = useGet<{ member_id: string; full_name: string | null; display_name: string | null; email: string }[]>(nameIds ? `/members?role=member&ids=${nameIds}` : null, ["membership.changed"]);
   const names = useMemo(() => new Map((directory.data ?? []).map((m) => [m.member_id, m.display_name || m.full_name || m.email])), [directory.data]);
   const refresh = () => { period.refetch(); members.refetch(); paymentsList.refetch(); };
 

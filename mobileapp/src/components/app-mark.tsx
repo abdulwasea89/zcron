@@ -2,7 +2,7 @@ import React from "react";
 import Svg, { Rect } from "react-native-svg";
 
 /**
- * The Acron app icon: a barbell on a purple rounded tile. Drawn on a 96-unit
+ * The Zcron app icon: a barbell on a purple rounded tile. Drawn on a 96-unit
  * grid. `assets/images/splash-icon.png` is rendered from this same drawing
  * (see MARK_SVG), so the native splash and the in-app splash line up exactly.
  */
@@ -21,7 +21,7 @@ export const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96
 
 export function AppMark({ size = 96 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 96 96" accessibilityLabel="Acron">
+    <Svg width={size} height={size} viewBox="0 0 96 96" accessibilityLabel="Zcron">
       <Rect width={96} height={96} rx={26} fill={MARK_COLOR} />
       {SHAPES.map((s, i) => (
         <Rect key={i} x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} fill="#ffffff" />

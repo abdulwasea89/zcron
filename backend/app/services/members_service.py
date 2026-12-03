@@ -55,8 +55,13 @@ from app.models.base import utcnow
 
 async def directory(
     session: AsyncSession, *, org_id: str, status: MemberStatus | None = None,
-    role: Role | None = None,
+    role: Role | None = None, q: str | None = None, ids: list[str] | None = None,
+    limit: int | None = None, offset: int = 0,
 ) -> list[tuple[OrganizationMember, User]]:
+    """Members of a gym. Without `limit` every row is returned (web portal);
+    the mobile app pages with `limit`/`offset` and searches with `q`."""
+    from sqlalchemy import or_
+
     stmt = (
         select(OrganizationMember, User)
         .join(User, User.id == OrganizationMember.user_id)
@@ -66,8 +71,30 @@ async def directory(
         stmt = stmt.where(OrganizationMember.member_status == status)
     if role is not None:
         stmt = stmt.where(OrganizationMember.role == role)
-    rows = (await session.execute(stmt.order_by(OrganizationMember.created_at))).all()
+    if ids is not None:
+        stmt = stmt.where(OrganizationMember.id.in_(ids))
+    if q:
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(or_(
+            OrganizationMember.display_name.ilike(term), User.full_name.ilike(term),
+            User.email.ilike(term), OrganizationMember.phone.ilike(term),
+        ))
+    stmt = stmt.order_by(OrganizationMember.created_at.desc() if limit is not None else OrganizationMember.created_at)
+    if limit is not None:
+        stmt = stmt.limit(limit).offset(offset)
+    rows = (await session.execute(stmt)).all()
     return [(m, u) for m, u in rows]
+
+
+async def status_counts(session: AsyncSession, *, org_id: str, role: Role | None = None) -> dict[str, int]:
+    """member_status -> how many, counted in the database."""
+    from sqlalchemy import func
+
+    stmt = select(OrganizationMember.member_status, func.count()).where(OrganizationMember.organization_id == org_id)
+    if role is not None:
+        stmt = stmt.where(OrganizationMember.role == role)
+    rows = (await session.execute(stmt.group_by(OrganizationMember.member_status))).all()
+    return {getattr(s, "value", s): n for s, n in rows}
 
 
 async def _get_member(session: AsyncSession, org_id: str, member_id: str) -> OrganizationMember:
