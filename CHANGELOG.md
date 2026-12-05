@@ -8,6 +8,14 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+### Added
+- A fine-line frame around the homepage hero, with lines extending beyond the
+  corners. It adapts to phone screens and leaves the navigation borderless.
+
+### Changed
+- This web-only patch includes the same freshly built Android 1.1.1 production
+  APK as v0.3.0; the mobile source is unchanged between the two tags.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

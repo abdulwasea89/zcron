@@ -113,7 +113,7 @@ export default async function Home() {
         <ScrollStory>
           {/* Hero */}
           <section className="home-hero">
-            <div className="home-wrap">
+            <div className="home-wrap home-frame">
               <div className="home-hero-text">
                 <div className="home-hero-copy">
                   <p className="home-eyebrow">Made for independent gyms</p>

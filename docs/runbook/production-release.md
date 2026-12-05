@@ -2,7 +2,11 @@
 
 Use this runbook with [Releasing](../releasing.md) and the
 [deployment guide](../../deploy/README.md). Release `v0.3.0` includes Android
-`1.1.1`. Publishing a GitHub release does not by itself deploy the website or API.
+`1.1.1`. The web-only patch `v0.3.1` adds the hero frame and includes the same
+new APK: the mobile source is identical between the two tags. Verify that with
+`git diff v0.3.0 v0.3.1 -- mobileapp` (no output). The APK build record retains
+`v0.3.0` as its source commit. Publishing a GitHub release does not by itself
+deploy the website or API.
 
 ## Prepare the source
 

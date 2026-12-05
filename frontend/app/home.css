@@ -25,7 +25,11 @@
 .home-link { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; margin-top: 1.25rem; font-size: 1rem; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--home-line); }
 .home-link:hover { text-decoration-color: currentColor; }
 .home-actions .home-link { margin-top: 0; }
-.home-hero { overflow: clip; }
+.home-hero { overflow: clip; padding-block: 1rem 2rem; }
+.home-frame { position: relative; width: calc(100% - 2rem); padding-block: 2.5rem; }
+.home-frame::before, .home-frame::after { content: ""; position: absolute; pointer-events: none; border-color: color-mix(in srgb, var(--foreground) 35%, var(--background)); }
+.home-frame::before { inset: 0 1rem; border-inline-width: 1px; border-inline-style: solid; }
+.home-frame::after { inset: 1rem 0; border-block-width: 1px; border-block-style: solid; }
 .home-hero-text { position: relative; display: grid; align-items: center; min-height: 38rem; padding-block: 5rem 4rem; }
 .home-hero-copy { position: relative; z-index: 1; }
 .home-hero-lede { max-width: 40ch; }
@@ -125,7 +129,10 @@
 @media (max-width: 47.99rem) {
   .home-hero-text { display: flex; flex-direction: column; align-items: stretch; padding-top: 3rem; padding-bottom: 0; }
   .home-hero-copy { max-width: none; }
-  .home h1 { font-size: clamp(2.9rem,10vw,4.5rem); }
+  .home h1 { font-size: clamp(2.25rem,9vw,4.5rem); }
+  .home-frame { width: calc(100% - 1rem); padding-inline: 1.75rem; }
+  .home-frame::before { inset-inline: 0.75rem; }
+  .home-frame::after { inset-block: 0.75rem; }
   .home-sculpture { position: relative; width: 100%; height: 17rem; right: auto; opacity: 1; margin-top: 1rem; }
   .home-hero-bottom { font-size: 0.875rem; }
   .home-window-body, .home-timeline, .home-split, .home-mobile-grid, .home-resource-grid, .home-closing-grid { grid-template-columns: minmax(0,1fr); }
