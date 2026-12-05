@@ -7,13 +7,14 @@ and time of each commit. The times use the author's local offset, shown with eac
 
 ## At a glance
 
-- **451 commits** across **71 working days**, from **2026-06-07 00:59 +0500** to **2026-11-29 17:03 +0500**.
+- **456 commits** across **73 working days**, from **2026-06-07 00:59 +0500** to **2026-12-05 14:12 +0500**.
 - 8 merge commits are left out because they carry no change of their own.
-- Total change: **+293,493 / -62,980** lines.
-- Commits touching each area: Backend 247, Web 257, Mobile 59, Docs 109, Shared 16, Requirements 8.
+- Total change: **+295,443 / -64,007** lines.
+- Commits touching each area: Backend 249, Web 258, Mobile 62, Docs 113, Shared 16, Requirements 8.
 
 | Month | Commits | Days active | Areas touched |
 | --- | ---: | ---: | --- |
+| 2026-12 | 5 | 2 | Docs 4, Mobile 3, Repo 3, Backend 2, Web 1 |
 | 2026-11 | 39 | 12 | Web 26, Backend 25, Docs 19, Repo 14, Mobile 13 |
 | 2026-10 | 227 | 25 | Backend 162, Web 158, Docs 43, Repo 30, Mobile 7 |
 | 2026-09 | 37 | 8 | Web 24, Backend 16, Docs 7, Mobile 5, Repo 1 |
@@ -22,6 +23,32 @@ and time of each commit. The times use the author's local offset, shown with eac
 | 2026-06 | 2 | 2 | Backend 2, Repo 2, Web 1, Mobile 1, Docs 1, Requirements 1 |
 
 ## History
+
+### 2026-12
+
+#### 2026-12-05
+
+- **14:12 +0500** `c5d8959` Refresh public website and prepare production Android release  
+  _Web, Mobile, Docs, Repo · 24 files · +498/-336_
+
+#### 2026-12-03
+
+- **12:59 +0500** `32bf83e` Mobile app receives over-the-air updates (expo-updates)  
+  _Mobile · 4 files · +96/-3_
+- **12:59 +0500** `15b71e8` chore(release): v0.2.0  
+  _Docs, Repo · 2 files · +10/-5_
+- **12:52 +0500** `622bf7c` Keep plain defaults on the new member and payment query options  
+  _Backend, Docs · 4 files · +40/-37_
+- **12:50 +0500** `6fd11ae` Fast large gyms in the app, Zcron name and icon, in-app Safepay  
+  _Backend, Mobile, Docs, Repo · 62 files · +1,306/-646_
+  > - Members API: limit, offset, q and ids on GET /members, GET /members/counts,
+  > limit on GET /payments; the mobile member list pages 50 at a time and the
+  > dashboard and revenue screens fetch only what they show.
+  > - Mobile app renamed Zcron with the Z icon; amounts in the gym's currency,
+  > shortened (Rs 3.9M); "Finish setting up" card removed.
+  > - Safepay checkout opens inside the app (react-native-webview).
+  > - EAS builds use https://api.zcron.online and produce APKs; app 1.1.0.
+  > - Safe dependency fixes (ws, cross-spawn, terser); API reference regenerated.
 
 ### 2026-11
 

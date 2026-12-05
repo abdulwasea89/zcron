@@ -8,6 +8,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 - A new homepage with a member-app preview, setup guide, and resource links.
 - Billing and acceptable-use pages, linked from the policy hub and footer.
@@ -136,7 +138,8 @@ in the [commit log](docs/history/commit-log.md); how to cut a release is in
   build-time tooling only.
 - The web app no longer sends an `X-Powered-By` header.
 
-[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/abdulwasea89/zcron/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/abdulwasea89/zcron/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/abdulwasea89/zcron/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/abdulwasea89/zcron/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/abdulwasea89/zcron/compare/v0.1.0...v0.1.1
