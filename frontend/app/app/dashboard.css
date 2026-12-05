@@ -1173,8 +1173,19 @@
    and front desk grows to meet recent payments, so no column leaves a gap. */
 .dash-main { align-items: stretch; }
 .dash-main > .dash-col { display: flex; flex-direction: column; }
-.dash-main > .dash-col > section:last-child { flex: 1; display: flex; flex-direction: column; }
-.dash-main > .dash-col > section:last-child > :last-child { flex: 1; }
+.dash-main > .dash-col > section:last-child { display: flex; flex-direction: column; }
+
 .dash-main > .dash-bottom-panel { align-self: stretch; }
 .dash-main > .dash-col > section:last-child > :last-child { display: flex; flex-direction: column; }
 .dash-main > .dash-col > section:last-child .dash-chart { flex: 1; min-height: clamp(14rem, 24cqi, 18rem); height: auto; }
+
+/* The payment chart keeps its own height. It never stretches to match the taller column beside it. */
+.dash-main > .dash-col > section .dash-chart,
+.dash-main > .dash-col > section:last-child .dash-chart { flex: none !important; height: clamp(14rem, 22vw, 16rem) !important; min-height: 0 !important; max-height: 16rem !important; }
+
+/* Both columns end together: the left column stretches to the rail's height and its last card takes the slack. */
+.dash-main { align-items: stretch; }
+.dash-main > .dash-col { grid-auto-rows: auto; grid-template-rows: none; align-content: stretch; }
+.dash-main > .dash-col > section:last-child { align-self: stretch; }
+.dash-main > .dash-col { display: flex !important; flex-direction: column; }
+.dash-main > .dash-col > section:last-child { flex: 1; }

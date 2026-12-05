@@ -3,7 +3,10 @@ import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ['10.35.197.85', '10.14.225.85'],
+  // Dev server only: let a phone reach it over the LAN or an ngrok tunnel. Without this,
+  // Next blocks the dev scripts from those origins, the page never hydrates, and every
+  // client-side control (like the mobile menu) is dead.
+  allowedDevOrigins: ['10.35.197.85', '10.14.225.85', '*.ngrok-free.app', '*.ngrok-free.dev', '*.ngrok.app', '*.ngrok.io', '*.ngrok.dev'],
   turbopack: {
     root: path.resolve(__dirname),
   },

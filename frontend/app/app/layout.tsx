@@ -13,6 +13,8 @@ import { OfflineSyncStatus } from "@/components/OfflineSyncStatus";
 import { BackendError, backend } from "@/lib/backend";
 import { isAuthenticated } from "@/lib/session";
 import "./workspace.css";
+import "./grid-ui.css";
+import { GRID_BOOT_SCRIPT, GridStyleSync } from "@/components/GridStyle";
 import type { OrganizationOut } from "@/lib/types";
 import { CommandPalette } from "@/components/CommandPalette";
 import { TableSelection } from "@/components/TableSelection";
@@ -132,6 +134,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SettingsProvider>
+      <script dangerouslySetInnerHTML={{ __html: GRID_BOOT_SCRIPT }} />
+      <GridStyleSync />
       {org.onboarding_complete ? (
         <RealtimeProvider>
           <AssistantChatsProvider key={org.id}>{frame}</AssistantChatsProvider>

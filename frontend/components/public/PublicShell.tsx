@@ -4,11 +4,15 @@ import { BRAND, SUPPORT_EMAIL } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ScrollHeader } from "@/components/public/ScrollHeader";
 import { Logo } from "@/components/public/Logo";
+import { MobileMenu } from "@/components/public/MobileMenu";
+import { NavLinks } from "@/components/public/NavLinks";
+import "@/app/site-frame.css";
 
 const NAV = [
   { href: "/#features", label: "Features" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -19,9 +23,13 @@ const footerGroups = [
     { href: "/mobile", label: "Mobile app" },
     { href: "/about", label: `About ${BRAND}` },
   ] },
-  { heading: "Getting started", links: [
+  { heading: "Learn", links: [
+    { href: "/blog", label: "Guides and articles" },
+    { href: "/case-studies", label: "Case studies" },
     { href: "/getting-started", label: "Gym setup guide" },
     { href: "/payments-guide", label: "Gym payments guide" },
+  ] },
+  { heading: "Getting started", links: [
     { href: "/join", label: "Join a gym" },
     { href: "/redeem", label: "Accept a staff invite" },
     { href: "/redeem/member", label: "Accept a member invite" },
@@ -53,7 +61,7 @@ export function PublicShell({
   announcement?: ReactNode;
 }) {
   return (
-    <div className="public-site flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="public-site site-frame flex min-h-dvh flex-col bg-background text-foreground">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"
@@ -64,19 +72,9 @@ export function PublicShell({
       <ScrollHeader>
         <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 lg:gap-8 px-5 lg:px-8">
           <Link href="/" aria-label={`${BRAND} home`} className="shrink-0">
-            <Logo />
+            <Logo collapsible />
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded-md px-3 py-1.5 text-[15px] text-foreground/80 transition-colors hover:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <NavLinks links={NAV} />
           <div className="ml-auto flex items-center gap-2.5">
             {signedIn ? (
               <Link
@@ -89,7 +87,7 @@ export function PublicShell({
               <>
                 <Link
                   href="/login"
-                  className="inline-flex h-9 items-center px-2 text-sm font-medium text-foreground/80 transition-colors hover:text-foreground"
+                  className="hidden h-9 items-center px-2 text-sm font-medium text-foreground/80 transition-colors hover:text-foreground lg:inline-flex"
                 >
                   Log in
                 </Link>
@@ -101,11 +99,9 @@ export function PublicShell({
                 </Link>
               </>
             )}
+            <MobileMenu links={NAV} signedIn={signedIn} />
           </div>
         </div>
-        <nav aria-label="Mobile main" className="flex gap-5 overflow-x-auto px-5 py-3 text-sm lg:hidden">
-          {NAV.map((item) => <Link key={item.href} href={item.href} className="shrink-0 text-muted-foreground hover:text-foreground">{item.label}</Link>)}
-        </nav>
       </ScrollHeader>
 
       <main id="main" tabIndex={-1} className="flex-1 scroll-mt-28 focus:outline-none">
@@ -123,7 +119,7 @@ export function PublicShell({
                 </a>
               )}
             </div>
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
               {footerGroups.map(({ heading, links }) => (
                 <div key={heading}>
                   <h2 className="mb-2 text-sm font-semibold">{heading}</h2>

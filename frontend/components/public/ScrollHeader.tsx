@@ -14,11 +14,13 @@ export function ScrollHeader({ children }: { children: ReactNode }) {
     let travel = 0;
     let direction = 0;
     let frame = 0;
+    header.dataset.scrolled = String(window.scrollY > 8);
 
     const update = () => {
       frame = 0;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       const current = Math.min(maxScroll, Math.max(0, window.scrollY));
+      header.dataset.scrolled = String(current > 8);
       const delta = current - previous;
       previous = current;
       if (current <= header.offsetHeight || header.contains(document.activeElement)) {

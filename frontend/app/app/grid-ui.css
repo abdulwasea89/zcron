@@ -1,0 +1,114 @@
+/* Grid layout for the whole workspace. On by default; Settings → Preferences turns it off.
+   Scoped to html[data-grid="on"], which only exists inside /app, so off (and every public page) is untouched.
+   The rules are global on purpose: dialogs, menus and toasts render outside the app frame. */
+html[data-grid="on"] {
+  --g-line: color-mix(in srgb, var(--foreground) 14%, var(--background));
+  --g-strong: color-mix(in srgb, var(--foreground) 30%, var(--background));
+  --g-soft: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  --radius-xs: 0px; --radius-sm: 0px; --radius-md: 0px; --radius-lg: 0px; --radius-xl: 0px; --radius-2xl: 0px; --radius-3xl: 0px;
+}
+
+/* 1. Square everything. Dots, avatars, spinners and switches stay round. */
+html[data-grid="on"] *:not(.rounded-full, [class*="rounded-full"], [class*="rounded-[50%]"], svg, svg *, [data-slot="switch"], [role="switch"], [role="switch"] *),
+html[data-grid="on"] *::before, html[data-grid="on"] *::after { border-radius: 0 !important; }
+html[data-grid="on"] *:not(svg, svg *) { box-shadow: none !important; text-shadow: none !important; }
+
+/* 2. Two lines run the full height of the page, one at each edge of the content, with square handles top and bottom. */
+html[data-grid="on"] .app-panel { position: relative; display: flex; flex-direction: column; }
+html[data-grid="on"] .app-content { position: relative; flex: 1 1 auto; min-height: calc(100dvh - var(--app-header-height)); border-inline: 1px solid var(--g-strong); padding-inline: 0; }
+html[data-grid="on"] .app-content > * { padding-inline: var(--app-gutter); }
+html[data-grid="on"] .app-content::before, html[data-grid="on"] .app-content::after { content: ""; position: absolute; top: calc(var(--app-padding-block) - 4px); width: 9px; height: 9px; background: var(--background); border: 1px solid var(--g-strong); pointer-events: none; z-index: 2; }
+html[data-grid="on"] .app-content::before { left: -5px; }
+html[data-grid="on"] .app-content::after { right: -5px; }
+@media (width >= 64rem) {
+  html[data-grid="on"] .app-content { min-height: 100dvh; }
+}
+
+/* 3. The frame itself and the sidebar: one hairline, no floating panel. */
+html[data-grid="on"] .app-frame { background: var(--background); }
+html[data-grid="on"] .app-panel { border-left: 1px solid var(--g-strong); }
+
+/* 4. Controls: every field and secondary button has a visible, square, strong border. */
+html[data-grid="on"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) { border-color: var(--g-strong); }
+html[data-grid="on"] :is([class~="border-foreground/10"], [class~="border-foreground/15"], [class~="border-foreground/20"], [class~="border-foreground/25"]) { border-color: var(--g-strong); }
+html[data-grid="on"] :is(input, select, textarea):focus-visible { outline: 2px solid var(--brand); outline-offset: -1px; }
+html[data-grid="on"] button:not([class*="bg-brand"], [class*="bg-danger"], [class*="bg-foreground"]):active { transform: scale(0.985); }
+
+/* 5. Tables: an outer box and a line between every row and column, header on a faint tint. */
+html[data-grid="on"] .app-content table { border-collapse: collapse; border: 1px solid var(--g-strong); }
+html[data-grid="on"] .app-content :is(th, td) { border: 1px solid var(--g-line); }
+html[data-grid="on"] .app-content thead :is(th, td) { background: var(--g-soft); border-bottom-color: var(--g-strong); }
+html[data-grid="on"] .app-content tbody tr:hover { background: var(--g-soft); }
+
+/* 6. Cards and panels: flush, hairline, no glass. */
+html[data-grid="on"] :is(.glass-card, .card, [class*="glass-card"]) { background: var(--background); border-color: var(--g-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-grid="on"] .app-content :is([class*="bg-card"], [class*="bg-surface"]) { border-color: var(--g-line); }
+
+/* 7. Dialogs, sheets, menus, popovers, command palette and toasts: solid, square, strong border. They render outside the frame. */
+html[data-grid="on"] :is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [data-sonner-toast], [cmdk-root], [data-radix-popper-content-wrapper] > *, [class*="animate-pop-in"]) {
+  border: 1px solid var(--g-strong) !important; background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-grid="on"] [role="dialog"] :is(header, [class*="border-b"]) { border-color: var(--g-line); }
+html[data-grid="on"] :is([data-overlay], [class*="bg-black/"]) { backdrop-filter: none; }
+html[data-grid="on"] [role="menuitem"]:hover, html[data-grid="on"] [role="option"]:hover { background: var(--g-soft); }
+
+/* 8. Dashboard: flush cells on one grid. */
+html[data-grid="on"] .dashboard { padding-inline: 0; }
+html[data-grid="on"] .dash-header { padding: 0 var(--app-gutter) 1.25rem; border-bottom: 1px solid var(--g-strong); }
+html[data-grid="on"] .dash-kpis { gap: 0; margin: 0; border-bottom: 1px solid var(--g-strong); }
+html[data-grid="on"] .dashboard .dash-kpi { border: 0; border-right: 1px solid var(--g-line); background: transparent; padding: 1.1rem var(--app-gutter); }
+html[data-grid="on"] .dashboard .dash-kpi:last-child { border-right: 0; }
+html[data-grid="on"] .dashboard a.dash-kpi:hover { background: var(--g-soft); }
+html[data-grid="on"] .dash-main { gap: 0; align-items: stretch; }
+html[data-grid="on"] .dash-main > .dash-col { border-right: 1px solid var(--g-line); gap: 0; }
+html[data-grid="on"] .dash-main > .dash-rail { gap: 0; }
+html[data-grid="on"] :is(.dash-col, .dash-rail) > section,
+html[data-grid="on"] .dash-ops-grid > section,
+html[data-grid="on"] .dash-main > .dash-bottom-panel { border: 0; border-bottom: 1px solid var(--g-line); background: transparent; }
+html[data-grid="on"] .dash-ops-grid { gap: 0; }
+html[data-grid="on"] .dash-ops-grid > section:first-child { border-right: 1px solid var(--g-line); }
+html[data-grid="on"] :is(.dash-col, .dash-rail) > section:last-child { border-bottom: 0; }
+html[data-grid="on"] .dash-chart-tooltip { background: var(--background); border: 1px solid var(--g-strong); }
+html[data-grid="on"] .dash-section-heading { border-bottom: 1px solid var(--g-line); }
+
+@media (max-width: 63.99rem) {
+  html[data-grid="on"] .dash-main > .dash-col { border-right: 0; }
+  html[data-grid="on"] .dash-main > .dash-rail { border-top: 1px solid var(--g-strong); }
+  html[data-grid="on"] .app-panel { border-left: 0; }
+}
+@media (max-width: 40rem) {
+  html[data-grid="on"] .dashboard .dash-kpi { border-bottom: 1px solid var(--g-line); }
+}
+@container (max-width: 50rem) {
+  html[data-grid="on"] .dash-ops-grid > section:first-child { border-right: 0; }
+}
+
+/* 9. Lines run rail to rail. A table's wrapper breaks out of the page padding, so every row line meets both rails and the
+   rails read as the table's own left and right edges. Header, toolbar and tab rows get the same full-width line. */
+html[data-grid="on"] .app-content :is(div, section):has(> table.data-table, > table) { margin-inline: calc(-1 * var(--app-gutter)); }
+html[data-grid="on"] .app-content table { border-inline: 0; width: 100%; }
+html[data-grid="on"] .app-content table :is(th, td):first-child { border-left: 0; padding-left: var(--app-gutter) !important; }
+html[data-grid="on"] .app-content table :is(th, td):last-child { border-right: 0; padding-right: var(--app-gutter) !important; }
+html[data-grid="on"] .app-content table tbody tr { border-color: var(--g-line); }
+html[data-grid="on"] .app-content table :is(tr, td, th) { border-color: var(--g-line); }
+html[data-grid="on"] .app-content table thead :is(th, td) { border-bottom: 1px solid var(--g-strong); border-top: 1px solid var(--g-strong); }
+html[data-grid="on"] .app-content table tbody tr:last-child td { border-bottom: 1px solid var(--g-strong); }
+/* The tab + filter row: one line under the whole row, not only under the tabs. */
+html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"]) { position: relative; margin-inline: calc(-1 * var(--app-gutter)); padding: 0 var(--app-gutter) 0.5rem; border-bottom: 1px solid var(--g-line); }
+
+/* 10. End to end: each line carries on past both rails to the edges of the panel.
+   Done with a pseudo-element on the first and last cell of a row (and on the toolbar and header rows), so the
+   line is one continuous stroke that crosses the rails. The panel clips whatever is beyond it. */
+html[data-grid="on"] .app-panel { overflow-x: clip; }
+@media (width >= 64rem) {
+  html[data-grid="on"] .app-content :is(div, section):has(> table) { overflow: visible !important; }
+}
+html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::before,
+html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::after {
+  content: ""; position: absolute; bottom: -1px; height: 1px; width: 100vw; background: var(--g-line); pointer-events: none;
+}
+html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::before { right: 100%; }
+html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::after { left: 100%; }
+/* page header rows that already carry a bottom border */
+html[data-grid="on"] .app-content > [class*="border-b"], html[data-grid="on"] .app-content > * > [class*="border-b"]:first-child { position: relative; border-color: var(--g-strong); }
+html[data-grid="on"] .app-content > [class*="border-b"]::after, html[data-grid="on"] .app-content > * > [class*="border-b"]:first-child::after { content: ""; position: absolute; bottom: -1px; left: calc(-100vw); width: 300vw; height: 1px; background: var(--g-strong); pointer-events: none; }

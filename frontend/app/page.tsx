@@ -2,13 +2,21 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import Link from "@/components/SiteLink";
 import type { ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown } from "lucide-react";
+import {
+  ArrowRight, Banknote, Building2, CalendarDays, Check, CreditCard, Plus, ScrollText,
+  ShieldCheck, Smartphone, UserCheck, Users, Wallet,
+} from "lucide-react";
 import { FrontDesk } from "@/components/home/FrontDesk";
 import { PlanPicker } from "@/components/home/PlanPicker";
+import { TiltCard } from "@/components/home/TiltCard";
+import { BentoGrid, BentoGridItem } from "@/components/ui/bento-grid";
+import { HeroBlocks } from "@/components/public/HeroBlocks";
 import { RoleTabs } from "@/components/home/RoleTabs";
 import { ScrollStory } from "@/components/home/ScrollStory";
 import { PublicShell } from "@/components/public/PublicShell";
+import { JsonLd } from "@/components/JsonLd";
 import { isAuthenticated } from "@/lib/session";
+import { organizationLd, websiteLd } from "@/lib/seo";
 import { BRAND, TIERS } from "@/lib/site";
 import "./home.css";
 
@@ -86,6 +94,31 @@ const QUESTIONS = [
   { q: "What happens if a member taps Pay twice?", a: "Every payment carries a unique key, so a second tap on a bad connection is recognised as the same payment and is not charged again." },
 ];
 
+// Capability cells under the hero. Each one is a shipped feature, not a customer claim.
+const CAPABILITIES = [
+  { icon: Users, label: "Memberships" },
+  { icon: CreditCard, label: "Card payments" },
+  { icon: CalendarDays, label: "Classes" },
+  { icon: UserCheck, label: "Front desk" },
+  { icon: Wallet, label: "Cash drawer" },
+  { icon: Banknote, label: "Payroll" },
+  { icon: ShieldCheck, label: "Approvals" },
+  { icon: Building2, label: "Multi-gym" },
+  { icon: ScrollText, label: "Audit log" },
+  { icon: Smartphone, label: "Mobile app" },
+];
+
+const BENTO: { title: string; description: string; icon: typeof Users; span?: string; rows: [string, string][] }[] = [
+  { title: "Memberships", description: "Plans, pauses, freezes and renewals for every member.", icon: Users, span: "md:col-span-2",
+    rows: [["Monthly Unlimited", "Active"], ["10-class pack", "6 left"], ["Day pass", "Used today"], ["Student plan", "Paused"]] },
+  { title: "Card and cash payments", description: "Cards land in your Stripe account. Cash is logged at the desk.", icon: CreditCard,
+    rows: [["Card · Stripe", "$149.00"], ["Cash · front desk", "$73.00"], ["Transfer", "$60.00"]] },
+  { title: "Classes and waitlists", description: "Capacity limits, bookings, and a freed spot goes to the next person.", icon: CalendarDays,
+    rows: [["Boxing · 6:00 PM", "20 / 20"], ["Waitlist", "3 waiting"], ["Yoga · 7:30 PM", "11 / 16"]] },
+  { title: "Staff and payroll", description: "Salary, hours, classes and commission in one run you review and lock.", icon: Banknote, span: "md:col-span-2",
+    rows: [["Fixed salary", "$1,500.00"], ["Hours · 40 × $25", "$1,000.00"], ["Classes · 12 × $30", "$360.00"], ["Run status", "Locked"]] },
+];
+
 const button = "home-button";
 const buttonPrimary = "home-button home-button-primary";
 
@@ -109,32 +142,71 @@ export default async function Home() {
 
   return (
     <PublicShell signedIn={signedIn}>
+      <JsonLd data={[
+        organizationLd,
+        websiteLd,
+        { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: QUESTIONS.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+      ]} />
       <div className={`home ${display.variable}`}>
         <ScrollStory>
           {/* Hero */}
+          <div className="home-ticker">
+            <div className="home-wrap">
+              <span>Member payments go straight to your own Stripe account.</span>
+              <span className="home-ticker-end">From ${TIERS[0].price}/mo <i aria-hidden="true" /> Web · iOS · Android</span>
+            </div>
+          </div>
           <section className="home-hero">
-            <div className="home-wrap home-frame">
-              <div className="home-hero-text">
-                <div className="home-hero-copy">
-                  <p className="home-eyebrow">Made for independent gyms</p>
-                  <h1 data-hero-title>More movement.<br /><span>Less management.</span></h1>
-                  <p className="home-lede home-hero-lede">Your members, money, and team. Together in one workspace, from the first check-in to the last class.</p>
-                  <div className="home-actions">{primary}<a href="#product" className="home-link">Take a closer look <ArrowRight size={16} aria-hidden="true" /></a></div>
-                  {!signedIn && <p className="home-small">Here to train? <Link href="/join">Join your gym</Link></p>}
-                </div>
-                <div className="home-sculpture" aria-hidden="true">
-                  <svg viewBox="0 0 600 660" fill="none">
-                    {Array.from({ length: 34 }, (_, i) => <ellipse key={i} cx="300" cy={160 + i * 10} rx={100 + Math.sin(i / 7) * 65} ry="105" transform="rotate(-28 300 330)" />)}
-                  </svg>
-                </div>
+            <div className="home-wrap home-hero-grid">
+              <div className="home-hero-copy">
+                <h1 data-hero-title>More movement.<br /><span>Less management.</span></h1>
+                <p className="home-lede home-hero-lede">Your members, money, and team. Together in one workspace, from the first check-in to the last class.</p>
+                <div className="home-actions">{primary}<a href="#product" className="home-link">Take a closer look <ArrowRight size={16} aria-hidden="true" /></a></div>
+                {!signedIn && <p className="home-small">Here to train? <Link href="/join">Join your gym</Link></p>}
               </div>
-              <div className="home-hero-bottom"><span>Built around the way your gym moves.</span><a href="#product">Meet your workspace <span aria-hidden="true">↘</span></a></div>
+              <HeroBlocks />
+            </div>
+            <div className="home-wrap home-hero-bottom"><span>Built around the way your gym moves.</span><a href="#product">Meet your workspace <span aria-hidden="true">↘</span></a></div>
+          </section>
+
+          {/* Capabilities */}
+          <section className="home-strip" aria-label="What is in the workspace">
+            <div className="home-wrap home-strip-grid">
+              <p className="home-strip-label"><strong>One workspace</strong> for everything a gym runs on.</p>
+              {CAPABILITIES.map(({ icon: Icon, label }) => (
+                <div key={label} className="home-strip-cell"><Icon size={20} aria-hidden="true" />{label}</div>
+              ))}
             </div>
           </section>
           <section id="product" className="home-section home-product">
             <div className="home-wrap">
               <Heading eyebrow="A little less admin" title="Everything starts at the desk." body="A clear view of who’s in, what’s paid, and what needs your attention." />
               <FrontDesk />
+            </div>
+          </section>
+
+          {/* Bento */}
+          <section className="home-section home-bento">
+            <div className="home-wrap">
+              <Heading eyebrow="The whole gym" title="One workspace. Every part of the day." body="Example figures shown." />
+              <BentoGrid className="mt-12">
+                {BENTO.map(({ title, description, icon: Icon, span, rows }) => (
+                  <BentoGridItem
+                    key={title}
+                    className={span}
+                    title={title}
+                    description={description}
+                    icon={<Icon size={18} aria-hidden="true" />}
+                    header={
+                      <div className="home-preview" aria-hidden="true">
+                        {rows.map(([k, v], i) => (
+                          <div key={k} className="home-row"><span>{k}</span><span className={i === 0 ? "home-tone-brand" : ""}>{v}</span></div>
+                        ))}
+                      </div>
+                    }
+                  />
+                ))}
+              </BentoGrid>
             </div>
           </section>
 
@@ -151,7 +223,7 @@ export default async function Home() {
               <ol className="home-timeline">
                 {DAY.map((d) => (
                   <li key={d.time} data-reveal>
-                    <span className="home-mono home-time">{d.time}</span>
+                    <span className="home-mono home-time"><b aria-hidden="true">{String(DAY.indexOf(d) + 1).padStart(2, "0")}</b>{d.time}</span>
                     <div>
                       <h3>{d.title}</h3>
                       <p>{d.body}</p>
@@ -205,21 +277,21 @@ export default async function Home() {
                 body="The setup checklist in your workspace walks you through each one. Member signup opens once a plan is live."
               />
               <ol className="home-setup-steps">
-                {STEPS.map((step, i) => <li key={step.title} data-reveal><span className="home-step-number">{i + 1}</span><h3>{step.title}</h3><p>{step.body}</p></li>)}
+                {STEPS.map((step, i) => <li key={step.title} data-reveal><span className="home-step-number">{String(i + 1).padStart(2, "0")}</span><h3>{step.title}</h3><p>{step.body}</p></li>)}
               </ol>
             </div>
           </section>
 
           <section className="home-section home-mobile">
             <div className="home-wrap home-mobile-grid">
-              <div className="home-phone" aria-label="Example member app showing a booked boxing class">
+              <TiltCard className="home-phone" label="Example member app showing a booked boxing class">
                 <div className="home-phone-top"><span>9:41</span><span>{BRAND}</span></div>
                 <p>Good evening, Sarah</p><h3>Make time<br />for you.</h3>
                 <div className="home-class-art" aria-hidden="true"><span /><span /><span /></div>
                 <div className="home-class-info"><strong>Boxing</strong><span>Today · 6:00 PM</span></div>
                 <p className="home-booking"><Check size={16} aria-hidden="true" /> You’re booked in</p>
                 <span className="home-phone-caption">Example member view</span>
-              </div>
+              </TiltCard>
               <div><Heading eyebrow="Beyond the front desk" title="Your gym goes with them." body="Give members a place to book a class, manage their plan, and stay connected to your gym. All from their phone." /><Link href="/mobile" className="home-link">Explore the mobile app <ArrowRight size={16} aria-hidden="true" /></Link><div className="home-mobile-notes"><p><strong>A place in the next class.</strong> Booking and waitlists in one place.</p><p><strong>A plan that moves with them.</strong> Members can pause or change their plan.</p></div></div>
             </div>
           </section>
@@ -250,16 +322,17 @@ export default async function Home() {
           <section className="home-section">
             <div className="home-wrap home-split">
               <div className="home-card home-card-flat" data-reveal>
+                <p className="home-eyebrow">Pricing</p>
                 <h2 className="home-h3">Plans by member count</h2>
                 <PlanPicker />
-                <Link href="/pricing" className="home-link">Compare all plans <ArrowRight size={14} aria-hidden="true" /></Link>
               </div>
               <div data-reveal>
-                <h2 className="home-h3">Questions</h2>
+                <p className="home-eyebrow">Questions</p>
+                <h2 className="home-h3">Common questions</h2>
                 <div className="home-faq">
                   {QUESTIONS.map(({ q, a }) => (
                     <details key={q}>
-                      <summary>{q}<ChevronDown size={16} aria-hidden="true" /></summary>
+                      <summary>{q}<Plus size={16} aria-hidden="true" /></summary>
                       <p>{a}</p>
                     </details>
                   ))}
@@ -283,6 +356,7 @@ export default async function Home() {
           {/* Closing */}
           <section className="home-section home-closing">
             <div className="home-wrap home-closing-grid" data-reveal>
+              <span className="home-closing-art" aria-hidden="true" />
               <h2>Set up your gym today</h2>
               <div>
                 <p className="home-lede">From ${TIERS[0].price} a month, on the web, iOS and Android. Your first plan can be live the same day.</p>

@@ -560,7 +560,7 @@
 .app-viewport-panel > div:last-child > :last-child { padding-bottom: 12px; }
 
 /* Dashboard: the chart fills its card, no empty band under it. */
-.dash-main > .dash-col > section:last-child .dash-chart { max-height: none !important; }
+/* chart height is fixed in dashboard.css */
 
 /* Tables inside modals are for reading, not bulk selection. */
 :is([role="dialog"], .sheet-modal) .data-table :is(tbody td, thead th):first-child::after { display: none !important; }

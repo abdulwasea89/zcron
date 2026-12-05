@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useGridStyle } from "@/components/GridStyle";
 import { useTheme } from "next-themes";
 import { AccountFields, emptyAccountFields, type AccountFieldsValue } from "@/components/settings/AccountFields";
 import { AuditWorkspace } from "@/components/settings/AuditWorkspace";
@@ -491,6 +492,9 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
               <Row label="Theme" description="How Zcron looks on this device">
                 <ThemePicker />
               </Row>
+              <Row label="Grid layout" description="Square cells and full-height lines, like the website. Off gives rounded cards. Saved on this device">
+                <GridSwitch />
+              </Row>
               <Row label="Connection" description="Live data sync status">
                 <ReadValue><LiveIndicator /></ReadValue>
               </Row>
@@ -650,6 +654,25 @@ export function SettingsView({ onNavigate }: { onNavigate?: () => void }) {
 /* Theme picker: buttons that call setTheme directly, mirroring the header
    toggle so choosing a theme always takes effect. A swatch makes each option
    readable at a glance. */
+function GridSwitch() {
+  const [on, setOn] = useGridStyle();
+  return (
+    <div className="flex items-center gap-3 sm:justify-end">
+      <span className="text-[12px] text-muted-foreground">{on ? "On" : "Off"}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label="Grid layout"
+        onClick={() => setOn(!on)}
+        className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${on ? "border-foreground bg-foreground" : "border-[var(--border)] bg-foreground/10"}`}
+      >
+        <span className={`absolute top-0.5 size-3.5 rounded-full transition-all ${on ? "left-[18px] bg-background" : "left-0.5 bg-foreground/60"}`} />
+      </button>
+    </div>
+  );
+}
+
 function ThemePicker() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);

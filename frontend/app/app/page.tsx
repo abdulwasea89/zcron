@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PaymentTrendChart, type PaymentTrendPoint } from "@/components/PaymentTrendChart";
 import { StatusDonut } from "@/components/StatusDonut";
+import { DashboardBars, type BarRow } from "@/components/DashboardBars";
 import { Check, ChevronRight, Circle, CircleDollarSign, Plus } from "lucide-react";
 import { DashboardEmptyState, DashboardRetry } from "@/components/DashboardUI";
 import { dashboardName, dashboardNumber } from "@/lib/dashboard-format";
@@ -374,6 +375,22 @@ export default async function DashboardPage() {
     .sort((a, b) => Date.parse(b.paid_at ?? b.created_at) - Date.parse(a.paid_at ?? a.created_at))
     .slice(0, 5);
   const formatTime = (value: string) => new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+  const currencyForBars = recentPayments[0]?.currency ?? "USD";
+  const byMethod = new Map<string, number>();
+  for (const p of payments ?? []) {
+    if (p.status !== "succeeded" && p.status !== "partially_refunded") continue;
+    byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + (p.amount - (p.refunded_amount ?? 0)));
+  }
+  const methodRows: BarRow[] = [...byMethod.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([method, amount]) => ({ label: titleCase(method), value: amount, display: money(amount, currencyForBars) }));
+  const classRows: BarRow[] = todaysClasses.slice(0, 6).map((c) => ({
+    label: `${c.title} · ${formatTime(c.starts_at)}`,
+    value: c.booked_count,
+    max: c.capacity,
+    display: `${c.booked_count} of ${c.capacity}`,
+    hint: `${Math.round((c.booked_count / Math.max(1, c.capacity)) * 100)}% full`,
+  }));
   const trend = payments ? paymentTrend(payments, org?.timezone || "UTC") : null;
 
   const orgDisplayName = org?.name || "Workspace";
@@ -562,6 +579,43 @@ export default async function DashboardPage() {
             </section>
           )}
 
+          {/* More charts, from data already on this page */}
+          {canViewBusinessMetrics && (
+            <div className="dash-ops-grid" aria-label="Revenue and classes">
+              <section>
+                <div className="dash-section-heading">
+                  <div>
+                    <h2>Revenue by method</h2>
+                    <p className="dash-meta">Last 15 days, after refunds</p>
+                  </div>
+                </div>
+                {payments === null ? (
+                  <DashboardRetry>Payments couldn&apos;t load.</DashboardRetry>
+                ) : methodRows.length ? (
+                  <DashboardBars rows={methodRows} label="Revenue by payment method" />
+                ) : (
+                  <p className="dash-meta">No payments in the last 15 days.</p>
+                )}
+              </section>
+              <section>
+                <div className="dash-section-heading">
+                  <div>
+                    <h2>Class fill today</h2>
+                    <p className="dash-meta">Booked against capacity</p>
+                  </div>
+                  <Link href="/app/classes" className="dash-link">Schedule</Link>
+                </div>
+                {workspaceClasses === null ? (
+                  <DashboardRetry>Class schedule couldn&apos;t load.</DashboardRetry>
+                ) : classRows.length ? (
+                  <DashboardBars rows={classRows} label="Class fill today" />
+                ) : (
+                  <p className="dash-meta">No classes scheduled today.</p>
+                )}
+              </section>
+            </div>
+          )}
+
           {/* Trainer: clients + upcoming classes */}
           {isTrainer && (
             <div className="dash-ops-grid" aria-label="Trainer workspace">
@@ -670,6 +724,45 @@ export default async function DashboardPage() {
               )}
             </section>
           )}
+
+      {canManageWorkspace && (
+        <section aria-label="Recent payments">
+          <div className="dash-section-heading">
+            <div>
+              <h2>Recent payments</h2>
+              <p className="dash-meta">Last 15 days</p>
+            </div>
+            <Link href="/app/payments" className="dash-link">View all</Link>
+          </div>
+          {payments === null ? (
+            <DashboardRetry>Recent payments couldn&apos;t load.</DashboardRetry>
+          ) : recentPayments.length ? (
+            <ul className="dash-record-list">
+              {recentPayments.map((payment) => (
+                <li key={payment.id}>
+                  <Link href="/app/payments" className="dash-payment-row">
+                    <div className="dash-payment-left">
+                      <PaymentMethodIcon method={payment.method} />
+                      <div className="dash-payment-text">
+                        <span className="dash-record-title">{titleCase(payment.method)} payment</span>
+                        <span className="dash-meta">
+                          {fmtDate(payment.paid_at ?? payment.created_at)}, {formatTime(payment.paid_at ?? payment.created_at)}
+                          {payment.status === "partially_refunded" ? " (Partial refund)" : ""}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="dash-record-figure">{money(payment.amount, payment.currency)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <DashboardEmptyState title="No recent payments" href="/app/cash" action="Log a payment">
+              Successful card and offline payments appear here.
+            </DashboardEmptyState>
+          )}
+        </section>
+      )}
         </div>
 
         {/* ── Right rail — priorities, retention, setup ─────────────────── */}
@@ -711,103 +804,31 @@ export default async function DashboardPage() {
             </section>
           )}
 
-          {canManageWorkspace && !isOffice && (
-            <section>
-              <div className="dash-section-heading">
-                <div>
-                  <h2>Today&apos;s classes</h2>
-                  {todaysClasses.length > 0 && <p className="dash-meta">{todaysClasses.length} scheduled</p>}
-                </div>
-                <Link href="/app/classes" className="dash-link">Schedule</Link>
-              </div>
-              {workspaceClasses === null ? (
-                <DashboardRetry>Class schedule couldn&apos;t load.</DashboardRetry>
-              ) : todaysClasses.length ? (
-                <ul className="dash-record-list">
-                  {todaysClasses.slice(0, 5).map((session) => (
-                    <li key={session.id}>
-                      <Link href="/app/classes">
-                        <div>
-                          <span className="dash-record-title">{session.title}</span>
-                          <span className="dash-meta">
-                            {formatTime(session.starts_at)}
-                            {session.ends_at ? ` to ${formatTime(session.ends_at)}` : ""}
-                          </span>
-                        </div>
-                        <span className="dash-meta">{session.booked_count} of {session.capacity} booked</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="dash-meta">No classes scheduled today.</p>
-              )}
-            </section>
-          )}
 
           {/* Setup checklist */}
           {setupSection}
+
+      {canManageWorkspace && (
+        <section aria-labelledby="dash-desk-title" >
+          <div className="dash-section-heading">
+            <h2 id="dash-desk-title">{isOffice ? "Billing follow-up" : "Front desk"}</h2>
+          </div>
+          <ul className="dash-record-list">
+            {deskLinks.map(({ href, label, detail }) => (
+              <li key={href}>
+                <Link href={href}>
+                  <div>
+                    <span className="dash-record-title">{label}</span>
+                    <span className="dash-meta">{detail}</span>
+                  </div>
+                  <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
         </aside>
-
-        {canManageWorkspace && (
-          <section aria-label="Recent payments" className="dash-bottom-panel">
-            <div className="dash-section-heading">
-              <div>
-                <h2>Recent payments</h2>
-                <p className="dash-meta">Last 15 days</p>
-              </div>
-              <Link href="/app/payments" className="dash-link">View all</Link>
-            </div>
-            {payments === null ? (
-              <DashboardRetry>Recent payments couldn&apos;t load.</DashboardRetry>
-            ) : recentPayments.length ? (
-              <ul className="dash-record-list">
-                {recentPayments.map((payment) => (
-                  <li key={payment.id}>
-                    <Link href="/app/payments" className="dash-payment-row">
-                      <div className="dash-payment-left">
-                        <PaymentMethodIcon method={payment.method} />
-                        <div className="dash-payment-text">
-                          <span className="dash-record-title">{titleCase(payment.method)} payment</span>
-                          <span className="dash-meta">
-                            {fmtDate(payment.paid_at ?? payment.created_at)}, {formatTime(payment.paid_at ?? payment.created_at)}
-                            {payment.status === "partially_refunded" ? " (Partial refund)" : ""}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="dash-record-figure">{money(payment.amount, payment.currency)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <DashboardEmptyState title="No recent payments" href="/app/cash" action="Log a payment">
-                Successful card and offline payments appear here.
-              </DashboardEmptyState>
-            )}
-          </section>
-        )}
-
-        {canManageWorkspace && (
-          <section aria-labelledby="dash-desk-title" className="dash-bottom-panel">
-            <div className="dash-section-heading">
-              <h2 id="dash-desk-title">{isOffice ? "Billing follow-up" : "Front desk"}</h2>
-            </div>
-            <ul className="dash-record-list">
-              {deskLinks.map(({ href, label, detail }) => (
-                <li key={href}>
-                  <Link href={href}>
-                    <div>
-                      <span className="dash-record-title">{label}</span>
-                      <span className="dash-meta">{detail}</span>
-                    </div>
-                    <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
     </div>
   );

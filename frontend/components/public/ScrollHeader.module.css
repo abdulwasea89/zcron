@@ -4,7 +4,7 @@
   z-index: 40;
   background: var(--background);
   transform: translateY(0);
-  transition: transform 200ms ease-out;
+  transition: transform 450ms cubic-bezier(.22, 1, .36, 1);
 }
 .header[data-hidden="true"] { transform: translateY(-100%); }
 .header:focus-within { transform: translateY(0); }
