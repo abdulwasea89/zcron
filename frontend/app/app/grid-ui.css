@@ -35,10 +35,8 @@ html[data-grid="on"] :is(input, select, textarea):focus-visible { outline: 2px s
 html[data-grid="on"] button:not([class*="bg-brand"], [class*="bg-danger"], [class*="bg-foreground"]):active { transform: scale(0.985); }
 
 /* 5. Tables: an outer box and a line between every row and column, header on a faint tint. */
-html[data-grid="on"] .app-content table { border-collapse: collapse; border: 1px solid var(--g-strong); }
 html[data-grid="on"] .app-content :is(th, td) { border: 1px solid var(--g-line); }
 html[data-grid="on"] .app-content thead :is(th, td) { background: var(--g-soft); border-bottom-color: var(--g-strong); }
-html[data-grid="on"] .app-content tbody tr:hover { background: var(--g-soft); }
 
 /* 6. Cards and panels: flush, hairline, no glass. */
 html[data-grid="on"] :is(.glass-card, .card, [class*="glass-card"]) { background: var(--background); border-color: var(--g-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -85,14 +83,6 @@ html[data-grid="on"] .dash-section-heading { border-bottom: 1px solid var(--g-li
 
 /* 9. Lines run rail to rail. A table's wrapper breaks out of the page padding, so every row line meets both rails and the
    rails read as the table's own left and right edges. Header, toolbar and tab rows get the same full-width line. */
-html[data-grid="on"] .app-content :is(div, section):has(> table.data-table, > table) { margin-inline: calc(-1 * var(--app-gutter)); }
-html[data-grid="on"] .app-content table { border-inline: 0; width: 100%; }
-html[data-grid="on"] .app-content table :is(th, td):first-child { border-left: 0; padding-left: var(--app-gutter) !important; }
-html[data-grid="on"] .app-content table :is(th, td):last-child { border-right: 0; padding-right: var(--app-gutter) !important; }
-html[data-grid="on"] .app-content table tbody tr { border-color: var(--g-line); }
-html[data-grid="on"] .app-content table :is(tr, td, th) { border-color: var(--g-line); }
-html[data-grid="on"] .app-content table thead :is(th, td) { border-bottom: 1px solid var(--g-strong); border-top: 1px solid var(--g-strong); }
-html[data-grid="on"] .app-content table tbody tr:last-child td { border-bottom: 1px solid var(--g-strong); }
 /* The tab + filter row: one line under the whole row, not only under the tabs. */
 html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"]) { position: relative; margin-inline: calc(-1 * var(--app-gutter)); padding: 0 var(--app-gutter) 0.5rem; border-bottom: 1px solid var(--g-line); }
 
@@ -101,7 +91,6 @@ html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"]) { po
    line is one continuous stroke that crosses the rails. The panel clips whatever is beyond it. */
 html[data-grid="on"] .app-panel { overflow-x: clip; }
 @media (width >= 64rem) {
-  html[data-grid="on"] .app-content :is(div, section):has(> table) { overflow: visible !important; }
 }
 html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::before,
 html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::after {
@@ -112,3 +101,43 @@ html[data-grid="on"] .app-content :is(div, section):has(> [role="tablist"])::aft
 /* page header rows that already carry a bottom border */
 html[data-grid="on"] .app-content > [class*="border-b"], html[data-grid="on"] .app-content > * > [class*="border-b"]:first-child { position: relative; border-color: var(--g-strong); }
 html[data-grid="on"] .app-content > [class*="border-b"]::after, html[data-grid="on"] .app-content > * > [class*="border-b"]:first-child::after { content: ""; position: absolute; bottom: -1px; left: calc(-100vw); width: 300vw; height: 1px; background: var(--g-strong); pointer-events: none; }
+
+
+/* 11. Tables. Separate borders (not collapsed), so a cell's bottom border and the extension line share the same pixel.
+   Every row line, the header lines and the last row line start at the left edge of the page and end at the right edge.
+   The panel clips what lies beyond it. Below 64rem the table scrolls instead, so no extension. */
+html[data-grid="on"] .app-content table { border-collapse: separate; border-spacing: 0; border: 0; width: 100%; }
+html[data-grid="on"] .app-content table :is(th, td) { border: 0; border-bottom: 1px solid var(--g-line); border-right: 1px solid var(--g-line); --row-line: var(--g-line); }
+html[data-grid="on"] .app-content table :is(th, td):last-child { border-right: 0; padding-right: var(--app-gutter) !important; }
+html[data-grid="on"] .app-content table :is(th, td):first-child { padding-left: var(--app-gutter) !important; }
+html[data-grid="on"] .app-content table thead :is(th, td) { background: var(--g-soft); border-top: 1px solid var(--g-strong); border-bottom: 1px solid var(--g-strong); --row-line: var(--g-strong); }
+html[data-grid="on"] .app-content table tbody tr:last-child :is(th, td) { border-bottom-color: var(--g-strong); --row-line: var(--g-strong); }
+/* no grey hover on table rows: the lines are the structure */
+html[data-grid="on"] .app-content table tbody tr:hover, html[data-grid="on"] .app-content table tbody tr:hover :is(th, td) { background: transparent !important; }
+html[data-grid="on"] .app-content :is(div, section):has(> table) { margin-inline: calc(-1 * var(--app-gutter)); }
+@media (width >= 64rem) {
+  html[data-grid="on"] .app-content :is(div, section):has(> table) { overflow: visible !important; }
+  /* The first cell's pseudo-elements belong to the table (row number, "#", select box), so the lines use the 2nd and last cells. */
+  html[data-grid="on"] .app-content table tr > :is(th, td):is(:nth-child(2), :last-child) { position: relative; }
+  html[data-grid="on"] .app-content table tr > :is(th, td):nth-child(2)::before,
+  html[data-grid="on"] .app-content table tr > :is(th, td):last-child::after { content: ""; position: absolute; bottom: -1px; height: 1px; width: 100vw; background: var(--row-line); pointer-events: none; }
+  html[data-grid="on"] .app-content table tr > :is(th, td):nth-child(2)::before { right: calc(100% - 1px); }
+  html[data-grid="on"] .app-content table tr > :is(th, td):last-child::after { left: 100%; }
+  html[data-grid="on"] .app-content table thead tr > :is(th, td):nth-child(2)::after,
+  html[data-grid="on"] .app-content table thead tr > :is(th, td):last-child::before { content: ""; position: absolute; top: -1px; height: 1px; width: 100vw; background: var(--g-strong); pointer-events: none; }
+  html[data-grid="on"] .app-content table thead tr > :is(th, td):nth-child(2)::after { right: calc(100% - 1px); }
+  html[data-grid="on"] .app-content table thead tr > :is(th, td):last-child::before { left: 100%; }
+}
+
+/* The short white underline under the active tab sat on top of the row's full-width line, so it is gone.
+   The active tab is shown by its text instead. */
+html[data-grid="on"] [role="tab"] { border-bottom-color: transparent !important; }
+html[data-grid="on"] [role="tab"][aria-selected="true"] { color: var(--foreground); font-weight: 600; }
+html[data-grid="on"] [role="tab"][aria-selected="false"] { color: var(--muted-foreground); }
+
+/* The row-number / checkbox gutter is not a data column, so no vertical line after it. */
+html[data-grid="on"] .app-content table :is(th, td):first-child { border-right: 0; }
+html[data-grid="on"] .app-content table :is(th, td):nth-child(2) { border-left: 0; }
+
+/* Gutter: no vertical divider after the row-number column (it is a ::before border from the base table styles). */
+html[data-grid="on"] .data-table :is(thead th, tbody td):first-child::before { border-right: 0 !important; }
