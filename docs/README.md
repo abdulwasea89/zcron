@@ -15,6 +15,7 @@ application and quick start.
 | [Monitoring alerts](../monitoring/alerts.yml) | Load the Prometheus alert rules (uptime, TLS, backups, disk). |
 | [Safepay payments](runbook/safepay.md) | Connect a gym's Safepay account and test payments. |
 | [Testing](testing.md) | Run every test suite, read coverage, and know what CI checks. |
+| [Production release checklist](runbook/production-release.md) | Validate the website, build and attach the production APK, publish, and roll back. |
 | [Releases and changelog](releasing.md) | Cut a versioned release; see what changed in each version. |
 | [Slow first request](runbook/slow-first-request.md) | Diagnose slow sign-in after idle. |
 | [Assistant runbook](runbook/assistant.md) | Operate the AI assistant. |

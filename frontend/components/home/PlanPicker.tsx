@@ -22,7 +22,7 @@ export function PlanPicker() {
         {TIERS.map((t) => {
           const on = t === fit;
           return (
-            <div key={t.id} className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-3 transition-colors duration-200 ${
+            <div key={t.id} className={`flex items-center justify-between gap-4 rounded-sm border px-4 py-3 transition-colors duration-200 ${
               on ? "border-brand bg-[color-mix(in_srgb,var(--brand)_8%,transparent)]" : "border-[var(--home-line)]"
             }`}>
               <div>
@@ -34,7 +34,7 @@ export function PlanPicker() {
           );
         })}
       </div>
-      <p className="mt-3 min-h-5 text-sm text-muted-foreground">{fit ? "" : `Over ${MAX} members? Talk to us about a plan that fits.`}</p>
+      <p aria-live="polite" className="mt-3 min-h-5 text-sm text-muted-foreground">{fit ? "" : `Over ${MAX} members? Talk to us about a plan that fits.`}</p>
     </div>
   );
 }

@@ -173,6 +173,6 @@ export const config = {
     "/redeem/:path*", "/join/:path*", "/api/v1/:path*",
     // Website pages: opened on the app address, they move back to the main one.
     "/about", "/contact", "/faq", "/getting-started", "/inquiry", "/mobile", "/payments-guide",
-    "/policies", "/pricing", "/privacy", "/refund-policy", "/security", "/terms",
+    "/acceptable-use", "/billing-policy", "/policies", "/pricing", "/privacy", "/refund-policy", "/security", "/terms",
   ],
 };

@@ -6,7 +6,7 @@
 # Moves [Unreleased] under "## [0.2.0] - <today>", starts a fresh empty
 # [Unreleased], regenerates the commit log, commits, and creates the annotated
 # tag v0.2.0. Nothing is pushed: review, then `git push origin main v0.2.0`.
-# Pushing the tag publishes a GitHub Release (.github/workflows/release.yml).
+# Pushing the tag prepares a draft GitHub Release (.github/workflows/release.yml).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,6 +47,6 @@ PY
 python3 docs/tools/generate_changelog.py >/dev/null || echo "warning: commit log not regenerated"
 git add CHANGELOG.md docs/history/commit-log.md
 git commit -q -m "chore(release): v$VERSION"
-git tag -a "v$VERSION" -m "Acron v$VERSION"
+git tag -a "v$VERSION" -m "Zcron v$VERSION"
 echo "Created commit and tag v$VERSION. Review with: git show v$VERSION"
 echo "Publish with:  git push origin main v$VERSION"

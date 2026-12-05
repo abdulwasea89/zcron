@@ -7,7 +7,6 @@ import { FrontDesk } from "@/components/home/FrontDesk";
 import { PlanPicker } from "@/components/home/PlanPicker";
 import { RoleTabs } from "@/components/home/RoleTabs";
 import { ScrollStory } from "@/components/home/ScrollStory";
-import { SmoothScroll } from "@/components/home/SmoothScroll";
 import { PublicShell } from "@/components/public/PublicShell";
 import { isAuthenticated } from "@/lib/session";
 import { BRAND, TIERS } from "@/lib/site";
@@ -110,30 +109,31 @@ export default async function Home() {
 
   return (
     <PublicShell signedIn={signedIn}>
-      <SmoothScroll />
       <div className={`home ${display.variable}`}>
         <ScrollStory>
           {/* Hero */}
           <section className="home-hero">
             <div className="home-wrap">
               <div className="home-hero-text">
-                <h1 data-hero-title>Memberships, cash and payroll for independent gyms</h1>
-                <div>
-                  <p className="home-lede home-hero-lede">
-                    Check members in, take card and cash payments and pay your staff from one place. Card payments go
-                    straight to your own Stripe account.
-                  </p>
-                  <div className="home-actions">
-                    {primary}
-                    <Link href="/pricing" className={button}>See pricing</Link>
-                  </div>
-                  {!signedIn && (
-                    <p className="home-small">
-                      Joining a gym? <Link href="/join">Use a gym code</Link> or <Link href="/redeem">accept a staff invite</Link>
-                    </p>
-                  )}
+                <div className="home-hero-copy">
+                  <p className="home-eyebrow">Made for independent gyms</p>
+                  <h1 data-hero-title>More movement.<br /><span>Less management.</span></h1>
+                  <p className="home-lede home-hero-lede">Your members, money, and team. Together in one workspace, from the first check-in to the last class.</p>
+                  <div className="home-actions">{primary}<a href="#product" className="home-link">Take a closer look <ArrowRight size={16} aria-hidden="true" /></a></div>
+                  {!signedIn && <p className="home-small">Here to train? <Link href="/join">Join your gym</Link></p>}
+                </div>
+                <div className="home-sculpture" aria-hidden="true">
+                  <svg viewBox="0 0 600 660" fill="none">
+                    {Array.from({ length: 34 }, (_, i) => <ellipse key={i} cx="300" cy={160 + i * 10} rx={100 + Math.sin(i / 7) * 65} ry="105" transform="rotate(-28 300 330)" />)}
+                  </svg>
                 </div>
               </div>
+              <div className="home-hero-bottom"><span>Built around the way your gym moves.</span><a href="#product">Meet your workspace <span aria-hidden="true">↘</span></a></div>
+            </div>
+          </section>
+          <section id="product" className="home-section home-product">
+            <div className="home-wrap">
+              <Heading eyebrow="A little less admin" title="Everything starts at the desk." body="A clear view of who’s in, what’s paid, and what needs your attention." />
               <FrontDesk />
             </div>
           </section>
@@ -143,7 +143,7 @@ export default async function Home() {
             <div className="home-wrap home-day">
               <div className="home-day-head">
                 <Heading
-                  eyebrow="A day at the desk"
+                  eyebrow="From open to close"
                   title="From the first check-in to the last cash count"
                   body="What a day looks like when the front desk and the back office share one system."
                 />
@@ -176,7 +176,7 @@ export default async function Home() {
           <section className="home-section home-band">
             <div className="home-wrap">
               <Heading
-                eyebrow="Follow the money"
+                eyebrow="Your money stays yours"
                 title="Member payments go straight to your Stripe account"
                 body="Your subscription and staff pay are recorded separately, so the three never mix."
               />
@@ -198,30 +198,29 @@ export default async function Home() {
 
           {/* Setup */}
           <section id="how-it-works" className="home-section scroll-mt-36">
-            <div className="home-wrap home-split">
+            <div className="home-wrap">
               <Heading
-                eyebrow="Get set up"
+                eyebrow="Make yourself at home"
                 title="Four steps to your first member"
                 body="The setup checklist in your workspace walks you through each one. Member signup opens once a plan is live."
               />
-              <div className="home-checklist" data-reveal>
-                <div className="home-checklist-head">
-                  <span className="font-medium">Setup checklist</span>
-                  <span className="home-mono">2 of 4 done</span>
-                </div>
-                <div className="home-meter" aria-hidden="true"><span style={{ width: "50%" }} /></div>
-                <ol>
-                  {STEPS.map((step, i) => (
-                    <li key={step.title} className={i < 2 ? "is-done" : ""}>
-                      <span className="home-check" aria-hidden="true">{i < 2 && <Check size={12} strokeWidth={2.5} />}</span>
-                      <div>
-                        <h3>{step.title}<span className="sr-only">{i < 2 ? " (done)" : ""}</span></h3>
-                        <p>{step.body}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+              <ol className="home-setup-steps">
+                {STEPS.map((step, i) => <li key={step.title} data-reveal><span className="home-step-number">{i + 1}</span><h3>{step.title}</h3><p>{step.body}</p></li>)}
+              </ol>
+            </div>
+          </section>
+
+          <section className="home-section home-mobile">
+            <div className="home-wrap home-mobile-grid">
+              <div className="home-phone" aria-label="Example member app showing a booked boxing class">
+                <div className="home-phone-top"><span>9:41</span><span>{BRAND}</span></div>
+                <p>Good evening, Sarah</p><h3>Make time<br />for you.</h3>
+                <div className="home-class-art" aria-hidden="true"><span /><span /><span /></div>
+                <div className="home-class-info"><strong>Boxing</strong><span>Today · 6:00 PM</span></div>
+                <p className="home-booking"><Check size={16} aria-hidden="true" /> You’re booked in</p>
+                <span className="home-phone-caption">Example member view</span>
               </div>
+              <div><Heading eyebrow="Beyond the front desk" title="Your gym goes with them." body="Give members a place to book a class, manage their plan, and stay connected to your gym. All from their phone." /><Link href="/mobile" className="home-link">Explore the mobile app <ArrowRight size={16} aria-hidden="true" /></Link><div className="home-mobile-notes"><p><strong>A place in the next class.</strong> Booking and waitlists in one place.</p><p><strong>A plan that moves with them.</strong> Members can pause or change their plan.</p></div></div>
             </div>
           </section>
 
@@ -266,6 +265,17 @@ export default async function Home() {
                   ))}
                 </div>
                 <Link href="/faq" className="home-link">Read all questions <ArrowRight size={14} aria-hidden="true" /></Link>
+              </div>
+            </div>
+          </section>
+
+          <section className="home-section home-resources">
+            <div className="home-wrap">
+              <Heading eyebrow="Before you make your move" title="Good questions. Clear answers." />
+              <div className="home-resource-grid">
+                <Link href="/getting-started"><span>Getting started <ArrowRight aria-hidden="true" size={20} /></span><p>From your first plan to inviting your existing members.</p></Link>
+                <Link href="/payments-guide"><span>Understand payments <ArrowRight aria-hidden="true" size={20} /></span><p>See how card payments, cash, and your subscription fit together.</p></Link>
+                <Link href="/policies"><span>The details that matter <ArrowRight aria-hidden="true" size={20} /></span><p>Privacy, billing, acceptable use, and the terms of your account.</p></Link>
               </div>
             </div>
           </section>

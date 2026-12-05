@@ -8,7 +8,7 @@ const APP_PAGES = ["/app", "/login", "/register", "/forgot-password", "/magic-li
 /** Public website pages. */
 const SITE_PAGES = [
   "/about", "/contact", "/faq", "/getting-started", "/inquiry", "/mobile", "/payments-guide",
-  "/policies", "/pricing", "/privacy", "/refund-policy", "/security", "/terms",
+  "/acceptable-use", "/billing-policy", "/policies", "/pricing", "/privacy", "/refund-policy", "/security", "/terms",
 ];
 
 const under = (path: string, pages: string[]) => pages.some((page) => path === page || path.startsWith(`${page}/`));

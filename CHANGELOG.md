@@ -1,12 +1,31 @@
 # Changelog
 
-What changed in each release of Acron, for the people who use and run it.
+What changed in each release of Zcron, for the people who use and run it.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/). Every commit is listed
 in the [commit log](docs/history/commit-log.md); how to cut a release is in
 [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
+
+### Added
+- A new homepage with a member-app preview, setup guide, and resource links.
+- Billing and acceptable-use pages, linked from the policy hub and footer.
+- Android app 1.1.1, built as a fresh production APK for this release.
+- A production release runbook covering web checks, APK verification, and rollback.
+
+### Changed
+- Public navigation hides when you scroll down and returns when you scroll up.
+  Keyboard focus reveals the navigation; reduced-motion preferences are respected.
+- The homepage uses larger sentence-case labels, a borderless header, and flat
+  surfaces without shadows. Layouts adapt to phones, tablets, and desktops.
+- GitHub releases remain drafts until their production APK and checksum are attached.
+- Mobile over-the-air updates use an app-version runtime; 1.1.1 receives updates
+  compatible with that runtime on the production channel.
+
+### Fixed
+- Homepage role descriptions remain readable when they are not selected.
+- The new policy links route to the public domain from the app domain.
 
 ## [0.2.0] - 2026-12-03
 

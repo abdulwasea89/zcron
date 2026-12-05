@@ -1,0 +1,13 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--background);
+  transform: translateY(0);
+  transition: transform 200ms ease-out;
+}
+.header[data-hidden="true"] { transform: translateY(-100%); }
+.header:focus-within { transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .header { transition: none; }
+}

@@ -15,7 +15,7 @@ const DRAWER = [
   { k: "Receipts to review", v: "1" },
 ];
 
-/** The hero's product view: the front-desk screen on a weekday morning, with a member key card on its edge. */
+/** The hero's product view: the front-desk screen on a weekday morning, with flat, legible rows. */
 export function FrontDesk() {
   return (
     <figure className="home-desk" data-desk>
@@ -55,16 +55,6 @@ export function FrontDesk() {
         </div>
       </div>
 
-      <div className="home-keycard" aria-hidden="true">
-        <div className="flex items-center justify-between">
-          <LogoMark className="h-5 w-5" />
-          <span className="home-keycard-chip" />
-        </div>
-        <div>
-          <p className="text-[15px] font-medium">Sarah Chen</p>
-          <p className="home-keycard-meta">Member 0412<span> · Monthly Unlimited</span></p>
-        </div>
-      </div>
       <figcaption className="home-note">Example gym and members</figcaption>
     </figure>
   );

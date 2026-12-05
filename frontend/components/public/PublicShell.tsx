@@ -2,6 +2,7 @@ import Link from "@/components/SiteLink";
 import type { ReactNode } from "react";
 import { BRAND, SUPPORT_EMAIL } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ScrollHeader } from "@/components/public/ScrollHeader";
 import { Logo } from "@/components/public/Logo";
 
 const NAV = [
@@ -36,6 +37,8 @@ const footerGroups = [
     { href: "/privacy", label: "Privacy" },
     { href: "/terms", label: "Terms of service" },
     { href: "/refund-policy", label: "Refund policy" },
+    { href: "/billing-policy", label: "Billing and subscriptions" },
+    { href: "/acceptable-use", label: "Acceptable use" },
   ] },
 ];
 
@@ -58,7 +61,7 @@ export function PublicShell({
         Skip to content
       </a>
       {announcement}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
+      <ScrollHeader>
         <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 lg:gap-8 px-5 lg:px-8">
           <Link href="/" aria-label={`${BRAND} home`} className="shrink-0">
             <Logo />
@@ -100,10 +103,10 @@ export function PublicShell({
             )}
           </div>
         </div>
-        <nav aria-label="Mobile main" className="flex gap-5 overflow-x-auto border-t border-border px-5 py-3 text-sm lg:hidden">
+        <nav aria-label="Mobile main" className="flex gap-5 overflow-x-auto px-5 py-3 text-sm lg:hidden">
           {NAV.map((item) => <Link key={item.href} href={item.href} className="shrink-0 text-muted-foreground hover:text-foreground">{item.label}</Link>)}
         </nav>
-      </header>
+      </ScrollHeader>
 
       <main id="main" tabIndex={-1} className="flex-1 scroll-mt-28 focus:outline-none">
         {children}
@@ -163,7 +166,7 @@ export function LegalPage({
     <PublicShell>
       <article className="mx-auto max-w-[80ch] px-5 py-14 lg:py-20">
         <Link href="/policies" className="mb-8 inline-block text-sm text-brand underline-offset-4 hover:underline">← All policies</Link>
-        <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Last updated {updated}
         </p>
         <h1 className="mt-3 text-4xl font-medium leading-tight tracking-tight lg:text-5xl">

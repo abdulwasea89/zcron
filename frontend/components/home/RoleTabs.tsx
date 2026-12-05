@@ -19,7 +19,7 @@ export function RoleTabs({ roles }: { roles: readonly Role[] }) {
             onFocus={() => setActive(i)}
             onClick={() => setActive(i)}
             className={`grid w-full gap-1 py-4 text-left transition-opacity duration-300 sm:grid-cols-[8rem_1fr] sm:gap-6 ${
-              i === active ? "opacity-100" : "opacity-40"
+              i === active ? "bg-[var(--home-soft)]" : "hover:bg-[var(--home-soft)]"
             }`}
           >
             <span className="font-medium text-foreground">{r.role}</span>

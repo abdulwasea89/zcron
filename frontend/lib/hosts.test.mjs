@@ -44,3 +44,11 @@ test("links show the address they really lead to", () => {
   for (const href of ["#top", "https://example.com", "//example.com", "mailto:a@b.com", "/api/download/x"]) assert.equal(link(href), href);
   assert.equal(addressFor("/login", undefined, undefined), "/login");
 });
+
+
+test("additional policy pages use the public domain", () => {
+  for (const path of ["/acceptable-use", "/billing-policy"]) {
+    assert.deepEqual(hostRedirect(APP, path, APP), { host: "zcron.online", path });
+    assert.equal(addressFor(path, "https://zcron.online", "https://app.zcron.online"), `https://zcron.online${path}`);
+  }
+});

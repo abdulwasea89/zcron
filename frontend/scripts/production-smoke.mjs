@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 const origin = process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:3100";
 
-for (const route of ["/", "/login"]) {
+for (const route of ["/", "/login", "/policies", "/acceptable-use", "/billing-policy"]) {
   const response = await fetch(new URL(route, origin), { redirect: "manual" });
   assert.equal(response.status, 200, `${route} should serve successfully (got ${response.status})`);
   await response.arrayBuffer();
